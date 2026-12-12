@@ -1,0 +1,508 @@
+<div class="space-y-6 animate-in fade-in duration-150">
+
+  <!-- ======================================================== -->
+  <!-- 4 TARJETAS KPIS SUPERIORES GROOMING                      -->
+  <!-- ======================================================== -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+    
+    <!-- Total Pacientes Grooming Hoy -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-xs flex items-center justify-between">
+      <div>
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider geom-bold">Mascotas Hoy</span>
+        <h3 class="text-2xl sm:text-3xl font-extrabold text-gray-900 geom-bold mt-1">{{ totalGroomingHoy }}</h3>
+        <span class="text-[11px] text-[#0F9EDA] font-medium geom-regular">Turno Sede La Perla</span>
+      </div>
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-cyan-50 text-[#0F9EDA] flex items-center justify-center text-xl shrink-0">
+        
+      </div>
+    </div>
+
+    <!-- En Tina / Mesa (En Proceso) -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-xs flex items-center justify-between">
+      <div>
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider geom-bold">En Tina / Mesa</span>
+        <h3 class="text-2xl sm:text-3xl font-extrabold text-[#0F9EDA] geom-bold mt-1">{{ enProcesoCount }}</h3>
+        <span class="text-[11px] text-[#0F9EDA] font-medium geom-regular">En atención activa</span>
+      </div>
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-cyan-50 text-[#0F9EDA] flex items-center justify-center text-xl shrink-0">
+        
+      </div>
+    </div>
+
+    <!-- En Espera / Caniles -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200/80 shadow-xs flex items-center justify-between">
+      <div>
+        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider geom-bold">En Canil / Espera</span>
+        <h3 class="text-2xl sm:text-3xl font-extrabold text-amber-600 geom-bold mt-1">{{ enEsperaCount }}</h3>
+        <span class="text-[11px] text-amber-500 font-medium geom-regular">Por iniciar lavado</span>
+      </div>
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl shrink-0">
+        
+      </div>
+    </div>
+
+    <!-- Listos para Entrega -->
+    <div class="bg-gradient-to-br from-emerald-500 to-teal-600 p-4 sm:p-5 rounded-2xl text-white shadow-md flex items-center justify-between">
+      <div>
+        <span class="text-xs font-medium text-emerald-100 uppercase tracking-wider geom-bold">Listos / Perfumados</span>
+        <h3 class="text-2xl sm:text-3xl font-extrabold text-white geom-bold mt-1">{{ listosEntregaCount }}</h3>
+        <span class="text-[11px] text-emerald-100 font-medium geom-regular">Avisar a tutores</span>
+      </div>
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/20 text-white flex items-center justify-center text-xl shrink-0 border border-white/20">
+        
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- BARRA DE SUB-PESTAÑAS DE GROOMING                        -->
+  <!-- ======================================================== -->
+  <div class="bg-white p-3 rounded-2xl border border-gray-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+    
+    <div class="flex items-center gap-2">
+      <button 
+        type="button" 
+        (click)="subTab = 'grooming_cola'"
+        [ngClass]="subTab === 'grooming_cola' ? 'bg-[#0F9EDA] text-white shadow-xs' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+        class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer geom-bold flex items-center gap-2">
+        
+        <span>Cola de Atención en Vivo (Tinas & Mesas)</span>
+      </button>
+
+      <button 
+        type="button" 
+        (click)="subTab = 'grooming_incidencias'"
+        [ngClass]="subTab === 'grooming_incidencias' ? 'bg-[#0F9EDA] text-white shadow-xs' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+        class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer geom-bold flex items-center gap-2">
+        
+        <span>Incidencias Clínicas ({{ counterState.incidenciasGrooming.length }})</span>
+      </button>
+
+      <button 
+        type="button" 
+        (click)="subTab = 'grooming_servicios'"
+        [ngClass]="subTab === 'grooming_servicios' ? 'bg-[#0F9EDA] text-white shadow-xs' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+        class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer geom-bold flex items-center gap-2">
+        
+        <span>Catálogo Estética</span>
+      </button>
+    </div>
+
+    <!-- Buscador rápido táctil -->
+    <div class="relative w-full sm:w-64">
+      
+      <input 
+        type="text" 
+        [(ngModel)]="searchQuery"
+        placeholder="Buscar paciente, raza o tutor..." 
+        class="w-full pl-9 pr-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 outline-none">
+    </div>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 1: COLA DE ATENCIÓN EN VIVO (RESPONSIVE TABLET/MOBILE) -->
+  <!-- ======================================================== -->
+  <div *ngIf="subTab === 'grooming_cola'" class="space-y-4">
+    
+    <!-- Filtros de estado en píldoras táctiles -->
+    <div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+      <button 
+        type="button" 
+        (click)="estadoFiltro = 'TODOS'"
+        [ngClass]="estadoFiltro === 'TODOS' ? 'bg-gray-900 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+        class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer geom-bold">
+        Todos ({{ counterState.fichasGrooming.length }})
+      </button>
+      <button 
+        type="button" 
+        (click)="estadoFiltro = 'EN_PROCESO'"
+        [ngClass]="estadoFiltro === 'EN_PROCESO' ? 'bg-[#0F9EDA] text-white shadow-xs' : 'bg-white text-[#0D8CC1] border border-cyan-200'"
+        class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer geom-bold flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+        <span>En Tina / Mesa ({{ enProcesoCount }})</span>
+      </button>
+      <button 
+        type="button" 
+        (click)="estadoFiltro = 'EN_ESPERA'"
+        [ngClass]="estadoFiltro === 'EN_ESPERA' ? 'bg-amber-500 text-white shadow-xs' : 'bg-white text-amber-700 border border-amber-200'"
+        class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer geom-bold">
+        En Canil / Espera ({{ enEsperaCount }})
+      </button>
+      <button 
+        type="button" 
+        (click)="estadoFiltro = 'LISTO_ENTREGA'"
+        [ngClass]="estadoFiltro === 'LISTO_ENTREGA' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white text-emerald-700 border border-emerald-200'"
+        class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer geom-bold">
+        Listos para Entrega ({{ listosEntregaCount }})
+      </button>
+    </div>
+
+    <!-- TARJETAS DE FICHAS DE GROOMING (RESPONSIVE) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+      
+      <div 
+        *ngFor="let f of fichasFiltradas"
+        class="bg-white rounded-3xl border border-gray-200/90 shadow-sm hover:shadow-md transition-all p-5 flex flex-col justify-between space-y-4 relative overflow-hidden"
+        [ngClass]="{'border-l-4 border-l-[#0F9EDA]': f.estado === 'EN_PROCESO', 'border-l-4 border-l-emerald-500': f.estado === 'LISTO_ENTREGA', 'border-l-4 border-l-amber-500': f.estado === 'EN_ESPERA'}">
+        
+        <!-- Header de la tarjeta: Paciente, estado y turnos -->
+        <div>
+          <div class="flex items-start justify-between gap-3 pb-3 border-b border-gray-100">
+            <div class="flex items-center gap-3">
+              <div class="w-14 h-14 rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 shrink-0 shadow-2xs">
+                <img [src]="f.foto || 'logo.png'" [alt]="f.paciente" class="w-full h-full object-cover">
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h4 class="geom-bold text-base font-extrabold text-gray-900">{{ f.paciente }}</h4>
+                  <span class="text-xs text-gray-400">({{ f.especie }})</span>
+                </div>
+                <p class="text-xs text-gray-500 font-medium">{{ f.raza }}</p>
+                <span class="text-[10px] text-gray-400 font-mono">Ficha #{{ f.id_ficha }} • Cita #{{ f.id_cita }}</span>
+              </div>
+            </div>
+
+            <!-- Badge de Estado -->
+            <div>
+              <span 
+                *ngIf="f.estado === 'EN_PROCESO'" 
+                class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-cyan-50 text-[#0D8CC1] border border-cyan-200 uppercase tracking-wider inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[#0F9EDA] animate-pulse"></span>
+                <span>En Tina</span>
+              </span>
+              <span 
+                *ngIf="f.estado === 'EN_ESPERA'" 
+                class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200 uppercase tracking-wider inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                <span>En Canil</span>
+              </span>
+              <span 
+                *ngIf="f.estado === 'LISTO_ENTREGA'" 
+                class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Listo</span>
+              </span>
+              <span 
+                *ngIf="f.estado === 'ENTREGADO'" 
+                class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-gray-100 text-gray-600 border border-gray-200 uppercase tracking-wider">
+                Entregado
+              </span>
+            </div>
+          </div>
+
+          <!-- Horarios de Cita y Llegada -->
+          <div class="grid grid-cols-2 gap-2 pt-3 text-[11px]">
+            <div class="bg-gray-50 p-2 rounded-xl border border-gray-100">
+              <span class="text-gray-400 block font-semibold text-[10px] uppercase">Turno Programado</span>
+              <span class="font-bold text-gray-800 flex items-center gap-1 mt-0.5">
+                 {{ f.horaCita }}
+              </span>
+            </div>
+            <div class="bg-gray-50 p-2 rounded-xl border border-gray-100">
+              <span class="text-gray-400 block font-semibold text-[10px] uppercase">Llegada a Sede</span>
+              <span class="font-bold text-emerald-600 flex items-center gap-1 mt-0.5">
+                Listo {{ f.horaLlegada || 'En camino' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Especificación de Corte y Baño Pedido -->
+          <div class="mt-3 bg-cyan-50/60 border border-cyan-100 rounded-2xl p-3 space-y-1">
+            <span class="text-[10px] font-extrabold text-[#0F9EDA] uppercase tracking-wider block geom-bold">
+               Servicio & Estilo Solicitado:
+            </span>
+            <p class="text-xs font-bold text-gray-900 leading-snug">
+              {{ f.especificacion_corte }}
+            </p>
+          </div>
+
+          <!-- Indicaciones de Recepción / Alergias -->
+          <div *ngIf="f.indicaciones_recepcion" class="mt-2 bg-amber-50/60 border border-amber-100 rounded-2xl p-3 space-y-1">
+            <span class="text-[10px] font-extrabold text-amber-700 uppercase tracking-wider block geom-bold">
+               Indicaciones de Counter:
+            </span>
+            <p class="text-xs text-gray-700 font-medium leading-snug">
+              {{ f.indicaciones_recepcion }}
+            </p>
+          </div>
+
+          <!-- Datos de Tutor -->
+          <div class="mt-3 flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
+            <div>
+              <span class="text-[10px] text-gray-400 block font-semibold">TUTOR</span>
+              <span class="font-bold text-gray-800">{{ f.tutor }}</span>
+            </div>
+            <a [href]="'tel:' + f.telefono" class="inline-flex items-center gap-1 text-[#0F9EDA] font-bold text-xs bg-cyan-50 hover:bg-cyan-100 px-2.5 py-1 rounded-lg transition">
+              
+              <span>{{ f.telefono }}</span>
+            </a>
+          </div>
+
+        </div>
+
+        <!-- Botones de Acción del Groomer (Táctiles & Grandes) -->
+        <div class="space-y-2 pt-2 border-t border-gray-100">
+          
+          <!-- Flujo: Iniciar -> Listo -> Entregado -->
+          <div *ngIf="f.estado === 'EN_ESPERA'">
+            <button 
+              type="button" 
+              (click)="iniciarAtencion(f)"
+              class="w-full py-3 bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white rounded-2xl text-xs font-bold geom-bold transition shadow-md shadow-[#0F9EDA]/30 flex items-center justify-center gap-2 cursor-pointer">
+              Iniciar
+              <span>Iniciar Atención (A Tina / Mesa)</span>
+            </button>
+          </div>
+
+          <div *ngIf="f.estado === 'EN_PROCESO'">
+            <button 
+              type="button" 
+              (click)="marcarListo(f)"
+              class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold geom-bold transition shadow-md shadow-emerald-600/30 flex items-center justify-center gap-2 cursor-pointer">
+              
+              <span>Marcar Listo para Entrega</span>
+            </button>
+          </div>
+
+          <div *ngIf="f.estado === 'LISTO_ENTREGA'">
+            <button 
+              type="button" 
+              (click)="marcarEntregado(f)"
+              class="w-full py-3 bg-gray-900 hover:bg-black text-white rounded-2xl text-xs font-bold geom-bold transition shadow-md flex items-center justify-center gap-2 cursor-pointer">
+              
+              <span>Entregar al Tutor</span>
+            </button>
+          </div>
+
+          <!-- Botones Secundarios: Incidencia + Imputar Adicional a Caja -->
+          <div class="grid grid-cols-2 gap-2">
+            <button 
+              type="button" 
+              (click)="abrirModalIncidencia(f)"
+              class="py-2 px-3 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 rounded-xl text-[11px] font-bold geom-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+              title="Registrar pulgas, dermatitis o novedad clínica">
+              
+              <span>Incidencia</span>
+            </button>
+
+            <button 
+              type="button" 
+              (click)="abrirModalImputarCaja(f)"
+              class="py-2 px-3 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-[#0F9EDA] rounded-xl text-[11px] font-bold geom-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+              title="Cargar desenredado o insumo extra a la cuenta en Caja POS">
+              
+              <span>Imputar Caja</span>
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- Si no hay fichas -->
+    <div *ngIf="fichasFiltradas.length === 0" class="bg-white p-12 rounded-3xl border border-gray-200 text-center text-gray-400">
+      
+      <h4 class="geom-bold text-sm font-bold text-gray-700">No hay atenciones de grooming en este estado</h4>
+      <p class="geom-regular text-xs text-gray-500 mt-1">Selecciona "Todos" para ver la cola completa del día</p>
+    </div>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 2: HISTORIAL DE INCIDENCIAS (incidencia_grooming)   -->
+  <!-- ======================================================== -->
+  <div *ngIf="subTab === 'grooming_incidencias'" class="space-y-4">
+    
+    <div class="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-xs flex items-center justify-between">
+      <div>
+        <h3 class="geom-bold text-base font-bold text-gray-900">Registro de Incidencias & Novedades Clínicas</h3>
+        <p class="text-xs text-gray-500 geom-regular">Reportes observados durante el baño y estilismo (ectoparásitos, dermatitis, heridas)</p>
+      </div>
+      <span class="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-xl geom-bold">
+        {{ counterState.incidenciasGrooming.length }} registradas
+      </span>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-gray-50/70 border-b border-gray-200 text-[11px] font-bold text-gray-400 uppercase tracking-wider geom-bold">
+            <th class="py-3.5 px-4 w-12">ID</th>
+            <th class="py-3.5 px-4">Paciente</th>
+            <th class="py-3.5 px-4">Descripción de la Incidencia</th>
+            <th class="py-3.5 px-4">Groomer Responsable</th>
+            <th class="py-3.5 px-4">Fecha y Hora</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100 text-xs">
+          <tr *ngFor="let inc of counterState.incidenciasGrooming" class="hover:bg-slate-50/80 transition">
+            <td class="py-3.5 px-4 font-mono font-bold text-gray-500">#{{ inc.id_incidencia }}</td>
+            <td class="py-3.5 px-4 geom-bold font-bold text-gray-900">{{ inc.paciente }}</td>
+            <td class="py-3.5 px-4 text-gray-800 font-medium">
+              <span class="bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-lg block w-max">
+                {{ inc.descripcion }}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 text-gray-600">{{ inc.groomerNombre }}</td>
+            <td class="py-3.5 px-4 text-gray-400 font-medium">{{ inc.fecha }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 3: CATÁLOGO DE ESTÉTICA & TARIFAS                  -->
+  <!-- ======================================================== -->
+  <div *ngIf="subTab === 'grooming_servicios'" class="space-y-4">
+    
+    <div class="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-xs flex items-center justify-between">
+      <div>
+        <h3 class="geom-bold text-base font-bold text-gray-900">Catálogo de Servicios de Estética & Grooming</h3>
+        <p class="text-xs text-gray-500 geom-regular">Tarifas oficiales y duraciones aproximadas en Sede La Perla</p>
+      </div>
+      <span class="text-xs font-bold text-[#0D8CC1] bg-cyan-50 border border-cyan-200 px-3 py-1 rounded-xl geom-bold">
+        {{ serviciosGrooming.length }} servicios de estética
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div *ngFor="let s of serviciosGrooming" class="bg-white rounded-2xl border border-gray-200/80 p-4 shadow-xs space-y-2">
+        <div class="flex items-center justify-between pb-2 border-b border-gray-100">
+          <span class="text-xs font-extrabold text-[#0F9EDA] geom-bold">S/ {{ s.precio | number:'1.2-2' }}</span>
+          <span class="text-[10px] text-gray-400 font-medium">{{ s.duracionAprox || '45 - 60 min' }}</span>
+        </div>
+        <h4 class="geom-bold text-xs font-bold text-gray-800">{{ s.nombre }}</h4>
+        <p class="text-[11px] text-gray-500 line-clamp-2">{{ s.descripcion }}</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL: REGISTRAR INCIDENCIA CLÍNICA                      -->
+  <!-- ======================================================== -->
+  <div *ngIf="showModalIncidencia" class="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-gray-100 animate-in zoom-in-95 duration-150">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+        <div class="flex items-center gap-2 text-amber-600">
+          
+          <div>
+            <h3 class="geom-bold text-base font-bold text-gray-900">Registrar Incidencia Grooming</h3>
+            <p class="text-xs text-gray-400">Paciente: {{ fichaSeleccionada?.paciente }}</p>
+          </div>
+        </div>
+        <button (click)="showModalIncidencia = false" class="text-gray-400 hover:text-gray-600">
+          
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="geom-bold block font-semibold text-gray-700 mb-1">Novedad / Observación Detectada:</label>
+          <textarea 
+            [(ngModel)]="nuevaIncidenciaTexto"
+            rows="3"
+            placeholder="Ej. Pulgas vivas en cuello / Nudos severos en lomo / Dermatitis húmeda en axila..."
+            class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 outline-none focus:border-amber-500 font-medium"></textarea>
+        </div>
+        <p class="text-[11px] text-gray-400">
+          Esta incidencia queda registrada en la ficha clínica y notifica a Counter para informar al tutor en la entrega.
+        </p>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+        <button 
+          type="button" 
+          (click)="showModalIncidencia = false" 
+          class="px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 text-xs font-bold transition">
+          Cancelar
+        </button>
+        <button 
+          type="button" 
+          (click)="guardarIncidencia()" 
+          class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold geom-bold transition shadow-xs">
+          Guardar Incidencia
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL: IMPUTAR ADICIONAL A CAJA POS                      -->
+  <!-- ======================================================== -->
+  <div *ngIf="showModalImputarCaja" class="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-gray-100 animate-in zoom-in-95 duration-150">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+        <div class="flex items-center gap-2 text-[#0F9EDA]">
+          
+          <div>
+            <h3 class="geom-bold text-base font-bold text-gray-900">Imputar Adicional a Caja POS</h3>
+            <p class="text-xs text-gray-400">Paciente: {{ fichaImputar?.paciente }}</p>
+          </div>
+        </div>
+        <button (click)="showModalImputarCaja = false" class="text-gray-400 hover:text-gray-600">
+          
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="geom-bold block font-semibold text-gray-700 mb-1">Concepto del Adicional / Insumo:</label>
+          <select 
+            [(ngModel)]="adicionalConcepto"
+            class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 outline-none font-bold text-gray-800">
+            <option value="DESLANADO INTENSIVO ADICIONAL">DESLANADO INTENSIVO ADICIONAL</option>
+            <option value="SHAMPOO MEDICADO CLORHEXIDINA">SHAMPOO MEDICADO CLORHEXIDINA</option>
+            <option value="CORTE DE UÑAS + LIMPIEZA OÍDOS">CORTE DE UÑAS + LIMPIEZA OÍDOS</option>
+            <option value="BAÑO ANTIPULGAS ADICIONAL">BAÑO ANTIPULGAS ADICIONAL</option>
+            <option value="DESENREDADO MOTAS EXTREMAS">DESENREDADO MOTAS EXTREMAS</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="geom-bold block font-semibold text-gray-700 mb-1">Precio Unitario (S/):</label>
+            <input 
+              type="number" 
+              [(ngModel)]="adicionalPrecio"
+              class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 font-bold text-gray-800 outline-none">
+          </div>
+          <div>
+            <label class="geom-bold block font-semibold text-gray-700 mb-1">Cantidad:</label>
+            <input 
+              type="number" 
+              [(ngModel)]="adicionalCantidad"
+              class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 font-bold text-gray-800 outline-none">
+          </div>
+        </div>
+
+        <div class="bg-cyan-50 p-3 rounded-2xl flex items-center justify-between text-slate-900">
+          <span class="font-bold">Total a imputar en Caja:</span>
+          <span class="text-base font-extrabold geom-bold">S/ {{ (adicionalPrecio * adicionalCantidad) | number:'1.2-2' }}</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+        <button 
+          type="button" 
+          (click)="showModalImputarCaja = false" 
+          class="px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 text-xs font-bold transition">
+          Cancelar
+        </button>
+        <button 
+          type="button" 
+          (click)="guardarImputacionCaja()" 
+          class="px-5 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white text-xs font-bold geom-bold transition shadow-xs">
+          Imputar a Caja Ahora
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>

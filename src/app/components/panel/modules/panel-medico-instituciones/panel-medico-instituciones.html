@@ -1,0 +1,252 @@
+<div class="space-y-6" (click)="showMasFiltros = false">
+  <!-- Header unificado estilo Sala de Espera -->
+  <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+      <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Instituciones Aliadas</h1>
+      <span class="text-xs text-slate-400">• Laboratorios de Referencia & Clínicas en Convenio</span>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <button (click)="abrirModalNuevo()" 
+              class="bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5">
+        <span>+ Registrar Nueva Institución</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra de Filtros y Búsqueda (Estilo Órdenes de Laboratorio) -->
+  <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+      <div class="relative flex-1 min-w-[220px] max-w-sm">
+        <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input type="text" [(ngModel)]="searchQuery"
+               placeholder="Buscar institución por RUC, nombre, contacto o distrito..."
+               class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:border-[#0F9EDA] focus:bg-white transition-colors" />
+      </div>
+
+      <!-- Más filtros ▾ -->
+      <div class="relative" (click)="$event.stopPropagation()">
+        <button type="button" (click)="showMasFiltros = !showMasFiltros"
+                class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span>Más filtros</span>
+          <span *ngIf="filtroTipo !== 'TODAS' || filtroDistrito !== 'TODOS'" class="w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+            {{ (filtroTipo !== 'TODAS' ? 1 : 0) + (filtroDistrito !== 'TODOS' ? 1 : 0) }}
+          </span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <div *ngIf="showMasFiltros" class="absolute left-0 mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-3 z-40 space-y-2.5 text-xs">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Categoría</label>
+            <select [(ngModel)]="filtroTipo" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 outline-none focus:border-[#0F9EDA]">
+              <option value="TODAS">Todas las instituciones</option>
+              <option value="LABORATORIO">Laboratorios de Diagnóstico</option>
+              <option value="HOSPITAL_24H">Hospitales Veterinarios 24H</option>
+              <option value="CENTRO_IMAGENES">Centros de Imágenes (RX / ECO / TAC)</option>
+              <option value="CLINICA_ESPECIALIZADA">Clínicas Especializadas</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Distrito</label>
+            <select [(ngModel)]="filtroDistrito" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 outline-none focus:border-[#0F9EDA]">
+              <option value="TODOS">Todos los distritos</option>
+              <option value="San Miguel">San Miguel</option>
+              <option value="La Perla">La Perla</option>
+              <option value="Miraflores">Miraflores</option>
+              <option value="San Isidro">San Isidro</option>
+              <option value="Magdalena">Magdalena</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" (click)="limpiarFiltros()" title="Limpiar filtros"
+              class="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-500 hover:text-slate-800 transition cursor-pointer shadow-2xs">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+      </button>
+
+      <button type="button" (click)="refrescar()" title="Refrescar"
+              class="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-500 hover:text-slate-800 transition cursor-pointer shadow-2xs">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+      </button>
+    </div>
+
+    <span class="text-xs text-slate-500 font-semibold px-2">{{ institucionesFiltradas.length }} aliadas activas</span>
+  </div>
+
+  <!-- Tabla de Instituciones (Mismo estilo uniforme de productos y proveedores) -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-slate-100 bg-slate-50/50 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            <th class="py-4 px-6">RUC</th>
+            <th class="py-4 px-6">INSTITUCIÓN / RAZÓN SOCIAL</th>
+            <th class="py-4 px-6">CONTACTO & COORDINACIÓN</th>
+            <th class="py-4 px-6">TELÉFONO & CORREO</th>
+            <th class="py-4 px-6">SERVICIOS EN CONVENIO</th>
+            <th class="py-4 px-6 text-right">ACCIONES</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+          <tr *ngFor="let inst of institucionesFiltradas" class="hover:bg-slate-50/80 transition-colors">
+            <!-- RUC -->
+            <td class="py-4 px-6 font-mono text-slate-600 font-semibold">
+              {{ inst.ruc || '20556789012' }}
+            </td>
+
+            <!-- Institución -->
+            <td class="py-4 px-6">
+              <div class="font-bold text-slate-800 text-sm">{{ inst.nombre }}</div>
+              <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                <span class="px-2 py-0.5 rounded font-bold text-[10px]"
+                      [ngClass]="{
+                        'bg-cyan-50 text-cyan-700': inst.tipo === 'LABORATORIO',
+                        'bg-rose-50 text-rose-700': inst.tipo === 'HOSPITAL_24H',
+                        'bg-pink-50 text-[#d62c7f]': inst.tipo === 'CENTRO_IMAGENES',
+                        'bg-teal-50 text-teal-700': inst.tipo === 'CLINICA_ESPECIALIZADA'
+                      }">
+                  {{ inst.tipo === 'LABORATORIO' ? 'LABORATORIO CLÍNICO' :
+                     inst.tipo === 'HOSPITAL_24H' ? 'HOSPITAL 24H' :
+                     inst.tipo === 'CENTRO_IMAGENES' ? 'IMÁGENES & TAC' : 'CLÍNICA ESPECIALIZADA' }}
+                </span>
+                <span>{{ inst.distrito }}</span>
+              </div>
+            </td>
+
+            <!-- Contacto -->
+            <td class="py-4 px-6">
+              <div class="font-semibold text-slate-800">{{ inst.contacto }}</div>
+              <div class="text-[11px] text-slate-400">{{ inst.direccion }}</div>
+            </td>
+
+            <!-- Teléfono & Correo -->
+            <td class="py-4 px-6">
+              <div class="font-semibold text-slate-800">{{ inst.telefono }}</div>
+              <div class="text-[11px] text-slate-500">{{ inst.email }}</div>
+            </td>
+
+            <!-- Servicios en Convenio -->
+            <td class="py-4 px-6 max-w-xs">
+              <span class="inline-block px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-cyan-50/70 text-cyan-800 border border-cyan-100">
+                {{ inst.servicios_convenio }}
+              </span>
+            </td>
+
+            <!-- Acciones -->
+            <td class="py-4 px-6 text-right">
+              <div class="flex items-center justify-end gap-2">
+                <button (click)="derivar(inst)" 
+                        title="Derivar Paciente"
+                        class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-2xs transition-all flex items-center gap-1">
+                  <span>↗</span> Derivar
+                </button>
+                <button (click)="toggleActivo(inst)" 
+                        class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all"
+                        [ngClass]="inst.activo ? 'border-slate-200 text-slate-600 hover:bg-slate-100' : 'border-rose-200 bg-rose-50 text-rose-600'">
+                  {{ inst.activo ? 'Activo' : 'Pausado' }}
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR NUEVA INSTITUCIÓN ALIADA -->
+  <div *ngIf="showModalNuevaInstitucion" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-xl max-h-[90vh] overflow-y-auto">
+      <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center font-bold"></div>
+          <div>
+            <h2 class="font-bold text-slate-800 text-base">Registrar Institución en Convenio</h2>
+            <p class="text-xs text-slate-400">Convenios interinstitucionales de salud y diagnóstico animal</p>
+          </div>
+        </div>
+        <button (click)="showModalNuevaInstitucion = false" class="text-slate-400 hover:text-slate-600"></button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre o Razón Social *</label>
+          <input type="text" [(ngModel)]="institucionForm.nombre" placeholder="Ej: Laboratorio Veterinario San Marcos S.A.C."
+                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Institución *</label>
+            <select [(ngModel)]="institucionForm.tipo"
+                    class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500">
+              <option value="LABORATORIO">Laboratorio de Diagnóstico</option>
+              <option value="HOSPITAL_24H">Hospital Veterinario 24H</option>
+              <option value="CENTRO_IMAGENES">Centro de Imágenes (RX / ECO / TAC)</option>
+              <option value="CLINICA_ESPECIALIZADA">Clínica Especializada</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">RUC</label>
+            <input type="text" [(ngModel)]="institucionForm.ruc" placeholder="Ej: 20512345678"
+                   class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Dirección</label>
+            <input type="text" [(ngModel)]="institucionForm.direccion" placeholder="Ej: Av. Elmer Faucett 1450"
+                   class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Distrito</label>
+            <input type="text" [(ngModel)]="institucionForm.distrito" placeholder="Ej: San Miguel, Bellavista"
+                   class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono Móvil / Fijo *</label>
+            <input type="text" [(ngModel)]="institucionForm.telefono" placeholder="Ej: 984 123 456"
+                   class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico</label>
+            <input type="text" [(ngModel)]="institucionForm.email" placeholder="Ej: contacto@vetlab.pe"
+                   class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Persona de Contacto / Cargo</label>
+          <input type="text" [(ngModel)]="institucionForm.contacto" placeholder="Ej: Dra. Patricia Ramos (Bióloga Responsable)"
+                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Servicios en Convenio</label>
+          <textarea rows="2" [(ngModel)]="institucionForm.servicios_convenio" placeholder="Ej: Perfiles hematológicos, biopsias, ecografía doppler, descuento 15% institucional"
+                    class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-teal-500"></textarea>
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+        <button (click)="showModalNuevaInstitucion = false" 
+                class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-white transition-colors">
+          Cancelar
+        </button>
+        <button (click)="guardarInstitucion()" 
+                class="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-all">
+          Guardar Institución
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

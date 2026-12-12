@@ -1,0 +1,250 @@
+<div class="min-h-screen w-full relative overflow-hidden bg-[#f8fbff] flex flex-col">
+
+  <!-- Barra superior exclusiva del Sistema Interno -->
+  <header class="relative z-20 w-full bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-2 bg-[#0F9EDA] text-white px-4 py-1.5 rounded-full text-xs font-bold geom-bold shadow-sm">
+          <i class="fa-solid fa-location-dot text-[11px]"></i>
+          <span>La Perla</span>
+        </span>
+        <span class="hidden sm:inline-block text-xs font-medium text-slate-500 geom-regular">
+          AI Pets Centro Veterinario · Portal de Gestión
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="hidden sm:inline-block text-[11px] font-semibold text-slate-400 geom-regular">
+          Acceso exclusivo para colaboradores
+        </span>
+        <img src="logo.png" alt="AI Pets" class="h-8 w-auto object-contain">
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor principal con fondo celeste del logo e imagen cubriendo todo el fondo suavizada -->
+  <main class="relative z-10 flex-1 w-full bg-gradient-to-br from-[#eaf7fd] via-[#d2effb] to-[#a9e0f8] flex items-center overflow-hidden">
+    <!-- Imagen cubriendo todo el fondo suavizada y fusionada con el celeste -->
+    <img
+      src="login_pets_bg.jpg"
+      alt=""
+      aria-hidden="true"
+      class="absolute inset-0 w-full h-full object-cover object-top opacity-80 mix-blend-multiply blur-[1px] scale-[1.01] pointer-events-none">
+    <div class="absolute inset-0 bg-gradient-to-r from-[#eaf7fd]/55 via-[#d2effb]/20 to-transparent pointer-events-none"></div>
+
+    <!-- Contenedor con margen cómodo para no pegar la tarjeta al extremo -->
+    <div class="relative z-10 w-full max-w-6xl mx-auto px-6 sm:px-12 lg:pl-20 py-10 flex items-center justify-center lg:justify-start">
+
+      <div class="w-full max-w-[430px] bg-white/95 backdrop-blur-xl rounded-[28px] shadow-[0_25px_70px_-15px_rgba(15,158,218,0.22)] border border-white p-7 sm:p-8">
+
+        <!-- Badge superior + Logo grande centrado -->
+        <div *ngIf="step === 'login'" class="flex justify-end mb-2">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 border border-sky-100 text-[#0F9EDA] text-[10px] font-bold uppercase tracking-wider geom-bold">
+            <i class="fa-solid fa-user-shield text-[10px]"></i>
+            Personal
+          </span>
+        </div>
+
+        <div class="flex justify-center mb-4">
+          <img src="logo.png" alt="AI Pets Logo" class="h-24 sm:h-28 w-auto object-contain drop-shadow-sm">
+        </div>
+
+        <!-- Título principal -->
+        <div class="mb-5 text-center">
+          <h1 class="text-2xl sm:text-[28px] font-extrabold text-slate-900 geom-bold tracking-tight leading-tight">
+            {{ step === 'login' ? 'Portal Personal' : 'Código OTP' }}
+          </h1>
+          <p *ngIf="step === 'otp'" class="text-xs text-slate-500 geom-regular mt-1">
+            Ingresa el código de 8 dígitos para <span class="font-semibold text-slate-700">{{ pendingVendorUser?.email || email }}</span>
+          </p>
+        </div>
+
+        <!-- Alertas -->
+        <div *ngIf="errorMessage" class="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium geom-regular flex items-start gap-2">
+          <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0"></i>
+          <span>{{ errorMessage }}</span>
+        </div>
+
+        <div *ngIf="successMessage" class="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium geom-regular flex items-start gap-2">
+          <i class="fa-solid fa-circle-check mt-0.5 shrink-0"></i>
+          <span>{{ successMessage }}</span>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- PASO 1: LOGIN DEL PERSONAL (SISTEMA INTERNO)   -->
+        <!-- ============================================== -->
+        <form *ngIf="step === 'login'" (ngSubmit)="submit()" class="space-y-4">
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1.5 geom-regular">
+              Usuario o correo corporativo
+            </label>
+            <input
+              type="text"
+              [(ngModel)]="email"
+              name="email"
+              placeholder="Ej: admin, counter, medico, groomer..."
+              required
+              class="w-full bg-slate-50 hover:bg-white focus:bg-white text-slate-800 border border-slate-200 focus:border-[#0F9EDA] rounded-xl py-2.5 px-3.5 text-sm font-medium geom-regular outline-none focus:ring-3 focus:ring-[#0F9EDA]/15 transition">
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1.5 geom-regular">
+              Contraseña
+            </label>
+            <div class="relative">
+              <input
+                [type]="showPassword ? 'text' : 'password'"
+                [(ngModel)]="password"
+                name="password"
+                placeholder="••••••••"
+                required
+                class="w-full bg-slate-50 hover:bg-white focus:bg-white text-slate-800 border border-slate-200 focus:border-[#0F9EDA] rounded-xl py-2.5 pl-3.5 pr-10 text-sm font-medium geom-regular outline-none focus:ring-3 focus:ring-[#0F9EDA]/15 transition">
+              <button
+                type="button"
+                (click)="showPassword = !showPassword"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition cursor-pointer p-1"
+                [title]="showPassword ? 'Ocultar contraseña' : 'Ver contraseña'">
+                <i class="fa-regular text-xs" [ngClass]="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-0.5">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                [(ngModel)]="rememberMe"
+                name="rememberMe"
+                class="w-3.5 h-3.5 rounded border-slate-300 text-[#0F9EDA] focus:ring-[#0F9EDA] cursor-pointer">
+              <span class="text-xs text-slate-500 geom-regular">Mantener turno activo</span>
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            [disabled]="isLoading"
+            class="w-full bg-[#0F9EDA] hover:bg-[#0D8CC1] active:scale-[0.99] disabled:opacity-70 text-white py-3 px-6 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-md shadow-sky-500/20 cursor-pointer geom-bold flex items-center justify-center gap-2">
+            <i *ngIf="isLoading" class="fa-solid fa-circle-notch fa-spin text-xs"></i>
+            <span>{{ isLoading ? 'Validando...' : 'Iniciar Sesión' }}</span>
+            <i *ngIf="!isLoading" class="fa-solid fa-arrow-right text-[11px]"></i>
+          </button>
+
+          <!-- Accesos rápidos por rol -->
+          <div class="pt-3 border-t border-slate-100">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center mb-2.5 geom-bold">
+              Accesos rápidos
+            </p>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" (click)="accesoRapido('admin')"
+                class="py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-[#0F9EDA] text-[#0F9EDA] hover:text-white border border-sky-200 text-[11px] font-bold geom-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-crown text-[10px]"></i>
+                <span>Admin</span>
+              </button>
+              <button type="button" (click)="accesoRapido('counter')"
+                class="py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-[#0F9EDA] text-[#0F9EDA] hover:text-white border border-sky-200 text-[11px] font-bold geom-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-cash-register text-[10px]"></i>
+                <span>Counter</span>
+              </button>
+              <button type="button" (click)="accesoRapido('medico')"
+                class="py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-[#0F9EDA] text-[#0F9EDA] hover:text-white border border-sky-200 text-[11px] font-bold geom-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-user-doctor text-[10px]"></i>
+                <span>Médico</span>
+              </button>
+              <button type="button" (click)="accesoRapido('grooming')"
+                class="py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-[#0F9EDA] text-[#0F9EDA] hover:text-white border border-sky-200 text-[11px] font-bold geom-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-scissors text-[10px]"></i>
+                <span>Groomer</span>
+              </button>
+              <button type="button" (click)="accesoRapido('chofer')"
+                class="col-span-2 py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-[#0F9EDA] text-[#0F9EDA] hover:text-white border border-sky-200 text-[11px] font-bold geom-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-truck-medical text-[10px]"></i>
+                <span>Movilidad / Chofer</span>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- ============================================== -->
+        <!-- PASO 2: VERIFICACIÓN OTP (SISTEMA INTERNO)     -->
+        <!-- ============================================== -->
+        <div *ngIf="step === 'otp'" class="space-y-4">
+
+          <!-- Aviso con código generado cuando es acceso local de personal -->
+          <div *ngIf="pendingDemoStaffRol && generatedOtpCode" class="p-3 rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-sky-700 geom-bold">Código de Seguridad</p>
+              <p class="text-[11px] text-sky-600 geom-regular">Ingresa los 8 dígitos para iniciar tu turno</p>
+            </div>
+            <span class="px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-sm font-extrabold tracking-[0.18em] text-[#0F9EDA] geom-bold select-all">
+              {{ generatedOtpCode }}
+            </span>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-2 geom-regular">
+              Código de verificación (8 dígitos)
+            </label>
+            <div class="grid grid-cols-8 gap-1.5">
+              <input
+                *ngFor="let digit of otpDigits; let i = index"
+                #otpInput
+                id="personal-otp-{{ i }}"
+                type="text"
+                inputmode="numeric"
+                maxlength="1"
+                [value]="otpDigits[i]"
+                (input)="onOtpDigitInput(i, $event)"
+                (keydown)="onOtpKeyDown(i, $event)"
+                (paste)="onOtpPaste($event)"
+                class="w-full h-11 text-center text-base font-extrabold geom-bold text-slate-800 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] focus:ring-3 focus:ring-[#0F9EDA]/15 rounded-xl outline-none transition">
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs pt-0.5">
+            <span class="text-slate-500 geom-regular">
+              Expira en <strong class="text-slate-700 geom-bold">{{ otpTimerFormatted }}</strong>
+            </span>
+            <button
+              type="button"
+              (click)="reenviarCodigoOtp()"
+              [disabled]="isLoading"
+              class="text-[#0F9EDA] hover:text-[#0D8CC1] font-bold geom-bold cursor-pointer disabled:opacity-50">
+              Reenviar código
+            </button>
+          </div>
+
+          <button
+            type="button"
+            (click)="verificarCodigoOtp()"
+            [disabled]="isLoading"
+            class="w-full bg-[#0F9EDA] hover:bg-[#0D8CC1] active:scale-[0.99] disabled:opacity-70 text-white py-3 px-6 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-md shadow-sky-500/20 cursor-pointer geom-bold flex items-center justify-center gap-2">
+            <i *ngIf="isLoading" class="fa-solid fa-circle-notch fa-spin text-xs"></i>
+            <span>{{ isLoading ? 'Verificando...' : 'Verificar e Ingresar' }}</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="cancelarFlujoOtp()"
+            class="w-full bg-slate-100 hover:bg-slate-200/80 text-slate-600 py-2.5 px-4 rounded-xl font-bold text-xs transition cursor-pointer geom-bold flex items-center justify-center gap-2">
+            <i class="fa-solid fa-arrow-left text-[11px]"></i>
+            <span>Volver al login de personal</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Pie de página de Producción (Derechos de Autor y Uso Interno) -->
+  <footer class="relative z-20 w-full bg-white/90 backdrop-blur-md border-t border-slate-100 py-3 px-4 sm:px-8">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500 geom-regular">
+      <p class="text-center sm:text-left">
+        &copy; 2026 <strong class="text-slate-700 geom-bold">AI Pets Centro Veterinario S.A.C.</strong> · Todos los derechos reservados.
+      </p>
+      <p class="text-center sm:text-right text-slate-400">
+        Sistema Interno de Gestión · Producción v1.0 · Uso exclusivo para personal autorizado
+      </p>
+    </div>
+  </footer>
+</div>

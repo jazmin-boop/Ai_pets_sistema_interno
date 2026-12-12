@@ -1,0 +1,69 @@
+/* You can add global styles to this file, and also import other style files */
+@import "tailwindcss";
+
+html {
+  font-size: 16.5px;
+}
+
+html, body {
+  font-family: "Geom", sans-serif;
+}
+
+.geom-regular {
+  font-family: "Geom", sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  font-style: normal;
+}
+
+.geom-bold {
+  font-family: "Geom", sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 700;
+  font-style: normal;
+}
+
+.geom-ultraBold {
+  font-family: "Geom", sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 900;
+  font-style: normal;
+}
+
+/* alias with lowercase name used across components */
+.geom-ultrabold {
+  font-family: "Geom", sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 900;
+  font-style: normal;
+}
+
+/* Ocultar barra de scroll para carruseles horizontales */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Barra de scroll personalizada visible, accesible y estilizada */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #0F9EDA #f1f5f9;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 9999px;
+  margin: 6px 0;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #0F9EDA;
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #0b7dae;
+}

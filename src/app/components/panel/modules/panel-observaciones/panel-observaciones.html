@@ -1,0 +1,517 @@
+<div class="space-y-4 animate-in fade-in duration-150" (click)="closeAllDropdowns()">
+
+  <!-- ======================================================== -->
+  <!-- CABECERA UNIFICADA ESTILO SALA DE ESPERA                 -->
+  <!-- ======================================================== -->
+  <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+      <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Observaciones</h1>
+      <span class="text-xs text-slate-400">• Hallazgos & Antecedentes de Grooming</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-100">
+        {{ observacionesFiltradas.length }} animales observados
+      </span>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- BARRA DE ACCIONES Y BÚSQUEDA ESTILO CLIENTES             -->
+  <!-- ======================================================== -->
+  <!-- Toolbar unificado estilo Mascotas / Recepción -->
+  <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+      <!-- Buscador -->
+      <div class="relative flex-1 min-w-[180px] max-w-sm">
+        <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          placeholder="Buscar..."
+          class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+      </div>
+
+      <!-- Más filtros -->
+      <div class="relative">
+        <button
+          type="button"
+          (click)="$event.stopPropagation(); showFiltrosDropdown = !showFiltrosDropdown; showExportarDropdown = false; showOpcionesDropdown = false"
+          [ngClass]="filtroArea !== 'TODAS' || filtroCategoria !== 'TODAS' ? 'bg-cyan-50 text-[#0F9EDA] border-[#0F9EDA]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+          class="px-3.5 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span>Más filtros</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <div *ngIf="showFiltrosDropdown"
+             (click)="$event.stopPropagation()"
+             class="absolute left-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in duration-100">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Área</label>
+            <select [(ngModel)]="filtroArea" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+              <option value="TODAS">Todas las áreas</option>
+              <option value="Baños">Baños</option>
+              <option value="Baños y Cortes">Baños y Cortes</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Categoría</label>
+            <select [(ngModel)]="filtroCategoria" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+              <option value="TODAS">Todas las categorías</option>
+              <option value="Antecedente Médico">Antecedente Médico</option>
+              <option value="Grooming">Hallazgo Grooming</option>
+            </select>
+          </div>
+          <div class="flex gap-2 pt-1 border-t border-slate-100">
+            <button type="button" (click)="limpiarFiltros()" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-lg transition cursor-pointer">
+              Restablecer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Papelera -->
+      <button
+        type="button"
+        (click)="onNotificar.emit('Mostrando papelera de observaciones')"
+        title="Ver papelera"
+        class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      </button>
+
+      <!-- Refrescar -->
+      <button
+        type="button"
+        (click)="limpiarFiltros(); onNotificar.emit('Observaciones actualizadas')"
+        title="Refrescar"
+        class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- + Nueva -->
+      <button
+        type="button"
+        (click)="abrirModalNueva()"
+        class="px-4 py-2 bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer flex items-center gap-1.5">
+        <span>+ Nueva</span>
+      </button>
+
+      <!-- Exportar -->
+      <div class="relative">
+        <button
+          type="button"
+          (click)="$event.stopPropagation(); showExportarDropdown = !showExportarDropdown; showFiltrosDropdown = false; showOpcionesDropdown = false"
+          class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Exportar</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <div *ngIf="showExportarDropdown"
+             (click)="$event.stopPropagation()"
+             class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-30 text-xs font-medium">
+          <button type="button" (click)="exportar('PDF')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer">
+            Exportar PDF
+          </button>
+          <button type="button" (click)="exportar('EXCEL')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer">
+            Exportar Excel
+          </button>
+        </div>
+      </div>
+
+      <!-- Opciones -->
+      <div class="relative">
+        <button
+          type="button"
+          (click)="$event.stopPropagation(); showOpcionesDropdown = !showOpcionesDropdown; showFiltrosDropdown = false; showExportarDropdown = false"
+          class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01" />
+          </svg>
+          <span>Opciones</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <div *ngIf="showOpcionesDropdown"
+             (click)="$event.stopPropagation()"
+             class="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30 space-y-1 text-xs animate-in fade-in">
+          <button type="button" (click)="showOpcionesDropdown = false; onNotificar.emit('Mostrando configuración de columnas')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" /></svg>
+            <span>Mostrar/Ocultar columnas</span>
+          </button>
+          <button type="button" (click)="showOpcionesDropdown = false; onNotificar.emit('Abriendo papelera')" class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 transition font-medium flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+            <span>Ir a la papelera</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- TABLA DE ANIMALES OBSERVADOS ESTILO CLIENTES             -->
+  <!-- ======================================================== -->
+  <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+
+        <thead>
+          <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-bold select-none text-[11px]">
+            <th class="py-3.5 px-3 font-bold whitespace-nowrap text-center w-12">N°</th>
+            <th class="py-3.5 px-4 font-bold whitespace-nowrap">Fecha</th>
+            <th class="py-3.5 px-4 font-bold whitespace-nowrap">Nombre</th>
+            <th class="py-3.5 px-4 font-bold whitespace-nowrap">Área</th>
+            <th class="py-3.5 px-4 font-bold text-right whitespace-nowrap pr-5">Opciones</th>
+          </tr>
+        </thead>
+
+        <tbody class="divide-y divide-slate-100 text-slate-700">
+          <tr
+            *ngFor="let o of observacionesFiltradas; let i = index"
+            (click)="verObservacion(o)"
+            class="hover:bg-cyan-50/40 transition cursor-pointer group">
+
+            <td class="py-3.5 px-3 text-center font-bold text-slate-500 whitespace-nowrap">
+              {{ i + 1 }}
+            </td>
+
+            <td class="py-3.5 px-4 whitespace-nowrap text-slate-600 font-medium font-mono">
+              {{ o.fecha }}
+            </td>
+
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full shrink-0 shadow-xs bg-[#0F9EDA]"></span>
+                <span class="font-bold text-slate-900 group-hover:text-[#0F9EDA] transition uppercase">{{ o.paciente }}</span>
+              </div>
+            </td>
+
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold"
+                    [ngClass]="o.area === 'Baños y Cortes' ? 'bg-indigo-50 text-indigo-700' : 'bg-cyan-50 text-[#0D8CC1]'">
+                {{ o.area }}
+              </span>
+            </td>
+
+            <!-- Opciones (... ▾ Dropdown) Estilo Clientes -->
+            <td class="py-3.5 px-3 text-right whitespace-nowrap pr-4 relative" (click)="$event.stopPropagation()">
+              <button
+                type="button"
+                (click)="toggleMenuOpciones(o.uid, $event)"
+                class="p-1 px-2 rounded-lg bg-slate-50 hover:bg-slate-200/70 text-slate-600 font-bold transition flex items-center gap-1 ml-auto cursor-pointer border border-slate-200">
+                <span class="text-xs">...</span>
+                <span class="text-[9px] ml-0.5">▾</span>
+              </button>
+
+              <div *ngIf="menuOpcionesUid === o.uid"
+                   class="absolute right-3 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-1.5 space-y-0.5 text-xs text-left animate-in fade-in">
+                <button
+                  type="button"
+                  (click)="verObservacion(o)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                  <span>Ver detalles</span>
+                </button>
+
+                <button
+                  type="button"
+                  (click)="editarObservacion(o, $event)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                  <span>Editar</span>
+                </button>
+
+                <div class="border-t border-slate-100 my-1"></div>
+
+                <button
+                  type="button"
+                  (click)="confirmarEliminar(o, $event)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                  <span>Eliminar</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <tr *ngIf="observacionesFiltradas.length === 0">
+            <td colspan="5" class="py-12 text-center text-slate-400 text-xs">
+              No se encontraron observaciones registradas con los filtros aplicados.
+            </td>
+          </tr>
+        </tbody>
+
+      </table>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL VER DETALLE DE OBSERVACIÓN (ESTILO CLIENTES)       -->
+  <!-- ======================================================== -->
+  <div *ngIf="observacionSeleccionada"
+       (click)="observacionSeleccionada = null"
+       class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+    <div (click)="$event.stopPropagation()"
+         class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 text-xs">
+
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="font-extrabold text-slate-900 text-lg flex items-center gap-2">
+            <svg class="w-5 h-5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Detalle de Observación</span>
+          </h3>
+          <p class="text-xs text-[#0F9EDA] font-semibold mt-0.5">{{ observacionSeleccionada.paciente }} ({{ observacionSeleccionada.raza }})</p>
+        </div>
+        <button type="button" (click)="observacionSeleccionada = null" class="text-slate-400 hover:text-slate-700 font-bold p-1 cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-center">
+            <span class="block text-[11px] font-bold text-slate-500">Área</span>
+            <span class="font-bold text-slate-900">{{ observacionSeleccionada.area }}</span>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-center">
+            <span class="block text-[11px] font-bold text-slate-500">Categoría</span>
+            <span class="font-bold text-[#0F9EDA]">{{ observacionSeleccionada.categoria }}</span>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-center">
+            <span class="block text-[11px] font-bold text-slate-500">Severidad</span>
+            <span class="font-bold text-slate-900">{{ observacionSeleccionada.severidad }}</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Servicio</label>
+          <div class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900">
+            {{ observacionSeleccionada.servicio }}
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Tipo / Hallazgo</label>
+          <div class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900">
+            {{ observacionSeleccionada.tipo }}
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Descripción</label>
+          <div class="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-800 leading-relaxed">
+            {{ observacionSeleccionada.descripcion }}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Fecha</label>
+            <div class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-semibold text-slate-800">
+              {{ observacionSeleccionada.fecha }}
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Responsable</label>
+            <div class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800">
+              {{ observacionSeleccionada.responsable }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-3 border-t border-slate-100">
+        <button type="button" (click)="observacionSeleccionada = null" class="px-5 py-2 bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL REGISTRAR NUEVA OBSERVACIÓN (ESTILO CLIENTES)      -->
+  <!-- ======================================================== -->
+  <div *ngIf="showModalNuevaObservacion"
+       (click)="showModalNuevaObservacion = false"
+       class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+    <div (click)="$event.stopPropagation()"
+         class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 text-xs">
+
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="font-extrabold text-slate-900 text-lg flex items-center gap-2">
+          <svg class="w-5 h-5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+          </svg>
+          <span>Registrar Observación</span>
+        </h3>
+        <button type="button" (click)="showModalNuevaObservacion = false" class="text-slate-400 hover:text-slate-700 font-bold p-1 cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Mascota en Cola (por N° de Orden)</label>
+          <select
+            [(ngModel)]="nuevaFichaId"
+            (ngModelChange)="onFichaColaChange()"
+            class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
+            <option *ngFor="let f of fichasEnCola" [ngValue]="f.id_ficha">
+              Orden #{{ f.id_cita || f.id_ficha }} — {{ f.paciente }} ({{ f.raza }}) · {{ f.estado === 'EN_PROCESO' ? 'En Tina' : 'En Canil' }}
+            </option>
+            <option *ngIf="fichasEnCola.length === 0" [ngValue]="null" disabled>
+              No hay mascotas en cola actualmente
+            </option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Categoría</label>
+            <select
+              [(ngModel)]="nuevaCategoria"
+              (ngModelChange)="onCategoriaChange()"
+              class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
+              <option value="Grooming">Grooming (Área de Baño)</option>
+              <option value="Antecedente Médico">Antecedente Médico (Historial)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Severidad</label>
+            <select
+              [(ngModel)]="severidadNovedad"
+              class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
+              <option value="LEVE">Leve</option>
+              <option value="MODERADA">Moderada</option>
+              <option value="ALTA">Alta</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">
+            {{ nuevaCategoria === 'Antecedente Médico' ? 'Antecedente del Historial Médico' : 'Tipo de Hallazgo (Área de Baño)' }}
+          </label>
+          <select
+            [(ngModel)]="tipoNovedad"
+            class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
+            <option *ngFor="let t of tiposHallazgoDisponibles" [value]="t">{{ t }}</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Descripción</label>
+          <textarea
+            rows="3"
+            [(ngModel)]="descripcionObservacion"
+            placeholder="Describe el antecedente médico o novedad detectada en el área..."
+            class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]"></textarea>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" (click)="showModalNuevaObservacion = false" class="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" (click)="guardarObservacion()" class="px-5 py-2 bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          Guardar Observación
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL EDITAR OBSERVACIÓN (ESTILO CLIENTES)               -->
+  <!-- ======================================================== -->
+  <div *ngIf="observacionEditando"
+       (click)="observacionEditando = null"
+       class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+    <div (click)="$event.stopPropagation()"
+         class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 text-xs">
+
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="font-extrabold text-slate-900 text-lg">Editar Observación</h3>
+          <p class="text-xs text-[#0F9EDA] font-semibold mt-0.5">{{ observacionEditando.paciente }} • {{ observacionEditando.area }}</p>
+        </div>
+        <button type="button" (click)="observacionEditando = null" class="text-slate-400 hover:text-slate-700 font-bold p-1 cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Tipo / Hallazgo</label>
+            <input
+              type="text"
+              [(ngModel)]="editTipo"
+              class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Severidad</label>
+            <select
+              [(ngModel)]="editSeveridad"
+              class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
+              <option value="LEVE">Leve</option>
+              <option value="MODERADA">Moderada</option>
+              <option value="ALTA">Alta</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Descripción</label>
+          <textarea
+            rows="3"
+            [(ngModel)]="editDescripcion"
+            class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]"></textarea>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" (click)="observacionEditando = null" class="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" (click)="guardarEdicionObservacion()" class="px-5 py-2 bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          Guardar cambios
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL CONFIRMAR ELIMINACIÓN (ESTILO CLIENTES)            -->
+  <!-- ======================================================== -->
+  <div *ngIf="observacionAEliminar"
+       (click)="observacionAEliminar = null"
+       class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div (click)="$event.stopPropagation()"
+         class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-center">
+      <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="font-bold text-slate-900 text-base">¿Eliminar observación?</h3>
+        <p class="text-xs text-slate-500 mt-1">Estás a punto de eliminar el registro de <strong>{{ observacionAEliminar.paciente }}</strong>.</p>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" (click)="observacionAEliminar = null" class="flex-1 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancelar</button>
+        <button type="button" (click)="eliminarObservacion()" class="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold cursor-pointer">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+</div>

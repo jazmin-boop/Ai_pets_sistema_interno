@@ -1,0 +1,1281 @@
+<div class="space-y-4 animate-in fade-in duration-150">
+
+  <ng-container *ngIf="subTab !== 'instituciones'">
+  <!-- ======================================================== -->
+  <!-- CABECERA UNIFICADA ESTILO SALA DE ESPERA                 -->
+  <!-- ======================================================== -->
+  <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+      <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+        {{ subTab === 'ordenes' ? 'Órdenes de Laboratorio' : 'Resultados de Laboratorio' }}
+      </h1>
+      <span class="text-xs text-slate-400">• Gestión de Exámenes & Diagnóstico</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-100">
+        {{ (subTab === 'ordenes' ? ordenesFiltradas : resultadosFiltrados).length }}
+        {{ subTab === 'ordenes' ? 'órdenes registradas' : 'resultados disponibles' }}
+      </span>
+      <button
+        type="button"
+        (click)="abrirModalNuevaOrden()"
+        class="bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5">
+        <span class="text-sm font-extrabold">+</span>
+        <span>Nuevo</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- BARRA DE BÚSQUEDA Y FILTROS ESTILO CLIENTES (IMAGEN 2)   -->
+  <!-- ======================================================== -->
+  <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+      <!-- 1. Buscador -->
+      <div class="relative flex-1 min-w-[200px] max-w-sm">
+        <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          placeholder="Buscar por DNI, paciente, tutor o examen..."
+          class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+      </div>
+
+      <!-- 2. Más filtros ▾ -->
+      <div class="relative">
+        <button
+          type="button"
+          (click)="$event.stopPropagation(); showFiltrosLabDropdown = !showFiltrosLabDropdown; showAgruparLabDropdown = false; showExportarLabDropdown = false; showOpcionesLabDropdown = false;"
+          class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span>Más filtros</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <!-- Dropdown Más Filtros -->
+        <div *ngIf="showFiltrosLabDropdown"
+             (click)="$event.stopPropagation()"
+             class="absolute left-0 mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-3 space-y-3 text-xs animate-in fade-in">
+          <div>
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Categoría de Examen</span>
+            <select
+              [(ngModel)]="filtroCategoria"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+              <option value="TODAS">Todas las categorías</option>
+              <option value="HEMATOLOGÍA">Hematología</option>
+              <option value="BIOQUÍMICA">Bioquímica</option>
+              <option value="IMÁGENES (RX/ECO)">Imágenes (RX/ECO)</option>
+              <option value="COPROLOGÍA">Coprología</option>
+              <option value="CITOLOGÍA">Citología</option>
+            </select>
+          </div>
+
+          <div *ngIf="subTab === 'ordenes'">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Estado de Orden</span>
+            <select
+              [(ngModel)]="filtroEstado"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+              <option value="TODOS">Todos los estados</option>
+              <option value="SOLICITADO">Solicitado</option>
+              <option value="EN_PROCESO">En Proceso</option>
+              <option value="COMPLETADO">Completado</option>
+            </select>
+          </div>
+
+          <div class="flex justify-end pt-2 border-t border-slate-100">
+            <button (click)="filtroCategoria = 'TODAS'; filtroEstado = 'TODOS'; showFiltrosLabDropdown = false" class="text-xs text-[#0F9EDA] font-bold cursor-pointer">
+              Limpiar filtros
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Papelera Icono -->
+      <button
+        type="button"
+        (click)="onNotificar.emit('Accediendo a papelera de laboratorio...')"
+        title="Papelera"
+        class="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-500 hover:text-slate-800 transition cursor-pointer shadow-2xs">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      </button>
+
+      <!-- 5. Refrescar Icono -->
+      <button
+        type="button"
+        (click)="refrescarLista()"
+        title="Actualizar"
+        class="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-500 hover:text-slate-800 transition cursor-pointer shadow-2xs">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- 7. Exportar ▾ -->
+      <div class="relative">
+        <button
+          type="button"
+          (click)="$event.stopPropagation(); showExportarLabDropdown = !showExportarLabDropdown; showFiltrosLabDropdown = false; showAgruparLabDropdown = false; showOpcionesLabDropdown = false;"
+          class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Exportar</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+        <div *ngIf="showExportarLabDropdown"
+             (click)="$event.stopPropagation()"
+             class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-xl z-30 p-2 space-y-1 text-xs animate-in fade-in">
+          <button (click)="exportar('PDF')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2">
+            <svg class="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+            <span>Exportar PDF</span>
+          </button>
+          <button (click)="exportar('EXCEL')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+            <span>Exportar Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 8. Opciones ▾ (SIN AUDITORÍA) -->
+      <div class="relative">
+        <button
+          type="button"
+          (click)="$event.stopPropagation(); showOpcionesLabDropdown = !showOpcionesLabDropdown; showFiltrosLabDropdown = false; showAgruparLabDropdown = false; showExportarLabDropdown = false;"
+          class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+          </svg>
+          <span>Opciones</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+        <div *ngIf="showOpcionesLabDropdown"
+             (click)="$event.stopPropagation()"
+             class="absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-30 p-2 space-y-1 text-xs animate-in fade-in">
+          <button (click)="abrirOpciones('columnas')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium">Mostrar/Ocultar columnas</button>
+          <button (click)="abrirOpciones('papelera')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium text-rose-600">Ir a la papelera</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- TABLA ÓRDENES / RESULTADOS ESTILO CLIENTES               -->
+  <!-- ======================================================== -->
+  <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+    <div class="overflow-x-visible">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-bold select-none text-[11px]">
+            <th class="py-3 px-3 text-center w-10">N°</th>
+            <th class="py-3 px-3 whitespace-nowrap">{{ subTab === 'ordenes' ? 'Fecha Solicitud' : 'Fecha Entrega' }}</th>
+            <th class="py-3 px-3 whitespace-nowrap">Paciente</th>
+            <th class="py-3 px-3 whitespace-nowrap">Examen</th>
+            <th class="py-3 px-3 whitespace-nowrap text-center">Estado</th>
+            <th class="py-3 px-3 text-right pr-4 whitespace-nowrap">Opciones</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 text-slate-700">
+          <tr
+            *ngFor="let ex of (subTab === 'ordenes' ? ordenesFiltradas : resultadosFiltrados); let i = index"
+            (click)="abrirModalDetalle(ex, false)"
+            class="hover:bg-cyan-50/40 transition cursor-pointer group">
+
+            <td class="py-3 px-3 text-center font-bold text-slate-500">{{ i + 1 }}</td>
+
+            <td class="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">
+              {{ subTab === 'ordenes' ? ex.fecha_solicitud : (ex.fecha_resultado || ex.fecha_solicitud) }}
+            </td>
+
+            <td class="py-3 px-3 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0F9EDA] shrink-0"></span>
+                <span class="font-bold text-slate-900 group-hover:text-[#0F9EDA] transition uppercase">{{ ex.paciente }}</span>
+              </div>
+            </td>
+
+            <td class="py-3 px-3">
+              <span class="font-bold text-slate-800 block">{{ ex.tipo_examen }}</span>
+            </td>
+
+            <td class="py-3 px-3 text-center whitespace-nowrap">
+              <span
+                [ngClass]="ex.estado === 'COMPLETADO' ? 'bg-[#e6f8f0] text-[#12a150]' : (ex.estado === 'EN_PROCESO' ? 'bg-cyan-50 text-[#0D8CC1]' : 'bg-amber-50 text-amber-700')"
+                class="px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-block">
+                {{ ex.estado === 'COMPLETADO' ? 'Completado' : (ex.estado === 'EN_PROCESO' ? 'En Proceso' : 'Solicitado') }}
+              </span>
+            </td>
+
+            <td class="py-3 px-3 text-right whitespace-nowrap pr-4 relative" (click)="$event.stopPropagation()">
+              <button
+                type="button"
+                (click)="toggleMenu(ex.id_examen, $event)"
+                class="p-1 px-2 rounded-lg bg-slate-50 hover:bg-slate-200/70 text-slate-600 font-bold transition flex items-center gap-1 ml-auto cursor-pointer border border-slate-200">
+                <span class="text-xs">...</span>
+                <span class="text-[9px] ml-0.5">▾</span>
+              </button>
+
+              <div *ngIf="menuOpcionesId === ex.id_examen"
+                   class="absolute right-3 mt-1 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-1.5 space-y-0.5 text-xs text-left animate-in fade-in">
+                <button
+                  type="button"
+                  (click)="abrirModalDetalle(ex, false)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                  <span>Ver</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="abrirModalDetalle(ex, true)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                  <span>Editar</span>
+                </button>
+                <button
+                  *ngIf="subTab === 'resultados'"
+                  type="button"
+                  (click)="abrirModalDetalle(ex, true)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                  <span>Subir archivo</span>
+                </button>
+                <button
+                  *ngIf="subTab === 'resultados'"
+                  type="button"
+                  (click)="descargarResultado(ex)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                  <span>Descargar</span>
+                </button>
+                <button
+                  *ngIf="subTab === 'resultados'"
+                  type="button"
+                  (click)="enviarPorWhatsApp(ex)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-emerald-700 flex items-center gap-2 cursor-pointer font-semibold">
+                  <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+                  <span>Enviar por WhatsApp</span>
+                </button>
+                <button
+                  *ngIf="subTab === 'ordenes' && ex.estado === 'SOLICITADO'"
+                  type="button"
+                  (click)="cambiarEstado(ex, 'EN_PROCESO')"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                  <span>Pasar a En Proceso</span>
+                </button>
+                <div class="border-t border-slate-100 my-1"></div>
+                <button
+                  type="button"
+                  (click)="confirmarEliminarExamen(ex)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-bold">
+                  <svg class="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                  <span>Eliminar</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <tr *ngIf="(subTab === 'ordenes' ? ordenesFiltradas : resultadosFiltrados).length === 0">
+            <td colspan="6" class="py-10 text-center text-xs text-slate-400">
+              {{ subTab === 'ordenes' ? 'No hay órdenes de laboratorio registradas.' : 'No hay resultados de laboratorio disponibles.' }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL UNIFICADO (RECICLADO PARA NUEVO / VER / EDITAR)    -->
+  <!-- ======================================================== -->
+  <div *ngIf="showModalUnificado"
+       (click)="showModalUnificado = false"
+       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+    <div (click)="$event.stopPropagation(); showExamenesDropdown = false; showPacientesDropdown = false; showDiagnosticosDropdown = false"
+         class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+
+      <!-- Cabecera con un solo título principal -->
+      <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <h3 class="text-sm font-black text-slate-900 truncate">
+            {{ modoModal === 'nuevo' ? 'Nueva Orden de Laboratorio' : (examenSeleccionado?.tipo_examen || 'Detalle de Laboratorio') }}
+          </h3>
+          <span *ngIf="modoModal !== 'nuevo' && examenSeleccionado"
+                class="px-2 py-0.5 rounded-full bg-cyan-50 text-[#0F9EDA] text-[10px] font-bold shrink-0">
+            {{ examenSeleccionado.categoria }}
+          </span>
+        </div>
+        <button type="button" (click)="showModalUnificado = false" class="w-8 h-8 rounded-lg hover:bg-slate-200/60 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer transition shrink-0">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <!-- Cuerpo del Modal -->
+      <div class="p-5 space-y-4 text-xs overflow-y-auto">
+
+        <!-- 1A. DATOS DE NUEVA ORDEN (Buscador de Paciente/DNI, Categoría con Todos, Ordenado por, DNI y Teléfono) -->
+        <div *ngIf="modoModal === 'nuevo'" class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+          <div class="relative sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Paciente / DNI Propietario</label>
+            <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50 focus-within:bg-white focus-within:border-[#0F9EDA]">
+              <span class="pl-2.5 text-slate-400">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+              </span>
+              <input
+                type="text"
+                [(ngModel)]="busquedaPaciente"
+                (focus)="$event.stopPropagation(); showPacientesDropdown = true"
+                (click)="$event.stopPropagation(); showPacientesDropdown = true"
+                (input)="ordenForm.paciente = ''; showPacientesDropdown = true"
+                placeholder="Buscar por DNI, mascota o tutor..."
+                class="w-full px-2.5 py-2 bg-transparent text-xs font-semibold text-slate-800 outline-none" />
+            </div>
+
+            <div *ngIf="showPacientesDropdown"
+                 (click)="$event.stopPropagation()"
+                 class="absolute left-0 top-[62px] w-full bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-44 overflow-y-auto">
+              <button
+                *ngFor="let m of pacientesFiltradosModal"
+                type="button"
+                (click)="seleccionarPacienteModal(m.nombre, m.tutorNombre, m.tutorDni, m.tutorTelefono)"
+                class="w-full text-left px-3 py-2 hover:bg-cyan-50 border-b border-slate-100 cursor-pointer">
+                <span class="font-bold text-slate-800 block uppercase">{{ m.nombre }}</span>
+                <span class="text-[10px] text-slate-500 block">{{ m.tutorNombre }}</span>
+                <span class="text-[10px] font-mono text-[#0F9EDA] block">DNI: {{ m.tutorDni || '—' }} · Tel: {{ m.tutorTelefono || '—' }}</span>
+              </button>
+              <div *ngIf="pacientesFiltradosModal.length === 0" class="px-3 py-3 text-center text-[11px] text-slate-400">
+                Sin coincidencias
+              </div>
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Categoría</label>
+            <select
+              [(ngModel)]="ordenForm.categoria"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
+              <option value="TODOS">Todos</option>
+              <option value="HEMATOLOGÍA">Hematología</option>
+              <option value="BIOQUÍMICA">Bioquímica</option>
+              <option value="IMÁGENES (RX/ECO)">Imágenes (RX/ECO)</option>
+              <option value="COPROLOGÍA">Coprología</option>
+              <option value="CITOLOGÍA">Citología</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Ordenado por</label>
+            <input
+              type="text"
+              [(ngModel)]="ordenForm.ordenado_por"
+              placeholder="Nombre del médico..."
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+          </div>
+
+          <div class="sm:col-span-6">
+            <label class="block font-bold text-slate-700 mb-1">Institución / Laboratorio</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                [(ngModel)]="ordenForm.institucion_derivada"
+                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
+                <option *ngFor="let inst of institucionesActivas" [value]="inst.nombre">
+                  {{ inst.nombre }} ({{ getTipoInstitucionLabel(inst.tipo) }})
+                </option>
+                <option value="OTROS">Otros (No aliado a la veterinaria)</option>
+              </select>
+              <input
+                *ngIf="ordenForm.institucion_derivada === 'OTROS'"
+                type="text"
+                [(ngModel)]="ordenForm.otra_institucion"
+                placeholder="Especificar laboratorio externo (opcional)..."
+                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+            </div>
+          </div>
+
+          <div class="sm:col-span-3">
+            <label class="block font-bold text-slate-700 mb-1">DNI Propietario</label>
+            <input
+              type="text"
+              [(ngModel)]="ordenForm.tutorDni"
+              placeholder="Ej. 07845123"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+          </div>
+
+          <div class="sm:col-span-3">
+            <label class="block font-bold text-slate-700 mb-1">Teléfono Propietario</label>
+            <input
+              type="text"
+              [(ngModel)]="ordenForm.tutorTelefono"
+              placeholder="Ej. 945 678 123"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+          </div>
+        </div>
+
+        <!-- 1B. DATOS DE VER / EDITAR (Sin repetir el título, incluye DNI y Teléfono) -->
+        <div *ngIf="modoModal !== 'nuevo' && examenSeleccionado" class="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Ordenado por</span>
+            <input
+              *ngIf="modoModal === 'editar' && subTab === 'ordenes'"
+              type="text"
+              [(ngModel)]="ordenForm.ordenado_por"
+              class="mt-0.5 w-full px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+            <span *ngIf="!(modoModal === 'editar' && subTab === 'ordenes')" class="font-bold text-slate-800">{{ examenSeleccionado.ordenado_por || 'Dr. Carlos Mendoza' }}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Paciente</span>
+            <span class="font-bold text-slate-800 uppercase">{{ examenSeleccionado.paciente }}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Propietario</span>
+            <span class="font-bold text-slate-800">{{ examenSeleccionado.tutor }}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">DNI Propietario</span>
+            <input
+              *ngIf="modoModal === 'editar' && subTab === 'ordenes'"
+              type="text"
+              [(ngModel)]="ordenForm.tutorDni"
+              class="mt-0.5 w-full px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+            <span *ngIf="!(modoModal === 'editar' && subTab === 'ordenes')" class="font-mono font-bold text-slate-800">{{ getTutorDni(examenSeleccionado) }}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Teléfono</span>
+            <input
+              *ngIf="modoModal === 'editar' && subTab === 'ordenes'"
+              type="text"
+              [(ngModel)]="ordenForm.tutorTelefono"
+              class="mt-0.5 w-full px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+            <span *ngIf="!(modoModal === 'editar' && subTab === 'ordenes')" class="font-mono font-bold text-slate-800">{{ getTutorTelefono(examenSeleccionado) }}</span>
+          </div>
+          <div class="col-span-2 sm:col-span-3">
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Institución / Laboratorio</span>
+            <ng-container *ngIf="modoModal === 'editar'; else verInstitucionTpl">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+                <select
+                  [(ngModel)]="ordenForm.institucion_derivada"
+                  class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
+                  <option *ngFor="let inst of institucionesActivas" [value]="inst.nombre">
+                    {{ inst.nombre }} ({{ getTipoInstitucionLabel(inst.tipo) }})
+                  </option>
+                  <option value="OTROS">Otros (No aliado a la veterinaria)</option>
+                </select>
+                <input
+                  *ngIf="ordenForm.institucion_derivada === 'OTROS'"
+                  type="text"
+                  [(ngModel)]="ordenForm.otra_institucion"
+                  placeholder="Especificar laboratorio externo (opcional)..."
+                  class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+              </div>
+            </ng-container>
+            <ng-template #verInstitucionTpl>
+              <span class="font-bold text-slate-800">{{ examenSeleccionado.institucion_derivada || 'Otros (No aliado)' }}</span>
+            </ng-template>
+          </div>
+
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">
+              {{ subTab === 'resultados' ? 'Fecha de entrega' : 'Fecha de solicitud' }}
+            </span>
+            <span class="font-bold text-slate-800">
+              {{ subTab === 'resultados' ? (examenSeleccionado.fecha_resultado || 'Pendiente') : examenSeleccionado.fecha_solicitud }}
+            </span>
+          </div>
+        </div>
+
+        <!-- 1C. DATOS CLÍNICOS RECICLADOS DE HISTORIA CLÍNICA (Motivo, Descripción del caso, Diagnóstico) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Motivo de Atención</label>
+            <input
+              *ngIf="modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes')"
+              type="text"
+              [(ngModel)]="ordenForm.motivo_atencion"
+              placeholder="Ej: Control general, decaimiento, lesión dermatológica..."
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+            <div *ngIf="!(modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes'))" class="px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-slate-700 font-semibold">
+              {{ ordenForm.motivo_atencion || 'Sin motivo registrado' }}
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Anamnesis y descripción del caso</label>
+            <textarea
+              *ngIf="modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes')"
+              [(ngModel)]="ordenForm.descripcion_caso"
+              rows="2"
+              placeholder="Describe los síntomas, antecedentes y descripción del caso..."
+              class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-[#0F9EDA] text-slate-700"></textarea>
+            <div *ngIf="!(modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes'))" class="px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-slate-700 whitespace-pre-line">
+              {{ ordenForm.descripcion_caso || 'Sin descripción registrada.' }}
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Diagnóstico</label>
+            <div *ngIf="modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes')" class="space-y-2 relative">
+              <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50 focus-within:bg-white focus-within:border-[#0F9EDA]">
+                <span class="px-3 py-2 border-r border-slate-200 text-slate-400">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                </span>
+                <input
+                  type="text"
+                  [(ngModel)]="busquedaDiagnostico"
+                  (focus)="$event.stopPropagation(); showDiagnosticosDropdown = true"
+                  (click)="$event.stopPropagation(); showDiagnosticosDropdown = true"
+                  (keydown.enter)="$event.preventDefault(); agregarDiagnostico(busquedaDiagnostico)"
+                  placeholder="Buscar o agregar diagnóstico. Si no encuentras lo que buscas, escríbelo y presiona enter..."
+                  class="w-full px-3 py-2 bg-transparent text-slate-800 outline-none" />
+              </div>
+
+              <div *ngIf="showDiagnosticosDropdown"
+                   (click)="$event.stopPropagation()"
+                   class="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-44 overflow-y-auto divide-y divide-slate-100">
+                <button
+                  *ngFor="let d of diagnosticosFiltrados"
+                  type="button"
+                  (click)="agregarDiagnostico(d)"
+                  class="w-full text-left px-4 py-2 hover:bg-cyan-50 hover:text-[#0F9EDA] font-medium text-slate-700 cursor-pointer">
+                  {{ d }}
+                </button>
+                <div *ngIf="diagnosticosFiltrados.length === 0 && busquedaDiagnostico.trim()" class="px-4 py-2 text-slate-500 flex items-center justify-between">
+                  <span>Agregar "{{ busquedaDiagnostico.trim() }}"</span>
+                  <button type="button" (click)="agregarDiagnostico(busquedaDiagnostico)" class="text-[#0F9EDA] font-bold cursor-pointer">+ Agregar</button>
+                </div>
+              </div>
+            </div>
+
+            <div *ngIf="diagnosticosSeleccionados.length > 0" class="flex flex-wrap gap-2 mt-2">
+              <span *ngFor="let d of diagnosticosSeleccionados; let i = index"
+                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-50 text-[#0F9EDA] font-bold">
+                <span>{{ d }}</span>
+                <button
+                  *ngIf="modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes')"
+                  type="button"
+                  (click)="eliminarDiagnostico(i)"
+                  class="hover:text-rose-600 cursor-pointer">x</button>
+              </span>
+            </div>
+            <p *ngIf="diagnosticosSeleccionados.length === 0 && !(modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes'))" class="text-slate-400">
+              Sin diagnósticos registrados.
+            </p>
+          </div>
+        </div>
+
+        <!-- 2. CONTENEDOR EXÁMENES AUXILIARES REQUERIDOS (LISTA DE ÓRDENES RECICLADA) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h4 class="font-extrabold text-slate-900">Exámenes auxiliares requeridos</h4>
+          </div>
+
+          <div class="space-y-3">
+            <!-- Buscador solo visible cuando se crea o se edita una Orden -->
+            <div *ngIf="modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes')" class="flex flex-wrap items-center gap-2 relative">
+              <div class="flex-1 min-w-[220px] flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white focus-within:border-[#0F9EDA]">
+                <span class="px-3 py-2 bg-slate-50 border-r border-slate-200 text-slate-400">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                </span>
+                <input
+                  type="text"
+                  [(ngModel)]="busquedaExamen"
+                  (focus)="$event.stopPropagation(); showExamenesDropdown = true"
+                  (click)="$event.stopPropagation(); showExamenesDropdown = true"
+                  placeholder="Buscar examen..."
+                  class="w-full px-3 py-2 text-slate-800 outline-none" />
+              </div>
+              <select [(ngModel)]="almacenExamenes" class="px-3 py-2 border border-slate-200 rounded-xl bg-white font-semibold text-slate-700">
+                <option value="Principal">Principal</option>
+                <option value="Laboratorio">Laboratorio</option>
+              </select>
+
+              <div *ngIf="showExamenesDropdown"
+                   (click)="$event.stopPropagation()"
+                   class="absolute left-0 top-11 w-full md:w-4/5 bg-white border border-slate-200 rounded-xl shadow-2xl z-50 max-h-60 overflow-y-auto">
+                <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 grid grid-cols-4">
+                  <span class="col-span-3">Concepto (Servicios / Exámenes)</span>
+                  <span class="text-right">Precio</span>
+                </div>
+                <button
+                  *ngFor="let ex of filtrarServiciosExamenes(busquedaExamen)"
+                  type="button"
+                  (click)="agregarExamenAuxiliar(ex)"
+                  class="w-full text-left px-3 py-2.5 hover:bg-cyan-50 grid grid-cols-4 items-center border-b border-slate-100 cursor-pointer">
+                  <span class="col-span-3 font-bold text-slate-800">{{ ex.concepto }}</span>
+                  <span class="text-right font-mono font-bold text-slate-700">S/ {{ ex.precio.toFixed(2) }}</span>
+                </button>
+                <div *ngIf="filtrarServiciosExamenes(busquedaExamen).length === 0" class="px-4 py-4 text-center space-y-2">
+                  <p class="text-xs text-slate-500">No se encontró ningún examen con "{{ busquedaExamen }}"</p>
+                  <button
+                    type="button"
+                    (click)="abrirModalCrearServicio()"
+                    class="px-3.5 py-1.5 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1">
+                    <span>+ Agregar</span>
+                  </button>
+                </div>
+                <div *ngIf="filtrarServiciosExamenes(busquedaExamen).length > 0" class="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+                  <span class="text-[11px] text-slate-500">¿No encuentras el examen?</span>
+                  <button
+                    type="button"
+                    (click)="abrirModalCrearServicio()"
+                    class="px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-[#0F9EDA] font-bold text-[11px] cursor-pointer">
+                    + Agregar servicio
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tabla de Exámenes (Con Fecha, sin carrito / sin emojis) -->
+            <div class="border border-slate-200 rounded-xl overflow-hidden">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold text-[11px]">
+                    <th class="py-2 px-3">Concepto</th>
+                    <th class="py-2 px-3">Fecha</th>
+                    <th class="py-2 px-3">Especificaciones</th>
+                    <th *ngIf="modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes')" class="py-2 px-3 text-right">Opciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <tr *ngFor="let ex of examenesAuxLista; let i = index">
+                    <td class="py-2.5 px-3 font-bold text-slate-800">{{ ex.concepto }}</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap">
+                      <input
+                        *ngIf="modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes')"
+                        type="date"
+                        [(ngModel)]="ex.fecha"
+                        class="px-2 py-1 border border-slate-200 rounded-lg text-xs font-mono text-slate-700" />
+                      <span *ngIf="!(modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes'))" class="font-mono text-slate-600">
+                        {{ examenSeleccionado?.fecha_solicitud || ex.fecha }}
+                      </span>
+                    </td>
+                    <td class="py-2.5 px-3">
+                      <input
+                        *ngIf="modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes')"
+                        type="text"
+                        [(ngModel)]="ex.especificaciones"
+                        placeholder="Indicaciones del examen..."
+                        class="w-full px-2.5 py-1 border border-slate-200 rounded-lg text-xs" />
+                      <span *ngIf="!(modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes'))" class="text-slate-600">
+                        {{ ex.especificaciones || 'Sin especificaciones adicionales' }}
+                      </span>
+                    </td>
+                    <td *ngIf="modoModal === 'nuevo' || (modoModal === 'editar' && subTab === 'ordenes')" class="py-2.5 px-3 text-right">
+                      <button type="button" (click)="examenesAuxLista.splice(i, 1)" class="text-rose-500 hover:text-rose-700 font-bold cursor-pointer">Quitar</button>
+                    </td>
+                  </tr>
+                  <tr *ngIf="examenesAuxLista.length === 0">
+                    <td colspan="4" class="py-4 text-center text-slate-400">Busca y selecciona exámenes del catálogo de servicios.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. ARCHIVOS ADJUNTOS + OBSERVACIONES DEL RESULTADO (SOLO EN RESULTADOS) -->
+        <ng-container *ngIf="subTab === 'resultados' && modoModal !== 'nuevo'">
+          <!-- Archivos adjuntos (Diseño Mascota) -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3 text-xs">
+            <div class="flex items-center justify-between">
+              <h4 class="font-extrabold text-slate-900">Archivos adjuntos</h4>
+            </div>
+
+            <div class="space-y-2.5">
+              <p *ngIf="!archivoUrlTemp" class="text-slate-500">Sin archivos adjuntos</p>
+
+              <div *ngIf="archivoUrlTemp" class="space-y-2">
+                <div *ngIf="archivoTipoTemp.startsWith('image/')" class="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center max-h-48">
+                  <img [src]="archivoUrlTemp" [alt]="archivoNombreTemp" class="max-h-48 object-contain" />
+                </div>
+
+                <div class="flex items-center justify-between px-3 py-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 h-8 rounded-xl bg-cyan-50 text-[#0F9EDA] flex items-center justify-center shrink-0">
+                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                    </span>
+                    <div class="min-w-0">
+                      <span class="font-bold text-slate-800 block truncate">{{ archivoNombreTemp }}</span>
+                      <span class="text-[10px] text-slate-400">{{ archivoTamanoTemp }}</span>
+                    </div>
+                  </div>
+                  <button *ngIf="modoModal === 'editar'" type="button" (click)="quitarArchivoTemp()" class="text-rose-500 hover:text-rose-700 font-bold cursor-pointer shrink-0">Quitar</button>
+                </div>
+              </div>
+
+              <input #fileInputResultado type="file" accept="image/*,.pdf,.doc,.docx" (change)="onArchivoSeleccionado($event)" class="hidden" />
+              <button *ngIf="modoModal === 'editar'" type="button" (click)="fileInputResultado.click()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer inline-flex items-center gap-1.5">
+                <span>+ Adjuntar nuevo archivo</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Observaciones del resultado -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2 text-xs">
+            <label class="block font-extrabold text-slate-900">Observaciones del Resultado</label>
+            <div *ngIf="modoModal === 'ver'" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-700 whitespace-pre-line min-h-[68px]">
+              {{ resultadoTexto || 'Sin observaciones registradas.' }}
+            </div>
+            <textarea
+              *ngIf="modoModal === 'editar'"
+              [(ngModel)]="resultadoTexto"
+              rows="4"
+              placeholder="Registra los hallazgos, valores y conclusiones del examen..."
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#0F9EDA]"></textarea>
+          </div>
+        </ng-container>
+
+      </div>
+
+      <!-- Footer del Modal -->
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button
+            *ngIf="subTab === 'resultados' && modoModal !== 'nuevo' && examenSeleccionado"
+            type="button"
+            (click)="descargarResultado(examenSeleccionado)"
+            class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold inline-flex items-center gap-1.5 cursor-pointer text-xs">
+            <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            <span>Descargar</span>
+          </button>
+          <button
+            *ngIf="subTab === 'resultados' && modoModal !== 'nuevo' && examenSeleccionado"
+            type="button"
+            (click)="enviarPorWhatsApp(examenSeleccionado)"
+            class="px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold inline-flex items-center gap-1.5 cursor-pointer text-xs">
+            <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+            <span>Enviar por WhatsApp</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" (click)="showModalUnificado = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer text-xs">
+            {{ modoModal === 'ver' ? 'Cerrar' : 'Cancelar' }}
+          </button>
+          <button
+            *ngIf="modoModal === 'nuevo' || modoModal === 'editar'"
+            type="button"
+            (click)="guardarModalUnificado()"
+            class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold cursor-pointer text-xs">
+            {{ modoModal === 'nuevo' ? 'Crear Orden' : (subTab === 'resultados' ? 'Guardar Resultado' : 'Guardar Cambios') }}
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMAR ELIMINACIÓN DE EXAMEN (ESTILO CLIENTES) -->
+  <div *ngIf="examenAEliminar"
+       (click)="examenAEliminar = null"
+       class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+    <div (click)="$event.stopPropagation()" class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-center">
+      <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+      </div>
+      <div>
+        <h3 class="font-bold text-slate-900 text-base">¿Eliminar examen de laboratorio?</h3>
+        <p class="text-xs text-slate-500 mt-1">Estás a punto de eliminar <strong>{{ examenAEliminar.tipo_examen }}</strong> de {{ examenAEliminar.paciente }}.</p>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" (click)="examenAEliminar = null" class="flex-1 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancelar</button>
+        <button type="button" (click)="eliminarExamenConfirmado()" class="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold cursor-pointer">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL CREAR NUEVO SERVICIO VETERINARIO                   -->
+  <!-- ======================================================== -->
+  <div *ngIf="showModalCrearServicio"
+       (click)="showModalCrearServicio = false"
+       class="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+    <div (click)="$event.stopPropagation()" class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-white">Nuevo Servicio Veterinario</h3>
+          <p class="text-[11px] text-slate-300">Configura los detalles de atención y tarifas del servicio</p>
+        </div>
+        <button type="button" (click)="showModalCrearServicio = false" class="text-slate-400 hover:text-white cursor-pointer p-1">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <form (ngSubmit)="guardarNuevoServicio()" class="p-5 space-y-3.5 max-h-[80vh] overflow-y-auto text-xs">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+            Nombre del Servicio <span class="text-rose-500">*</span>
+          </label>
+          <input
+            type="text"
+            [(ngModel)]="nuevoServicioForm.nombre"
+            name="nombreNuevoServicio"
+            required
+            placeholder="Ej: Hemograma Completo, Perfil Renal, Ecografía..."
+            class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] rounded-xl py-2 px-3.5 text-xs font-semibold text-slate-800 outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Categoría <span class="text-rose-500">*</span></label>
+            <select
+              [(ngModel)]="nuevoServicioForm.categoria"
+              name="categoriaNuevoServicio"
+              class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] rounded-xl py-2 px-3 text-xs font-bold text-slate-800 outline-none">
+              <option value="CONSULTAS">Consultas Médicas & Especialidades</option>
+              <option value="CIRUGIAS">Cirugías & Quirófano</option>
+              <option value="GROOMING">Grooming & Spa Canino/Felino</option>
+              <option value="MOVILIDAD">Movilidad & Traslados</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Sede de Atención</label>
+            <select
+              [(ngModel)]="nuevoServicioForm.sede"
+              name="sedeNuevoServicio"
+              class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] rounded-xl py-2 px-3 text-xs font-bold text-slate-800 outline-none">
+              <option value="Todas las Sedes">Todas las Sedes</option>
+              <option value="La Perla">Sede La Perla</option>
+              <option value="San Miguel">Sede San Miguel</option>
+              <option value="San José">Sede San José</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Precio Numérico (S/)</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-bold text-xs">S/</span>
+              <input
+                type="number"
+                [(ngModel)]="nuevoServicioForm.precio"
+                name="precioNuevoServicio"
+                step="0.5"
+                min="0"
+                placeholder="35.00"
+                class="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] rounded-xl text-xs font-bold text-slate-800 outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Texto de Tarifa Visible</label>
+            <input
+              type="text"
+              [(ngModel)]="nuevoServicioForm.precioTexto"
+              name="precioTextoNuevoServicio"
+              placeholder="Ej: S/ 35.00, Desde S/ 140"
+              class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] rounded-xl py-2 px-3.5 text-xs font-semibold text-slate-800 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Duración Estimada</label>
+          <input
+            type="text"
+            [(ngModel)]="nuevoServicioForm.duracionAprox"
+            name="duracionNuevoServicio"
+            placeholder="Ej: 45 min, 1 hr 30 min..."
+            class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] rounded-xl py-2 px-3.5 text-xs font-medium text-slate-800 outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Descripción y Cuidados del Servicio</label>
+          <textarea
+            [(ngModel)]="nuevoServicioForm.descripcion"
+            name="descripcionNuevoServicio"
+            rows="2"
+            placeholder="Detalles de lo que incluye el servicio..."
+            class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] rounded-xl py-2 px-3.5 text-xs font-medium text-slate-800 outline-none resize-none"></textarea>
+        </div>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 w-full">
+          <input type="checkbox" [(ngModel)]="nuevoServicioForm.disponible" name="disponibleNuevoServicio" class="w-4 h-4 rounded accent-[#0F9EDA]" />
+          <span>Servicio Activo y Disponible para agendamiento</span>
+        </label>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button type="button" (click)="showModalCrearServicio = false" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
+            Cancelar
+          </button>
+          <button type="submit" [disabled]="!nuevoServicioForm.nombre.trim()" class="px-5 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] disabled:opacity-50 text-white text-xs font-bold cursor-pointer">
+            Crear Servicio
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  </ng-container>
+
+  <!-- ======================================================== -->
+  <!-- GESTIÓN DE INSTITUCIONES (PLANTILLA ESTILO CLIENTES)     -->
+  <!-- ======================================================== -->
+  <div *ngIf="subTab === 'instituciones'" class="space-y-4">
+
+    <!-- CABECERA UNIFICADA ESTILO CLIENTES / SALA DE ESPERA -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Instituciones</h1>
+        <span class="text-xs text-slate-400">• Directorio de Laboratorios & Clínicas Aliadas</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-100">
+          {{ institucionesFiltradas.length }} instituciones registradas
+        </span>
+        <button
+          type="button"
+          (click)="abrirModalNuevaInstitucion()"
+          class="bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5">
+          <span class="text-sm font-extrabold">+</span>
+          <span>Nuevo</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- BARRA DE BÚSQUEDA Y FILTROS ESTILO CLIENTES -->
+    <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+        <!-- 1. Buscador -->
+        <div class="relative flex-1 min-w-[200px] max-w-sm">
+          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            type="text"
+            [(ngModel)]="instSearchQuery"
+            (ngModelChange)="instCurrentPage = 1"
+            placeholder="Buscar institución..."
+            class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+        </div>
+
+        <!-- 2. Más filtros ▾ -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showFiltrosLabDropdown = !showFiltrosLabDropdown; showExportarLabDropdown = false; showOpcionesLabDropdown = false;"
+            class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+            <span>Más filtros</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showFiltrosLabDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute left-0 mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-3 space-y-3 text-xs animate-in fade-in">
+            <div>
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Tipo de Institución</span>
+              <select
+                [(ngModel)]="instFiltroTipo"
+                (ngModelChange)="instCurrentPage = 1"
+                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+                <option value="TODOS">Todos los tipos</option>
+                <option value="LABORATORIO">Laboratorio</option>
+                <option value="CENTRO_IMAGENES">Centro de Imágenes</option>
+                <option value="HOSPITAL_24H">Hospital 24h</option>
+                <option value="CLINICA_ESPECIALIZADA">Clínica Especializada</option>
+              </select>
+            </div>
+            <div>
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Estado</span>
+              <select
+                [(ngModel)]="instFiltroEstado"
+                (ngModelChange)="instCurrentPage = 1"
+                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+                <option value="TODOS">Todos los estados</option>
+                <option value="ACTIVO">Activo</option>
+                <option value="INACTIVO">Inactivo</option>
+              </select>
+            </div>
+            <div class="flex justify-end pt-2 border-t border-slate-100">
+              <button (click)="limpiarFiltrosInstitucion(); showFiltrosLabDropdown = false" class="text-xs text-[#0F9EDA] font-bold cursor-pointer">
+                Limpiar filtros
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Papelera Icono -->
+        <button
+          type="button"
+          (click)="limpiarFiltrosInstitucion()"
+          title="Limpiar búsqueda y filtros"
+          class="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-500 hover:text-slate-800 transition cursor-pointer shadow-2xs">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+
+        <!-- 4. Refrescar Icono -->
+        <button
+          type="button"
+          (click)="onNotificar.emit('Lista de instituciones actualizada')"
+          title="Actualizar"
+          class="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-500 hover:text-slate-800 transition cursor-pointer shadow-2xs">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Exportar ▾ -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showExportarLabDropdown = !showExportarLabDropdown; showFiltrosLabDropdown = false; showOpcionesLabDropdown = false;"
+            class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Exportar</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+          <div *ngIf="showExportarLabDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-xl z-30 p-2 space-y-1 text-xs animate-in fade-in">
+            <button (click)="exportar('PDF')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+              <span>Exportar PDF</span>
+            </button>
+            <button (click)="exportar('EXCEL')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+              <span>Exportar Excel</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Opciones ▾ -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showOpcionesLabDropdown = !showOpcionesLabDropdown; showFiltrosLabDropdown = false; showExportarLabDropdown = false;"
+            class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+            </svg>
+            <span>Opciones</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+          <div *ngIf="showOpcionesLabDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-30 p-2 space-y-1 text-xs animate-in fade-in">
+            <button (click)="abrirOpciones('columnas')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium cursor-pointer">Mostrar/Ocultar columnas</button>
+            <button (click)="abrirOpciones('papelera')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium text-rose-600 cursor-pointer">Ir a la papelera</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABLA DE INSTITUCIONES ESTILO CLIENTES (SIN SUBTÍTULOS EN FILAS) -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div class="overflow-visible">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-bold select-none text-[11px]">
+              <th class="py-3 px-3 text-center w-10">N°</th>
+              <th class="py-3 px-4">Institución</th>
+              <th class="py-3 px-4">Número tributario</th>
+              <th class="py-3 px-4">Teléfono</th>
+              <th class="py-3 px-4 text-center">Estado</th>
+              <th class="py-3 px-4 text-right pr-5 w-24">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-slate-700">
+            <tr *ngFor="let inst of pagedInstituciones; let i = index"
+                (click)="abrirVerInstitucion(inst)"
+                class="hover:bg-cyan-50/40 transition cursor-pointer group">
+              <td class="py-3.5 px-3 text-center font-bold text-slate-500">{{ (instCurrentPage - 1) * instPageSize + i + 1 }}</td>
+              <td class="py-3.5 px-4">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#0F9EDA] shrink-0"></span>
+                  <span class="font-bold text-slate-900 group-hover:text-[#0F9EDA] transition uppercase">{{ inst.nombre }}</span>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 font-mono font-semibold text-slate-700">{{ inst.ruc || '-' }}</td>
+              <td class="py-3.5 px-4 font-mono font-semibold text-slate-800">{{ inst.telefono || '-' }}</td>
+              <td class="py-3.5 px-4 text-center">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-block"
+                      [ngClass]="inst.activo ? 'bg-[#e6f8f0] text-[#12a150]' : 'bg-slate-100 text-slate-500'">
+                  {{ inst.activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td class="py-3.5 px-4 text-right pr-5 relative" (click)="$event.stopPropagation()">
+                <button
+                  type="button"
+                  (click)="toggleInstFilaMenu(inst.id_institucion, $event)"
+                  class="p-1 px-2 rounded-lg bg-slate-50 hover:bg-slate-200/70 text-slate-600 font-bold transition flex items-center gap-1 ml-auto cursor-pointer border border-slate-200"
+                  title="Más opciones">
+                  <span class="text-xs">...</span>
+                  <span class="text-[9px] ml-0.5">▾</span>
+                </button>
+
+                <div
+                  *ngIf="instFilaMenuId === inst.id_institucion"
+                  class="absolute right-5 mt-1 w-40 bg-white rounded-xl border border-slate-200 shadow-lg p-1.5 z-30 text-left text-xs space-y-0.5">
+                  <button
+                    type="button"
+                    (click)="abrirVerInstitucion(inst)"
+                    class="w-full px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-cyan-50 hover:text-[#0F9EDA] font-medium flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                    <span>Ver</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="abrirEditarInstitucion(inst)"
+                    class="w-full px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-cyan-50 hover:text-[#0F9EDA] font-medium flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                    <span>Editar</span>
+                  </button>
+                  <div class="border-t border-slate-100 my-1"></div>
+                  <button
+                    type="button"
+                    (click)="confirmarEliminarInstitucion(inst)"
+                    class="w-full px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-bold flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    <span>Eliminar</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+
+            <tr *ngIf="pagedInstituciones.length === 0">
+              <td colspan="6" class="py-12 text-center text-slate-400 text-xs">
+                Sin resultados. Haz clic en <strong>+ Nuevo</strong> para agregar una institución.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- PAGINACIÓN -->
+      <div *ngIf="institucionesFiltradas.length > 0" class="py-3 px-4 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <span>Mostrando {{ pagedInstituciones.length }} de {{ institucionesFiltradas.length }} instituciones</span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" (click)="setInstPage(instCurrentPage - 1)" [disabled]="instCurrentPage === 1" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white disabled:opacity-40 cursor-pointer">Anterior</button>
+          <span class="px-2 font-bold text-slate-700">{{ instCurrentPage }} / {{ instTotalPages }}</span>
+          <button type="button" (click)="setInstPage(instCurrentPage + 1)" [disabled]="instCurrentPage === instTotalPages" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white disabled:opacity-40 cursor-pointer">Siguiente</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL VER / CREAR / EDITAR INSTITUCIÓN                   -->
+  <!-- ======================================================== -->
+  <div *ngIf="showModalInstitucion" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4" (click)="showModalInstitucion = false">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden" (click)="$event.stopPropagation()">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-slate-900 text-sm">
+            {{ modoModalInstitucion === 'ver' ? 'Detalle de Institución' : (isEditingInstitucion ? 'Editar Institución' : 'Nueva Institución / Laboratorio') }}
+          </h3>
+          <p class="text-[11px] text-slate-500">Información completa de contacto, ubicación y servicios en convenio</p>
+        </div>
+        <button type="button" (click)="showModalInstitucion = false" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-3.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Nombre / Razón Social *</label>
+            <input type="text" [(ngModel)]="institucionForm.nombre" [disabled]="modoModalInstitucion === 'ver'" placeholder="Ej. VetLab Diagnóstico Veterinario S.A.C." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 outline-none focus:border-[#0F9EDA] disabled:opacity-80" />
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Tipo</label>
+            <select [(ngModel)]="institucionForm.tipo" [disabled]="modoModalInstitucion === 'ver'" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 outline-none focus:border-[#0F9EDA] disabled:opacity-80">
+              <option value="LABORATORIO">Laboratorio</option>
+              <option value="CENTRO_IMAGENES">Centro de Imágenes</option>
+              <option value="HOSPITAL_24H">Hospital 24h</option>
+              <option value="CLINICA_ESPECIALIZADA">Clínica Especializada</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">RUC / Número Tributario</label>
+            <input type="text" [(ngModel)]="institucionForm.ruc" [disabled]="modoModalInstitucion === 'ver'" placeholder="Ej. 20556789012" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-semibold text-slate-800 outline-none focus:border-[#0F9EDA] disabled:opacity-80" />
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Teléfono</label>
+            <input type="text" [(ngModel)]="institucionForm.telefono" [disabled]="modoModalInstitucion === 'ver'" placeholder="Ej. 984 123 456" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-semibold text-slate-800 outline-none focus:border-[#0F9EDA] disabled:opacity-80" />
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Email</label>
+            <input type="email" [(ngModel)]="institucionForm.email" [disabled]="modoModalInstitucion === 'ver'" placeholder="contacto@laboratorio.com" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 outline-none focus:border-[#0F9EDA] disabled:opacity-80" />
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Persona de Contacto</label>
+            <input type="text" [(ngModel)]="institucionForm.contacto" [disabled]="modoModalInstitucion === 'ver'" placeholder="Ej. Dra. Patricia Ramos" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 outline-none focus:border-[#0F9EDA] disabled:opacity-80" />
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Distrito</label>
+            <input type="text" [(ngModel)]="institucionForm.distrito" [disabled]="modoModalInstitucion === 'ver'" placeholder="Ej. San Miguel" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 outline-none focus:border-[#0F9EDA] disabled:opacity-80" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Dirección</label>
+            <input type="text" [(ngModel)]="institucionForm.direccion" [disabled]="modoModalInstitucion === 'ver'" placeholder="Av. Principal 123" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 outline-none focus:border-[#0F9EDA] disabled:opacity-80" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Servicios en Convenio</label>
+            <textarea [(ngModel)]="institucionForm.servicios_convenio" [disabled]="modoModalInstitucion === 'ver'" rows="2" placeholder="Hemogramas, PCR, Rayos X, Ecografías..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-800 outline-none focus:border-[#0F9EDA] resize-none disabled:opacity-80"></textarea>
+          </div>
+        </div>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 w-full">
+          <input type="checkbox" [(ngModel)]="institucionForm.activo" [disabled]="modoModalInstitucion === 'ver'" class="w-4 h-4 rounded accent-[#0F9EDA]" />
+          <span>Institución activa y disponible en Órdenes y Resultados</span>
+        </label>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-2">
+        <button type="button" (click)="showModalInstitucion = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer text-xs">
+          {{ modoModalInstitucion === 'ver' ? 'Cerrar' : 'Cancelar' }}
+        </button>
+        <button *ngIf="modoModalInstitucion === 'ver'" type="button" (click)="modoModalInstitucion = 'editar'; isEditingInstitucion = true" class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold cursor-pointer text-xs">
+          Editar
+        </button>
+        <button *ngIf="modoModalInstitucion !== 'ver'" type="button" (click)="guardarInstitucion()" class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold cursor-pointer text-xs">
+          {{ isEditingInstitucion ? 'Guardar Cambios' : 'Guardar Institución' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMAR ELIMINACIÓN INSTITUCIÓN -->
+  <div *ngIf="showDeleteInstitucionModal && institucionToDelete" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4" (click)="showDeleteInstitucionModal = false">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-4" (click)="$event.stopPropagation()">
+      <h3 class="font-bold text-slate-900 text-base">¿Eliminar institución?</h3>
+      <p class="text-xs text-slate-600">
+        Se eliminará <strong>{{ institucionToDelete.nombre }}</strong> de la lista de instituciones aliadas.
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" (click)="showDeleteInstitucionModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancelar</button>
+        <button type="button" (click)="eliminarInstitucionConfirmado()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+</div>

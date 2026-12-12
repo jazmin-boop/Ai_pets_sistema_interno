@@ -1,0 +1,855 @@
+import { Component, Output, EventEmitter, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { CounterStateService } from '../../../../services/counter-state.service';
+import { ServiciosAdminService } from '../../../../services/servicios/servicios-admin.service';
+import { supabase } from '../../../../services/supabase/supabase.config';
+import { PacienteSalaEspera, ClienteTutor, MascotaRegistro, CuentaActivaCobro } from '../../../../models/counter-panel.models';
+import { ServicioVeterinario } from '../../../../models/servicio.model';
+
+interface PersonalSalaItem {
+  nombre: string;
+  rol: 'medico' | 'grooming' | 'chofer';
+  etiqueta: string;
+}
+
+@Component({
+  selector: 'app-panel-sala-espera',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './panel-sala-espera.html'
+})
+export class PanelSalaEsperaComponent implements OnInit {
+  @Output() onNotificar = new EventEmitter<string>();
+  @Output() onIrACuentaActiva = new EventEmitter<number>();
+
+  editandoSalaId: number | null = null;
+
+  searchQuery = '';
+  filtroArea = 'TODOS';
+  filtroEstado = 'TODOS';
+  fechaFiltro = '';
+
+  showFiltrosDropdown = false;
+  showExportarDropdown = false;
+  menuOpcionesId: number | null = null;
+
+  // Modal Agregar a Sala de Espera (Vetpraxis Screenshot 5)
+  showModalAgregar = false;
+  showModalDetalleSala = false;
+  pacienteDetalleSeleccionado: PacienteSalaEspera | null = null;
+  clienteSearchText = '';
+  clienteSeleccionado: ClienteTutor | null = null;
+  showClientSuggestions = false;
+  mascotasDelCliente: MascotaRegistro[] = [];
+
+  formSala: {
+    fechaSolo: string;
+    horaSolo: string;
+    fechaAtencion: string;
+    medicoAsignado: string;
+    cliente: string;
+    telefono: string;
+    mascota: string;
+    especie: string;
+    raza: string;
+    tipoAtencion: string;
+    salaAsignada: string;
+    notas: string;
+  } = {
+    fechaSolo: '2026-11-12',
+    horaSolo: '11:00',
+    fechaAtencion: '12-11-2026 11:00 AM',
+    medicoAsignado: 'Dr. Roberto Gómez',
+    cliente: '',
+    telefono: '',
+    mascota: '',
+    especie: 'CANINO',
+    raza: '',
+    tipoAtencion: 'No urgente (atención general)',
+    salaAsignada: 'Área Médica',
+    notas: ''
+  };
+
+  personalDisponibles: PersonalSalaItem[] = [
+    { nombre: 'Dr. Roberto Gómez', rol: 'medico', etiqueta: 'Dr. Roberto Gómez — Doctor' },
+    { nombre: 'Dra. Katherine Ruiz', rol: 'medico', etiqueta: 'Dra. Katherine Ruiz — Doctor' },
+    { nombre: 'Aime Leonor Torres Gonzales', rol: 'medico', etiqueta: 'Aime Leonor Torres Gonzales — Doctor' },
+    { nombre: 'DIANA RUSI', rol: 'medico', etiqueta: 'DIANA RUSI — Doctor' },
+    { nombre: 'Valeria Quispe (Groomer)', rol: 'grooming', etiqueta: 'Valeria Quispe — Groomer' },
+    { nombre: 'Carlos Ramos (Groomer)', rol: 'grooming', etiqueta: 'Carlos Ramos — Groomer' },
+    { nombre: 'Groomer La Perla', rol: 'grooming', etiqueta: 'Groomer La Perla — Groomer' },
+    { nombre: 'Jorge Huamán (Chofer Pet Taxi)', rol: 'chofer', etiqueta: 'Jorge Huamán — Movilidad' }
+  ];
+
+  tiposAtencionPorRol: Record<'medico' | 'grooming' | 'chofer', string[]> = {
+    medico: [
+      'No urgente (atención general)',
+      'Urgencia / Emergencia',
+      'Control médico',
+      'Vacunación'
+    ],
+    grooming: [
+      'Grooming / Peluquería',
+      'Baño medicado',
+      'Corte y estética'
+    ],
+    chofer: [
+      'Recojo a domicilio',
+      'Entrega a domicilio',
+      'Traslado / Movilidad'
+    ]
+  };
+
+  serviciosCatalogo: ServicioVeterinario[] = [];
+  serviciosDisponiblesSala: ServicioVeterinario[] = [];
+  serviciosSeleccionados: string[] = [];
+  showServiciosDropdown = false;
+  busquedaServicioSala = '';
+
+  // Paso interno del modal de Sala de Espera (sin modales superpuestos)
+  modalSalaStep: 'sala' | 'nuevo_cliente' | 'nueva_mascota' = 'sala';
+  subTabNuevoClienteSala: 'personales' | 'contacto' | 'redes' | 'ubicacion' | 'fiscales' | 'configuracion' = 'personales';
+  mostrarFechaNacimientoSala = false;
+  mostrarTelefonoAdicionalSala = false;
+  mostrarDeptProvDistSala = false;
+  mostrarRefDireccionSala = false;
+  mostrarZonaResidenciaSala = false;
+
+  nuevoClienteForm: ClienteTutor = {
+    id: 0,
+    tipoDoc: 'DNI',
+    nroDoc: '',
+    nombres: '',
+    apellidos: '',
+    telefono: '',
+    telefonoSecundario: '',
+    email: '',
+    direccion: '',
+    distrito: 'San Miguel',
+    departamento: 'LIMA',
+    provincia: 'LIMA',
+    prefijoTelefonico: '+51',
+    colorAsignado: '#23b7e5',
+    emailConfirmado: false,
+    suscritoWhatsApp: true,
+    suscritoEmail: false,
+    observaciones: '',
+    creadoEn: '',
+    totalGastado: 0,
+    cantMascotas: 0,
+    estado: 'Activo',
+    etiqueta: ''
+  };
+
+  subTabNuevaMascotaSala: 'datos' | 'configuracion' | 'grooming' = 'datos';
+  razaSearchTextSala = '';
+  showRazaDropdownSala = false;
+  razasCaninasSala: string[] = [
+    'AKITA AMERICANO', 'ALASKAN MALAMUTE', 'AMERICAN BULLY', 'BEAGLE',
+    'BORDER COLLIE', 'BOXER', 'BULLDOG FRANCÉS', 'BULLDOG INGLÉS',
+    'CANICHE / POODLE', 'CHIHUAHUA', 'COCKER SPANIEL', 'CRUCE CANINO MEDIANO',
+    'CRUCE CANINO GRANDE', 'CRUZADO / MESTIZO', 'DACHSHUND / TECKEL',
+    'DÁLMATA', 'DOBERMAN', 'GOLDEN RETRIEVER', 'LABRADOR RETRIEVER',
+    'MALTÉS', 'PASTOR ALEMÁN', 'PASTOR BELGA MALINOIS', 'PITBULL',
+    'POMERANIA / SPITZ', 'PUG', 'ROTTWEILER', 'SCHNAUZER CHICO',
+    'SCHNAUZER MEDIANO', 'SHIH TZU', 'SIBERIAN HUSKY', 'YORKSHIRE TERRIER'
+  ];
+  razasFelinasSala: string[] = [
+    'COMÚN EUROPEO / MESTIZO', 'SIAMÉS', 'PERSA', 'BENGALÍ',
+    'MAINE COON', 'BRITISH SHORTHAIR', 'RAGDOLL', 'ANGORA TURCO',
+    'ESFINGE / SPHYNX', 'AZUL RUSO', 'HIMALAYO'
+  ];
+
+  nuevaMascotaForm: MascotaRegistro = {
+    id: 0,
+    nroHistoria: '',
+    nombre: '',
+    especie: 'CANINO',
+    raza: '',
+    sexo: 'Hembra',
+    fechaNacimiento: '',
+    edadAprox: '',
+    pesoKg: 0,
+    color: '',
+    esterilizado: false,
+    microchip: '',
+    tutorNombre: '',
+    tutorDni: '',
+    tutorTelefono: '',
+    direccion: '',
+    distrito: '',
+    estado: 'Activo',
+    autoGrooming: false,
+    frecuenciaGrooming: 'Quincenalmente',
+    diaGrooming: 'Sábado'
+  };
+
+  salasDisponibles = [
+    'Área Médica',
+    'Área de Baño',
+    'Movilidad'
+  ];
+
+  constructor(
+    public counterState: CounterStateService,
+    private serviciosAdminService: ServiciosAdminService
+  ) {}
+
+  ngOnInit(): void {
+    this.cargarPersonalRegistrado();
+    this.serviciosAdminService.servicios$.subscribe(servs => {
+      if (servs && servs.length > 0) {
+        this.serviciosCatalogo = servs;
+        this.actualizarServiciosPorPersonal();
+      }
+    });
+    this.serviciosAdminService.cargarServicios().then(servs => {
+      if (servs && servs.length > 0) {
+        this.serviciosCatalogo = servs;
+        this.actualizarServiciosPorPersonal();
+      }
+    });
+  }
+
+  async cargarPersonalRegistrado(): Promise<void> {
+    try {
+      const { data } = await supabase
+        .from('perfiles')
+        .select('nombre, rol')
+        .in('rol', ['medico', 'grooming', 'chofer']);
+
+      if (data && data.length > 0) {
+        const existentes = new Set(this.personalDisponibles.map(p => p.nombre.toLowerCase()));
+        for (const row of data) {
+          const nombre = String(row.nombre || '').trim();
+          const rol = row.rol as 'medico' | 'grooming' | 'chofer';
+          if (nombre && !existentes.has(nombre.toLowerCase())) {
+            const rolLabel = rol === 'medico' ? 'Doctor' : (rol === 'grooming' ? 'Groomer' : 'Movilidad');
+            this.personalDisponibles.push({
+              nombre,
+              rol,
+              etiqueta: `${nombre} — ${rolLabel}`
+            });
+            existentes.add(nombre.toLowerCase());
+          }
+        }
+      }
+    } catch {
+      // Mantiene lista base registrada si Supabase no responde
+    }
+  }
+
+  get pacientesFiltrados(): PacienteSalaEspera[] {
+    const q = this.searchQuery.toLowerCase().trim();
+    const area = this.filtroArea;
+    const est = this.filtroEstado;
+    const fechaIso = (this.fechaFiltro || '').trim();
+    const [yyyy, mm, dd] = fechaIso ? fechaIso.split('-') : ['', '', ''];
+    const fechaDmy = (yyyy && mm && dd) ? `${dd}-${mm}-${yyyy}` : '';
+    const fechaSlash = (yyyy && mm && dd) ? `${dd}/${mm}/${yyyy}` : '';
+
+    return this.counterState.salaEspera.filter(p => {
+      const matchQ = !q || 
+        p.propietario.toLowerCase().includes(q) || 
+        p.paciente.toLowerCase().includes(q) || 
+        p.medicoAsignado.toLowerCase().includes(q);
+
+      const sala = (p.salaAsignada || '').toLowerCase();
+      const tipo = (p.tipoAtencion || '').toLowerCase();
+      let matchArea = true;
+      if (area === 'Área Médica') {
+        matchArea = sala.includes('médica') || sala.includes('medica') || sala.includes('consultorio') || sala.includes('tópico') || sala.includes('vacunación');
+      } else if (area === 'Área de Baño') {
+        matchArea = sala.includes('baño') || sala.includes('tina') || sala.includes('mesa') || tipo.includes('grooming') || tipo.includes('baño');
+      } else if (area === 'Movilidad') {
+        matchArea = sala.includes('movilidad') || tipo.includes('movilidad') || tipo.includes('recojo') || tipo.includes('entrega');
+      }
+
+      const matchEst = est === 'TODOS' || p.estado === est;
+
+      const reg = (p.fechaRegistro || '').trim();
+      const matchFecha = !fechaIso || reg.includes(fechaDmy) || reg.includes(fechaSlash) || reg.includes(fechaIso);
+
+      return matchQ && matchArea && matchEst && matchFecha;
+    });
+  }
+
+  limpiarFiltros(): void {
+    this.searchQuery = '';
+    this.filtroArea = 'TODOS';
+    this.filtroEstado = 'TODOS';
+    this.fechaFiltro = '';
+    this.closeAllDropdowns();
+    this.onNotificar.emit('Filtros restablecidos');
+  }
+
+  closeAllDropdowns(): void {
+    this.showFiltrosDropdown = false;
+    this.showExportarDropdown = false;
+    this.showServiciosDropdown = false;
+    this.showClientSuggestions = false;
+    this.menuOpcionesId = null;
+  }
+
+  toggleOpciones(id: number, event: Event): void {
+    event.stopPropagation();
+    this.menuOpcionesId = this.menuOpcionesId === id ? null : id;
+  }
+
+  abrirModalAgregar(): void {
+    this.editandoSalaId = null;
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const hh = String(now.getHours()).padStart(2, '0');
+    const min = String(now.getMinutes()).padStart(2, '0');
+
+    const personalInicial = this.personalDisponibles[0]?.nombre || 'Dr. Roberto Gómez';
+
+    this.formSala = {
+      fechaSolo: `${yyyy}-${mm}-${dd}`,
+      horaSolo: `${hh}:${min}`,
+      fechaAtencion: `${dd}-${mm}-${yyyy} ${hh}:${min}`,
+      medicoAsignado: personalInicial,
+      cliente: '',
+      telefono: '',
+      mascota: '',
+      especie: 'CANINO',
+      raza: '',
+      tipoAtencion: '',
+      salaAsignada: 'Área Médica',
+      notas: ''
+    };
+    this.onPersonalAsignadoChange();
+    this.clienteSearchText = '';
+    this.clienteSeleccionado = null;
+    this.mascotasDelCliente = [];
+    this.modalSalaStep = 'sala';
+    this.showModalAgregar = true;
+    this.closeAllDropdowns();
+  }
+
+  onPersonalAsignadoChange(): void {
+    const item = this.personalDisponibles.find(p => p.nombre === this.formSala.medicoAsignado);
+    const rol: 'medico' | 'grooming' | 'chofer' = item?.rol || 'medico';
+
+    if (rol === 'grooming') {
+      this.formSala.salaAsignada = 'Área de Baño';
+    } else if (rol === 'chofer') {
+      this.formSala.salaAsignada = 'Movilidad';
+    } else {
+      this.formSala.salaAsignada = 'Área Médica';
+    }
+
+    this.actualizarServiciosPorPersonal(rol);
+  }
+
+  actualizarServiciosPorPersonal(rolForzado?: 'medico' | 'grooming' | 'chofer'): void {
+    const item = this.personalDisponibles.find(p => p.nombre === this.formSala.medicoAsignado);
+    const rol: 'medico' | 'grooming' | 'chofer' = rolForzado || item?.rol || 'medico';
+
+    const categoriasTarget = rol === 'grooming'
+      ? ['GROOMING']
+      : (rol === 'chofer' ? ['MOVILIDAD'] : ['CONSULTAS', 'CIRUGIAS']);
+
+    const filtrados = this.serviciosCatalogo.filter(s =>
+      s.disponible !== false &&
+      categoriasTarget.includes((s.categoria || '').trim().toUpperCase())
+    );
+
+    if (filtrados.length > 0) {
+      this.serviciosDisponiblesSala = filtrados;
+      const validos = this.serviciosSeleccionados.filter(sel => filtrados.some(f => f.nombre === sel));
+      this.serviciosSeleccionados = validos.length > 0 ? validos : [filtrados[0].nombre];
+    } else {
+      const fallback = this.tiposAtencionPorRol[rol];
+      this.serviciosDisponiblesSala = fallback.map((nombre, idx) => ({
+        id: `fb-${rol}-${idx}`,
+        nombre,
+        categoria: categoriasTarget[0],
+        precio: 0,
+        sede: 'Todas las Sedes',
+        disponible: true
+      }));
+      this.serviciosSeleccionados = [fallback[0]];
+    }
+    this.formSala.tipoAtencion = this.serviciosSeleccionados.join(', ');
+  }
+
+  get serviciosFiltradosSala(): ServicioVeterinario[] {
+    const q = this.busquedaServicioSala.toLowerCase().trim();
+    if (!q) return this.serviciosDisponiblesSala;
+    return this.serviciosDisponiblesSala.filter(s => s.nombre.toLowerCase().includes(q));
+  }
+
+  isServicioSeleccionado(nombre: string): boolean {
+    return this.serviciosSeleccionados.includes(nombre);
+  }
+
+  toggleServicioSala(nombre: string): void {
+    if (this.isServicioSeleccionado(nombre)) {
+      this.serviciosSeleccionados = this.serviciosSeleccionados.filter(s => s !== nombre);
+    } else {
+      this.serviciosSeleccionados = [...this.serviciosSeleccionados, nombre];
+    }
+    this.formSala.tipoAtencion = this.serviciosSeleccionados.join(', ');
+  }
+
+  quitarServicioSala(nombre: string): void {
+    this.serviciosSeleccionados = this.serviciosSeleccionados.filter(s => s !== nombre);
+    this.formSala.tipoAtencion = this.serviciosSeleccionados.join(', ');
+  }
+
+  abrirModalNuevoClienteSala(): void {
+    this.subTabNuevoClienteSala = 'personales';
+    this.mostrarFechaNacimientoSala = false;
+    this.mostrarTelefonoAdicionalSala = false;
+    this.mostrarDeptProvDistSala = false;
+    this.mostrarRefDireccionSala = false;
+    this.mostrarZonaResidenciaSala = false;
+    this.nuevoClienteForm = {
+      id: 0,
+      tipoDoc: 'DNI',
+      nroDoc: '',
+      nombres: this.clienteSearchText.trim(),
+      apellidos: '',
+      telefono: '',
+      telefonoSecundario: '',
+      email: '',
+      direccion: '',
+      distrito: 'San Miguel',
+      departamento: 'LIMA',
+      provincia: 'LIMA',
+      prefijoTelefonico: '+51',
+      colorAsignado: '#23b7e5',
+      emailConfirmado: false,
+      suscritoWhatsApp: true,
+      suscritoEmail: false,
+      observaciones: '',
+      creadoEn: '',
+      totalGastado: 0,
+      cantMascotas: 0,
+      estado: 'Activo',
+      etiqueta: ''
+    };
+    this.showClientSuggestions = false;
+    this.modalSalaStep = 'nuevo_cliente';
+  }
+
+  guardarNuevoClienteSala(): void {
+    if (!this.nuevoClienteForm.nombres.trim() || !this.nuevoClienteForm.apellidos.trim() || !this.nuevoClienteForm.telefono.trim()) {
+      alert('Ingresa nombre, apellido y teléfono móvil del cliente.');
+      return;
+    }
+    const nuevoCliente: ClienteTutor = {
+      ...this.nuevoClienteForm,
+      id: Date.now(),
+      nroDoc: (this.nuevoClienteForm.nroDoc || '').trim() || String(Math.floor(10000000 + Math.random() * 89999999)),
+      nombres: this.nuevoClienteForm.nombres.trim().toUpperCase(),
+      apellidos: this.nuevoClienteForm.apellidos.trim().toUpperCase(),
+      telefono: this.nuevoClienteForm.telefono.trim(),
+      email: (this.nuevoClienteForm.email || '').trim(),
+      direccion: (this.nuevoClienteForm.direccion || '').trim() || 'Por registrar',
+      distrito: (this.nuevoClienteForm.distrito || '').trim() || 'San Miguel',
+      cantMascotas: 0,
+      totalGastado: 0,
+      creadoEn: new Date().toLocaleDateString('es-PE'),
+      estado: this.nuevoClienteForm.estado || 'Activo',
+      colorAsignado: this.nuevoClienteForm.colorAsignado || '#0F9EDA'
+    };
+    this.counterState.clientes.unshift(nuevoCliente);
+    this.seleccionarCliente(nuevoCliente);
+    this.modalSalaStep = 'sala';
+    this.onNotificar.emit(`Cliente "${nuevoCliente.nombres} ${nuevoCliente.apellidos}" registrado y seleccionado.`);
+  }
+
+  get razasDisponiblesSala(): string[] {
+    const base = this.nuevaMascotaForm.especie === 'FELINO' ? this.razasFelinasSala : this.razasCaninasSala;
+    const q = this.razaSearchTextSala.toLowerCase().trim();
+    return q ? base.filter(r => r.toLowerCase().includes(q)) : base;
+  }
+
+  seleccionarRazaSala(raza: string): void {
+    this.nuevaMascotaForm.raza = raza;
+    this.razaSearchTextSala = raza;
+    this.showRazaDropdownSala = false;
+  }
+
+  abrirModalNuevaMascotaSala(): void {
+    if (!this.clienteSeleccionado) {
+      alert('Primero selecciona un cliente.');
+      return;
+    }
+    this.subTabNuevaMascotaSala = 'datos';
+    this.razaSearchTextSala = '';
+    this.showRazaDropdownSala = false;
+    this.nuevaMascotaForm = {
+      id: 0,
+      nroHistoria: String(Math.floor(4050 + Math.random() * 900)),
+      nombre: '',
+      especie: 'CANINO',
+      raza: '',
+      sexo: 'Hembra',
+      fechaNacimiento: '',
+      edadAprox: '',
+      pesoKg: 0,
+      color: '',
+      esterilizado: false,
+      microchip: '',
+      tutorNombre: `${this.clienteSeleccionado.nombres} ${this.clienteSeleccionado.apellidos}`.trim(),
+      tutorDni: this.clienteSeleccionado.nroDoc,
+      tutorTelefono: this.clienteSeleccionado.telefono,
+      direccion: this.clienteSeleccionado.direccion,
+      distrito: this.clienteSeleccionado.distrito,
+      estado: 'Activo',
+      autoGrooming: false,
+      frecuenciaGrooming: 'Quincenalmente',
+      diaGrooming: 'Sábado'
+    };
+    this.modalSalaStep = 'nueva_mascota';
+  }
+
+  guardarNuevaMascotaSala(): void {
+    if (!this.clienteSeleccionado || !this.nuevaMascotaForm.nombre.trim()) {
+      alert('Ingresa el nombre de la mascota.');
+      return;
+    }
+    const tutorNombre = `${this.clienteSeleccionado.nombres} ${this.clienteSeleccionado.apellidos}`.trim();
+    const razaFinal = (this.razaSearchTextSala || this.nuevaMascotaForm.raza || '').trim().toUpperCase() || 'CRUZADO / MESTIZO';
+    const nuevaMascota: MascotaRegistro = {
+      ...this.nuevaMascotaForm,
+      id: Date.now(),
+      nombre: this.nuevaMascotaForm.nombre.trim().toUpperCase(),
+      especie: this.nuevaMascotaForm.especie,
+      raza: razaFinal,
+      sexo: this.nuevaMascotaForm.sexo,
+      edadAprox: (this.nuevaMascotaForm.edadAprox || '').trim() || 'Por calcular',
+      pesoKg: Number(this.nuevaMascotaForm.pesoKg) || 0,
+      color: (this.nuevaMascotaForm.color || '').trim() || 'Por registrar',
+      tutorNombre,
+      tutorDni: this.clienteSeleccionado.nroDoc,
+      tutorTelefono: this.clienteSeleccionado.telefono,
+      direccion: this.clienteSeleccionado.direccion,
+      distrito: this.clienteSeleccionado.distrito,
+      estado: this.nuevaMascotaForm.estado || 'Activo',
+      nroHistoria: (this.nuevaMascotaForm.nroHistoria || '').trim() || String(Math.floor(1000 + Math.random() * 9000)),
+      colorAsignado: '#0F9EDA'
+    };
+    this.counterState.mascotas.unshift(nuevaMascota);
+    this.clienteSeleccionado.cantMascotas = (this.clienteSeleccionado.cantMascotas || 0) + 1;
+    this.mascotasDelCliente = [nuevaMascota, ...this.mascotasDelCliente];
+    this.seleccionarMascota(nuevaMascota);
+    this.modalSalaStep = 'sala';
+    this.onNotificar.emit(`Mascota "${nuevaMascota.nombre}" registrada para ${tutorNombre}.`);
+  }
+
+  onClienteInputChange(): void {
+    if (this.clienteSeleccionado) {
+      const nombreActual = `${this.clienteSeleccionado.nombres} ${this.clienteSeleccionado.apellidos}`.trim().toLowerCase();
+      if (this.clienteSearchText.trim().toLowerCase() !== nombreActual) {
+        this.clienteSeleccionado = null;
+        this.formSala.cliente = '';
+        this.formSala.telefono = '';
+        this.mascotasDelCliente = [];
+        this.formSala.mascota = '';
+      }
+    }
+    this.showClientSuggestions = true;
+  }
+
+  onMascotaSelectChange(nombreMascota: string): void {
+    const found = this.mascotasDelCliente.find(m => m.nombre === nombreMascota);
+    if (found) {
+      this.seleccionarMascota(found);
+    }
+  }
+
+  get clientesSugeridos(): ClienteTutor[] {
+    const q = this.clienteSearchText.toLowerCase().trim();
+    if (!q) return this.counterState.clientes.slice(0, 5);
+    return this.counterState.clientes.filter(c => 
+      c.nombres.toLowerCase().includes(q) || 
+      c.apellidos.toLowerCase().includes(q) || 
+      c.nroDoc.includes(q)
+    ).slice(0, 6);
+  }
+
+  seleccionarCliente(c: ClienteTutor): void {
+    this.clienteSeleccionado = c;
+    this.formSala.cliente = `${c.nombres} ${c.apellidos}`.trim();
+    this.formSala.telefono = c.telefono;
+    this.clienteSearchText = this.formSala.cliente;
+    this.showClientSuggestions = false;
+
+    // Cargar únicamente las mascotas asociadas a este cliente
+    const fullName = `${c.nombres} ${c.apellidos}`.trim().toLowerCase();
+    this.mascotasDelCliente = this.counterState.mascotas.filter(m => {
+      const tutor = (m.tutorNombre || '').trim().toLowerCase();
+      return (c.nroDoc && m.tutorDni === c.nroDoc) ||
+             tutor === fullName ||
+             tutor.includes(c.nombres.toLowerCase());
+    });
+
+    if (this.mascotasDelCliente.length > 0) {
+      this.seleccionarMascota(this.mascotasDelCliente[0]);
+    } else {
+      this.formSala.mascota = '';
+      this.formSala.especie = 'CANINO';
+      this.formSala.raza = '';
+    }
+  }
+
+  seleccionarMascota(m: MascotaRegistro): void {
+    this.formSala.mascota = m.nombre;
+    this.formSala.especie = m.especie;
+    this.formSala.raza = m.raza;
+  }
+
+  private formatearFechaHoraSala(): string {
+    const [yyyy, mm, dd] = (this.formSala.fechaSolo || '').split('-');
+    const fechaFmt = (yyyy && mm && dd) ? `${dd}-${mm}-${yyyy}` : this.fechaFiltro;
+    const [hhStr, minStr] = (this.formSala.horaSolo || '09:00').split(':');
+    const hhNum = parseInt(hhStr || '9', 10);
+    const ampm = hhNum >= 12 ? 'PM' : 'AM';
+    const hh12 = hhNum % 12 === 0 ? 12 : hhNum % 12;
+    const horaFmt = `${String(hh12).padStart(2, '0')}:${minStr || '00'} ${ampm}`;
+    return `${fechaFmt} ${horaFmt}`;
+  }
+
+  abrirModalEditarSala(p: PacienteSalaEspera): void {
+    this.showModalDetalleSala = false;
+    this.menuOpcionesId = null;
+    this.editandoSalaId = p.id;
+    this.modalSalaStep = 'sala';
+
+    const [fechaPart, ...horaParts] = (p.fechaRegistro || '').split(' ');
+    const [dd, mm, yyyy] = (fechaPart || '').split('-');
+    const fechaIso = (yyyy && mm && dd) ? `${yyyy}-${mm}-${dd}` : '2026-11-12';
+    let hora24 = '09:00';
+    if (horaParts.length > 0) {
+      const timeStr = horaParts.join(' ');
+      const m = timeStr.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+      if (m) {
+        let h = parseInt(m[1], 10);
+        const min = m[2];
+        const ap = (m[3] || '').toUpperCase();
+        if (ap === 'PM' && h < 12) h += 12;
+        if (ap === 'AM' && h === 12) h = 0;
+        hora24 = `${String(h).padStart(2, '0')}:${min}`;
+      }
+    }
+
+    this.formSala = {
+      fechaSolo: fechaIso,
+      horaSolo: hora24,
+      fechaAtencion: p.fechaRegistro,
+      medicoAsignado: p.medicoAsignado,
+      cliente: p.propietario,
+      telefono: p.telefono || '',
+      mascota: p.paciente,
+      especie: p.especie,
+      raza: p.raza || '',
+      tipoAtencion: p.tipoAtencion,
+      salaAsignada: p.salaAsignada || 'Área Médica',
+      notas: p.notas || ''
+    };
+
+    this.onPersonalAsignadoChange();
+    const serviciosParsed = (p.tipoAtencion || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (serviciosParsed.length > 0) {
+      this.serviciosSeleccionados = serviciosParsed;
+      this.formSala.tipoAtencion = serviciosParsed.join(', ');
+    }
+    if (p.salaAsignada) {
+      this.formSala.salaAsignada = p.salaAsignada;
+    }
+
+    const clienteEncontrado = this.counterState.clientes.find(c =>
+      `${c.nombres} ${c.apellidos}`.trim().toLowerCase() === (p.propietario || '').trim().toLowerCase()
+    ) || null;
+    this.clienteSeleccionado = clienteEncontrado;
+    this.clienteSearchText = p.propietario;
+    if (clienteEncontrado) {
+      this.mascotasDelCliente = this.counterState.mascotas.filter(m =>
+        (clienteEncontrado.nroDoc && m.tutorDni === clienteEncontrado.nroDoc) ||
+        (m.tutorNombre || '').toLowerCase().includes(clienteEncontrado.nombres.toLowerCase())
+      );
+    } else {
+      this.mascotasDelCliente = [{
+        id: Date.now(),
+        nombre: p.paciente,
+        especie: p.especie,
+        raza: p.raza || '',
+        sexo: 'Hembra',
+        edadAprox: '',
+        pesoKg: 0,
+        color: '',
+        esterilizado: false,
+        tutorNombre: p.propietario,
+        tutorDni: '',
+        tutorTelefono: p.telefono || '',
+        direccion: '',
+        distrito: '',
+        estado: 'Activo'
+      }];
+    }
+    this.formSala.mascota = p.paciente;
+    this.showModalAgregar = true;
+  }
+
+  generarIngresoSala(): void {
+    if (!this.formSala.cliente || !this.formSala.mascota) {
+      alert('Por favor selecciona primero el cliente y luego su mascota.');
+      return;
+    }
+    if (this.serviciosSeleccionados.length === 0) {
+      alert('Por favor selecciona al menos un servicio.');
+      return;
+    }
+
+    this.formSala.tipoAtencion = this.serviciosSeleccionados.join(', ');
+    this.formSala.fechaAtencion = this.formatearFechaHoraSala();
+
+    if (this.editandoSalaId !== null) {
+      const idx = this.counterState.salaEspera.findIndex(item => item.id === this.editandoSalaId);
+      if (idx !== -1) {
+        const prev = this.counterState.salaEspera[idx];
+        this.counterState.salaEspera[idx] = {
+          ...prev,
+          fechaRegistro: this.formSala.fechaAtencion,
+          paciente: this.formSala.mascota,
+          especie: this.formSala.especie,
+          raza: this.formSala.raza,
+          propietario: this.formSala.cliente,
+          telefono: this.formSala.telefono,
+          medicoAsignado: this.formSala.medicoAsignado,
+          tipoAtencion: this.formSala.tipoAtencion,
+          salaAsignada: this.formSala.salaAsignada,
+          notas: this.formSala.notas
+        };
+      }
+      this.editandoSalaId = null;
+      this.showModalAgregar = false;
+      this.onNotificar.emit(`Atención en sala de "${this.formSala.mascota}" actualizada.`);
+      return;
+    }
+
+    const nuevoOrden = this.counterState.salaEspera.length + 1;
+    const nuevo: PacienteSalaEspera = {
+      id: Date.now(),
+      ordenLlegada: nuevoOrden,
+      fechaRegistro: this.formSala.fechaAtencion,
+      paciente: this.formSala.mascota,
+      especie: this.formSala.especie,
+      raza: this.formSala.raza,
+      propietario: this.formSala.cliente,
+      telefono: this.formSala.telefono,
+      medicoAsignado: this.formSala.medicoAsignado,
+      estado: 'En espera',
+      tipoAtencion: this.formSala.tipoAtencion,
+      salaAsignada: this.formSala.salaAsignada,
+      notas: this.formSala.notas
+    };
+
+    this.counterState.salaEspera.push(nuevo);
+    this.showModalAgregar = false;
+    this.onNotificar.emit(`Paciente "${nuevo.paciente}" ingresado a Sala de Espera (Turno #${nuevo.ordenLlegada}).`);
+  }
+
+  cambiarEstado(p: PacienteSalaEspera, nuevoEstado: 'En espera' | 'En atención' | 'Atendido'): void {
+    p.estado = nuevoEstado;
+    this.menuOpcionesId = null;
+    this.onNotificar.emit(`Paciente "${p.paciente}" cambiado a estado: ${nuevoEstado}`);
+  }
+
+  abrirCuentaActiva(p: PacienteSalaEspera): void {
+    this.menuOpcionesId = null;
+    if (p.estado === 'Atendido') {
+      this.onNotificar.emit(`La cuenta de "${p.paciente}" ya figura como Cuenta Pagada.`);
+      return;
+    }
+
+    let cuenta = this.counterState.cuentasActivas.find(c =>
+      c.id_orden === p.id ||
+      (c.paciente.toLowerCase() === p.paciente.toLowerCase() && c.tutor.toLowerCase() === p.propietario.toLowerCase())
+    );
+
+    if (!cuenta) {
+      const clienteObj = this.counterState.clientes.find(c =>
+        `${c.nombres} ${c.apellidos}`.trim().toLowerCase() === p.propietario.toLowerCase()
+      );
+      const serviciosLista = (p.tipoAtencion || '').split(',').map(s => s.trim()).filter(Boolean);
+      const detalles = (serviciosLista.length > 0 ? serviciosLista : ['Consulta General']).map(nombreSrv => {
+        const srvCat = this.serviciosCatalogo.find(s => s.nombre.toLowerCase() === nombreSrv.toLowerCase());
+        return {
+          item: nombreSrv,
+          tipo: 'Servicio' as const,
+          precio: srvCat ? Number(srvCat.precio) || 0 : 0,
+          cantidad: 1
+        };
+      });
+      const total = detalles.reduce((acc, d) => acc + d.precio * d.cantidad, 0);
+
+      cuenta = {
+        id_orden: p.id,
+        paciente: p.paciente,
+        tutor: p.propietario,
+        dni: clienteObj?.nroDoc || 'Sin DNI',
+        origen: p.salaAsignada || 'Sala de Espera',
+        estado: 'PRECARGADA',
+        total,
+        creadoEn: this.extraerHoraSala(p.fechaRegistro),
+        detalles
+      };
+      this.counterState.cuentasActivas.unshift(cuenta);
+    }
+
+    this.onIrACuentaActiva.emit(cuenta.id_orden);
+  }
+
+  eliminarDeSala(p: PacienteSalaEspera): void {
+    this.counterState.salaEspera = this.counterState.salaEspera.filter(item => item.id !== p.id);
+    this.menuOpcionesId = null;
+    this.onNotificar.emit(`Paciente "${p.paciente}" retirado de la Sala de Espera.`);
+  }
+
+  abrirDetalleSala(p: PacienteSalaEspera): void {
+    this.pacienteDetalleSeleccionado = p;
+    this.menuOpcionesId = null;
+    this.showModalDetalleSala = true;
+  }
+
+  extraerFechaSala(fechaStr: string): string {
+    const raw = (fechaStr || '').trim();
+    if (!raw) return '—';
+    return raw.split(' ')[0] || raw;
+  }
+
+  extraerHoraSala(fechaStr: string): string {
+    const raw = (fechaStr || '').trim();
+    if (!raw) return '—';
+    const parts = raw.split(' ');
+    return parts.length > 1 ? parts.slice(1).join(' ') : '—';
+  }
+
+  obtenerAreaSala(p: PacienteSalaEspera): string {
+    const sala = (p.salaAsignada || '').toLowerCase();
+    const tipo = (p.tipoAtencion || '').toLowerCase();
+    if (sala.includes('baño') || sala.includes('tina') || sala.includes('mesa') || tipo.includes('grooming') || tipo.includes('baño')) {
+      return 'Área de Baño';
+    }
+    if (sala.includes('movilidad') || tipo.includes('movilidad') || tipo.includes('recojo') || tipo.includes('entrega')) {
+      return 'Movilidad';
+    }
+    return p.salaAsignada && (p.salaAsignada === 'Área Médica' || p.salaAsignada === 'Área de Baño' || p.salaAsignada === 'Movilidad')
+      ? p.salaAsignada
+      : 'Área Médica';
+  }
+
+  exportar(tipo: 'PDF' | 'EXCEL'): void {
+    this.closeAllDropdowns();
+    this.onNotificar.emit(`Exportando listado de Sala de Espera en ${tipo}...`);
+  }
+}

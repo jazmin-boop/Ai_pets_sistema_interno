@@ -1,0 +1,1174 @@
+<div class="space-y-6 animate-in fade-in duration-150">
+
+  <!-- ======================================================== -->
+  <!-- VISTA 1: DASHBOARD DEL CHOFER (ESTILO DASHBOARD MÉDICO)  -->
+  <!-- ======================================================== -->
+  <ng-container *ngIf="subTab === 'dashboard'">
+    <!-- Cabecera unificada estilo Sala de Espera -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Dashboard de Movilidad & Traslados</h1>
+        <p class="text-xs text-slate-500 font-semibold mt-0.5">Resumen de recojos, entregas en ruta y agenda del día</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="px-3 py-1 rounded-full bg-cyan-50 border border-cyan-100 text-[#0F9EDA] text-xs font-bold">
+          {{ paradasFiltradas.length }} paradas registradas
+        </span>
+      </div>
+    </div>
+
+    <!-- 3 TARJETAS DE ESTADO -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider geom-bold">Pendientes</span>
+          <h3 class="text-3xl font-extrabold text-amber-600 geom-bold mt-1">{{ pendientesCount }}</h3>
+          <p class="text-[11px] text-slate-500 mt-1">
+            Recojos: <strong class="text-slate-800">{{ totalRecojos }}</strong> • Entregas: <strong class="text-slate-800">{{ totalEntregas }}</strong>
+          </p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider geom-bold">En Ruta</span>
+          <h3 class="text-3xl font-extrabold text-[#0F9EDA] geom-bold mt-1">{{ enCursoCount }}</h3>
+          <p class="text-[11px] text-slate-500 mt-1">
+            En camino / En puerta / A bordo
+          </p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-cyan-50 text-[#0F9EDA] flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider geom-bold">Completadas</span>
+          <h3 class="text-3xl font-extrabold text-emerald-600 geom-bold mt-1">{{ completadasCount }}</h3>
+          <p class="text-[11px] text-slate-500 mt-1">
+            Listas: <strong class="text-slate-800">{{ completadasCount }} / {{ counterState.hojaRutaChofer.length }}</strong> paradas
+          </p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- BARRA DE BÚSQUEDA, FILTROS Y EXPORTAR ESTILO RUTA DIARIA -->
+    <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+        <!-- Buscador -->
+        <div class="relative flex-1 min-w-[180px] max-w-sm">
+          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            placeholder="Buscar..."
+            class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+        </div>
+
+        <!-- Más filtros -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showFiltrosDropdown = !showFiltrosDropdown; showExportarDropdown = false; showOpcionesDropdown = false"
+            [ngClass]="filtroEstado !== 'TODOS' || filtroTipoDashboard !== 'TODOS' ? 'bg-cyan-50 text-[#0F9EDA] border-[#0F9EDA]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+            class="px-3.5 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+            <span>Más filtros</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showFiltrosDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute left-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in duration-100">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tipo</label>
+              <select [(ngModel)]="filtroTipoDashboard" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+                <option value="TODOS">Todos los tipos</option>
+                <option value="RECOJO">Recojos</option>
+                <option value="ENTREGA">Entregas</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Estado</label>
+              <select [(ngModel)]="filtroEstado" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+                <option value="TODOS">Todos los estados</option>
+                <option value="PENDIENTE">Pendientes</option>
+                <option value="EN_CAMINO">En camino</option>
+                <option value="EN_PUERTA">En puerta</option>
+                <option value="A_BORDO">A bordo</option>
+                <option value="ENTREGADO">Entregados</option>
+              </select>
+            </div>
+            <div class="flex gap-2 pt-1 border-t border-slate-100">
+              <button type="button" (click)="limpiarFiltros()" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-lg transition cursor-pointer">
+                Restablecer
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Papelera / Limpiar -->
+        <button
+          type="button"
+          (click)="limpiarFiltros(); onNotificar.emit('Filtros limpiados')"
+          title="Limpiar filtros"
+          class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+
+        <!-- Refrescar -->
+        <button
+          type="button"
+          (click)="limpiarFiltros(); onNotificar.emit('Ruta actualizada')"
+          title="Refrescar"
+          class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Exportar -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showExportarDropdown = !showExportarDropdown; showFiltrosDropdown = false; showOpcionesDropdown = false"
+            class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Exportar</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showExportarDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-30 text-xs font-medium">
+            <button type="button" (click)="exportar('PDF')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer">
+              Exportar PDF
+            </button>
+            <button type="button" (click)="exportar('EXCEL')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer">
+              Exportar Excel
+            </button>
+          </div>
+        </div>
+
+        <!-- Opciones -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showOpcionesDropdown = !showOpcionesDropdown; showFiltrosDropdown = false; showExportarDropdown = false"
+            class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+            </svg>
+            <span>Opciones</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showOpcionesDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30 space-y-1 text-xs animate-in fade-in">
+            <button type="button" (click)="showOpcionesDropdown = false; onNavegar.emit('chofer_ruta')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium cursor-pointer">
+              Ver Ruta Diaria
+            </button>
+            <button type="button" (click)="showOpcionesDropdown = false; onNavegar.emit('chofer_entregas')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium cursor-pointer">
+              Ver Entregas y Pagos
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PARADAS PROGRAMADAS + CALENDARIO LATERAL -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div class="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900 uppercase tracking-wider">
+            Paradas Programadas Hoy
+          </h3>
+          <button
+            type="button"
+            (click)="onNavegar.emit('chofer_ruta')"
+            class="text-xs text-[#0F9EDA] hover:text-[#0D8CC1] font-bold transition cursor-pointer">
+            Ver Ruta Completa →
+          </button>
+        </div>
+
+        <div class="overflow-x-visible">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-bold select-none text-[11px]">
+                <th class="py-3 px-3 text-center w-12">ID</th>
+                <th class="py-3 px-3 whitespace-nowrap">Hora / Tipo</th>
+                <th class="py-3 px-3 whitespace-nowrap">Mascota</th>
+                <th class="py-3 px-3 whitespace-nowrap">Dirección y Servicio</th>
+                <th class="py-3 px-3 text-right pr-4 whitespace-nowrap">Opciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-slate-700">
+              <tr
+                *ngFor="let p of paradasFiltradas"
+                (click)="abrirDetalleParada(p)"
+                class="hover:bg-cyan-50/40 transition cursor-pointer group">
+                <td class="py-3 px-3 text-center font-mono font-bold text-slate-500">#{{ p.orden }}</td>
+                <td class="py-3 px-3 whitespace-nowrap font-mono">
+                  <span class="font-bold text-[#0F9EDA] block">{{ p.hora_estimada }}</span>
+                  <span class="text-[10px] font-sans font-bold uppercase"
+                        [ngClass]="p.tipo === 'RECOJO' ? 'text-blue-600' : 'text-emerald-600'">
+                    {{ p.tipo === 'RECOJO' ? 'Recojo' : 'Entrega' }} • {{ getEstadoLabel(p.estado) }}
+                  </span>
+                </td>
+                <td class="py-3 px-3 whitespace-nowrap">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#0F9EDA] shrink-0"></span>
+                    <div>
+                      <span class="font-bold text-slate-900 group-hover:text-[#0F9EDA] transition uppercase block">{{ p.paciente }}</span>
+                      <span class="text-[10px] text-slate-400 block">{{ p.tutor }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-3 px-3">
+                  <span class="font-semibold text-slate-700 block">{{ p.direccion }}, {{ p.distrito }}</span>
+                  <span class="text-[10px] text-slate-400 block truncate max-w-xs">{{ p.servicio_origen }}</span>
+                </td>
+                <td class="py-3 px-3 text-right whitespace-nowrap pr-4 relative" (click)="$event.stopPropagation()">
+                  <button
+                    type="button"
+                    (click)="toggleMenuOpcionesParada(p.id_parada, $event)"
+                    class="p-1 px-2 rounded-lg bg-slate-50 hover:bg-slate-200/70 text-slate-600 font-bold transition flex items-center gap-1 ml-auto cursor-pointer border border-slate-200">
+                    <span class="text-xs">...</span>
+                    <span class="text-[9px] ml-0.5">▾</span>
+                  </button>
+
+                  <div *ngIf="menuOpcionesParadaId === p.id_parada"
+                       class="absolute right-3 mt-1 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-1.5 space-y-0.5 text-xs text-left animate-in fade-in">
+                    <button
+                      type="button"
+                      (click)="abrirDetalleParada(p); menuOpcionesParadaId = null"
+                      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                      <span>Ver</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="abrirWaze(p.direccion, p.distrito); menuOpcionesParadaId = null"
+                      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                      <span>GPS Maps</span>
+                    </button>
+                    <button
+                      *ngIf="tieneCobroPendiente(p)"
+                      type="button"
+                      (click)="abrirDetalleParada(p); abrirPagoEnModal(); menuOpcionesParadaId = null"
+                      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-amber-50 text-amber-700 flex items-center gap-2 cursor-pointer font-bold">
+                      <span>Generar Pago</span>
+                    </button>
+                    <button
+                      *ngIf="p.estado !== 'ENTREGADO'"
+                      type="button"
+                      (click)="cambiarEstadoParada(p, 'ENTREGADO'); menuOpcionesParadaId = null"
+                      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-emerald-700 flex items-center gap-2 cursor-pointer font-medium">
+                      <span>Marcar Entregado</span>
+                    </button>
+                    <button
+                      *ngIf="p.estado === 'ENTREGADO'"
+                      type="button"
+                      (click)="calificar(p); menuOpcionesParadaId = null"
+                      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 text-[#0F9EDA] flex items-center gap-2 cursor-pointer font-medium">
+                      <span>Calificar</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr *ngIf="paradasFiltradas.length === 0">
+                <td colspan="5" class="py-10 text-center text-slate-400 text-xs">
+                  No hay paradas registradas con los filtros aplicados.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CALENDARIO LATERAL -->
+      <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-slate-900 capitalize">{{ nombreMesAnio }}</h4>
+          <div class="flex items-center gap-1">
+            <button type="button" (click)="cambiarMesMini(-1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" (click)="cambiarMesMini(1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
+          <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px]">
+          <button *ngFor="let d of diasMiniCalendario" type="button" (click)="seleccionarDiaMini(d.fecha)"
+                  class="h-7 w-7 mx-auto rounded-full flex items-center justify-center transition-colors cursor-pointer relative"
+                  [ngClass]="fechaFiltroRecojos === d.fecha ? 'bg-[#0F9EDA] text-white font-bold' : d.esHoy ? 'border border-[#0F9EDA] text-[#0F9EDA] font-bold' : d.esMesActual ? 'text-slate-700 hover:bg-slate-100' : 'text-slate-300'">
+            {{ d.dia }}
+            <span *ngIf="d.tieneCitas && fechaFiltroRecojos !== d.fecha" class="w-1 h-1 rounded-full bg-[#0F9EDA] absolute bottom-0.5"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 2: RUTA DIARIA / RECOJOS (ESTILO PROGRAMADAS DOC)  -->
+  <!-- ======================================================== -->
+  <ng-container *ngIf="subTab !== 'dashboard'">
+    <!-- Cabecera unificada estilo Sala de Espera -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+          {{ subTab === 'hoja_ruta' ? 'Ruta Diaria' : 'Recojos Programados' }}
+        </h1>
+        <span class="text-xs text-slate-400">• Movilidad Pet Taxi & Traslados</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-100">
+          {{ paradasFiltradas.length }} paradas registradas
+        </span>
+      </div>
+    </div>
+
+    <!-- Toolbar unificado estilo Mascotas / Recepción -->
+    <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+        <!-- Buscador -->
+        <div class="relative flex-1 min-w-[180px] max-w-sm">
+          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            placeholder="Buscar..."
+            class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+        </div>
+
+        <!-- Más filtros -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showFiltrosDropdown = !showFiltrosDropdown; showExportarDropdown = false; showOpcionesDropdown = false"
+            [ngClass]="filtroEstado !== 'TODOS' ? 'bg-cyan-50 text-[#0F9EDA] border-[#0F9EDA]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+            class="px-3.5 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+            <span>Más filtros</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showFiltrosDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute left-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in duration-100">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Estado</label>
+              <select [(ngModel)]="filtroEstado" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+                <option value="TODOS">Todos los estados</option>
+                <option value="PENDIENTE">Pendientes</option>
+                <option value="EN_CAMINO">En camino</option>
+                <option value="EN_PUERTA">En puerta</option>
+                <option value="A_BORDO">A bordo</option>
+                <option value="ENTREGADO">Entregado</option>
+              </select>
+            </div>
+            <div class="flex gap-2 pt-1 border-t border-slate-100">
+              <button type="button" (click)="limpiarFiltros()" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-lg transition cursor-pointer">
+                Restablecer
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Papelera -->
+        <button
+          type="button"
+          (click)="onNotificar.emit('Mostrando papelera de paradas')"
+          title="Ver papelera"
+          class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+
+        <!-- Refrescar -->
+        <button
+          type="button"
+          (click)="limpiarFiltros(); onNotificar.emit('Ruta actualizada')"
+          title="Refrescar"
+          class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Exportar -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showExportarDropdown = !showExportarDropdown; showFiltrosDropdown = false; showOpcionesDropdown = false"
+            class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Exportar</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showExportarDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-30 text-xs font-medium">
+            <button type="button" (click)="exportar('PDF')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer">
+              Exportar PDF
+            </button>
+            <button type="button" (click)="exportar('EXCEL')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer">
+              Exportar Excel
+            </button>
+          </div>
+        </div>
+
+        <!-- Opciones -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showOpcionesDropdown = !showOpcionesDropdown; showFiltrosDropdown = false; showExportarDropdown = false"
+            class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01" />
+            </svg>
+            <span>Opciones</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showOpcionesDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30 space-y-1 text-xs animate-in fade-in">
+            <button type="button" (click)="showOpcionesDropdown = false; onNotificar.emit('Mostrando configuración de columnas')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" /></svg>
+              <span>Mostrar/Ocultar columnas</span>
+            </button>
+            <button type="button" (click)="showOpcionesDropdown = false; onNotificar.emit('Abriendo papelera')" class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 transition font-medium flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+              <span>Ir a la papelera</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- RUTA DIARIA: TABLERO KANBAN ESTILO CITAS DE HOY DOCTOR   -->
+    <!-- ======================================================== -->
+    <div *ngIf="subTab === 'hoja_ruta'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+
+      <!-- COLUMNA 1: PENDIENTES -->
+      <div *ngIf="filtroEstado === 'TODOS' || filtroEstado === 'PENDIENTE'" class="bg-slate-50/80 rounded-2xl border border-slate-200/80 p-3 space-y-3">
+        <div class="flex items-center justify-between pb-2.5 border-b-2 border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-900 geom-bold">Pendientes</span>
+            <span class="w-5 h-5 rounded-full bg-white border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center">
+              {{ paradasPendientes.length }}
+            </span>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div
+            *ngFor="let p of paradasPendientes"
+            (click)="abrirDetalleParada(p)"
+            class="bg-white rounded-2xl border border-slate-200/90 hover:border-[#0F9EDA] p-3.5 shadow-2xs hover:shadow-md transition cursor-pointer space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span [ngClass]="p.tipo === 'RECOJO' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
+                    class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold">
+                #{{ p.orden }} • {{ p.tipo === 'RECOJO' ? 'Recojo' : 'Entrega' }}
+              </span>
+              <span class="text-[11px] font-mono font-bold text-[#0F9EDA]">{{ p.hora_estimada }}</span>
+            </div>
+
+            <div>
+              <h4 class="text-sm font-extrabold text-slate-900 geom-bold truncate uppercase">{{ p.paciente }} <span class="text-xs font-normal text-slate-500 normal-case">({{ p.especie }})</span></h4>
+              <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ p.direccion }} • {{ p.distrito }}</p>
+            </div>
+
+            <div *ngIf="tieneCobroPendiente(p)" class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold flex items-center justify-between gap-2">
+              <span class="truncate">{{ getCuentaActivaPendiente(p) ? 'CUENTA ACTIVA • COBRAR' : 'COBRO PENDIENTE' }}</span>
+              <span class="font-mono shrink-0">S/. {{ getMontoPorCobrar(p) | number:'1.2-2' }}</span>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                (click)="$event.stopPropagation(); abrirWaze(p.direccion, p.distrito)"
+                class="px-2.5 py-1 rounded-lg border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-[#0F9EDA] text-[10px] font-bold shrink-0 cursor-pointer">
+                Ver GPS
+              </button>
+              <button
+                type="button"
+                (click)="$event.stopPropagation(); cambiarEstadoParada(p, 'EN_CAMINO')"
+                class="px-2.5 py-1 rounded-lg bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white text-[10px] font-bold shrink-0 cursor-pointer">
+                En Camino →
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="paradasPendientes.length === 0" class="py-8 text-center text-[11px] text-slate-400 border border-dashed border-slate-200 rounded-xl bg-white/60">
+            Sin paradas pendientes
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUMNA 2: EN RUTA (EN CAMINO / EN PUERTA / A BORDO) -->
+      <div *ngIf="filtroEstado === 'TODOS' || filtroEstado === 'EN_CAMINO' || filtroEstado === 'EN_PUERTA' || filtroEstado === 'A_BORDO'" class="bg-slate-50/80 rounded-2xl border border-slate-200/80 p-3 space-y-3">
+        <div class="flex items-center justify-between pb-2.5 border-b-2 border-[#0F9EDA]">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-[#0D8CC1] geom-bold">En Ruta</span>
+            <span class="w-5 h-5 rounded-full bg-white border border-cyan-200 text-[#0F9EDA] text-[11px] font-bold flex items-center justify-center">
+              {{ paradasEnRuta.length }}
+            </span>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div
+            *ngFor="let p of paradasEnRuta"
+            (click)="abrirDetalleParada(p)"
+            class="bg-white rounded-2xl border border-slate-200/90 hover:border-[#0F9EDA] p-3.5 shadow-2xs hover:shadow-md transition cursor-pointer space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-200 text-[10px] font-bold">
+                #{{ p.orden }} • {{ getEstadoLabel(p.estado) }}
+              </span>
+              <span class="text-[11px] font-mono font-bold text-slate-500">{{ p.hora_estimada }}</span>
+            </div>
+
+            <div>
+              <h4 class="text-sm font-extrabold text-slate-900 geom-bold truncate uppercase">{{ p.paciente }} <span class="text-xs font-normal text-slate-500 normal-case">({{ p.especie }})</span></h4>
+              <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ p.direccion }} • {{ p.distrito }}</p>
+            </div>
+
+            <div *ngIf="tieneCobroPendiente(p)" class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold flex items-center justify-between gap-2">
+              <span class="truncate">{{ getCuentaActivaPendiente(p) ? 'CUENTA ACTIVA • COBRAR' : 'COBRO PENDIENTE' }}</span>
+              <span class="font-mono shrink-0">S/. {{ getMontoPorCobrar(p) | number:'1.2-2' }}</span>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                (click)="$event.stopPropagation(); abrirWaze(p.direccion, p.distrito)"
+                class="px-2.5 py-1 rounded-lg border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-[#0F9EDA] text-[10px] font-bold shrink-0 cursor-pointer">
+                Ver GPS
+              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                  *ngIf="p.estado === 'EN_CAMINO'"
+                  type="button"
+                  (click)="$event.stopPropagation(); cambiarEstadoParada(p, 'EN_PUERTA')"
+                  class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold cursor-pointer">
+                  En Puerta →
+                </button>
+                <button
+                  *ngIf="p.estado === 'EN_PUERTA'"
+                  type="button"
+                  (click)="$event.stopPropagation(); cambiarEstadoParada(p, 'A_BORDO')"
+                  class="px-2.5 py-1 rounded-lg bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white text-[10px] font-bold cursor-pointer">
+                  A Bordo →
+                </button>
+                <button
+                  *ngIf="p.estado === 'A_BORDO'"
+                  type="button"
+                  (click)="$event.stopPropagation(); cambiarEstadoParada(p, 'ENTREGADO')"
+                  class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer">
+                  Entregado →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="paradasEnRuta.length === 0" class="py-8 text-center text-[11px] text-slate-400 border border-dashed border-slate-200 rounded-xl bg-white/60">
+            Sin paradas en ruta
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUMNA 3: ENTREGADO -->
+      <div *ngIf="filtroEstado === 'TODOS' || filtroEstado === 'ENTREGADO'" class="bg-slate-50/80 rounded-2xl border border-slate-200/80 p-3 space-y-3">
+        <div class="flex items-center justify-between pb-2.5 border-b-2 border-emerald-500">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 geom-bold">Entregado</span>
+            <span class="w-5 h-5 rounded-full bg-white border border-emerald-200 text-emerald-700 text-[11px] font-bold flex items-center justify-center">
+              {{ paradasListas.length }}
+            </span>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div
+            *ngFor="let p of paradasListas"
+            (click)="abrirDetalleParada(p)"
+            class="bg-white rounded-2xl border border-slate-200/90 hover:border-emerald-400 p-3.5 shadow-2xs hover:shadow-md transition cursor-pointer space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                #{{ p.orden }} • Entregado
+              </span>
+              <span class="text-[11px] font-mono font-bold text-emerald-700">{{ p.hora_real || p.hora_estimada }}</span>
+            </div>
+
+            <div>
+              <h4 class="text-sm font-extrabold text-slate-900 geom-bold truncate uppercase">{{ p.paciente }} <span class="text-xs font-normal text-slate-500 normal-case">({{ p.especie }})</span></h4>
+              <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ p.direccion }} • {{ p.distrito }}</p>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                (click)="$event.stopPropagation(); abrirWaze(p.direccion, p.distrito)"
+                class="px-2.5 py-1 rounded-lg border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-[#0F9EDA] text-[10px] font-bold shrink-0 cursor-pointer">
+                Ver GPS
+              </button>
+              <button
+                type="button"
+                (click)="$event.stopPropagation(); calificar(p)"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-bold shrink-0 cursor-pointer">
+                Calificar
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="paradasListas.length === 0" class="py-8 text-center text-[11px] text-slate-400 border border-dashed border-slate-200 rounded-xl bg-white/60">
+            Sin paradas completadas
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Tabla Minimalista Estilo Programadas Doctor (+ Calendario Lateral en Recojos) -->
+    <div *ngIf="subTab === 'recojos'" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <div class="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-bold select-none text-[11px]">
+                <th class="py-3 px-3 text-center w-12">N°</th>
+                <th class="py-3 px-3 whitespace-nowrap">Hora</th>
+                <th class="py-3 px-3 whitespace-nowrap">Tipo</th>
+                <th class="py-3 px-3 whitespace-nowrap">Paciente</th>
+                <th class="py-3 px-3 whitespace-nowrap">Tutor</th>
+                <th class="py-3 px-3 whitespace-nowrap text-center">Estado</th>
+                <th class="py-3 px-3 text-right pr-4 whitespace-nowrap">Opciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-slate-700">
+              <tr
+                *ngFor="let p of paradasFiltradas"
+                (click)="abrirDetalleParada(p)"
+                class="hover:bg-cyan-50/40 transition cursor-pointer group">
+
+                <td class="py-3 px-3 text-center font-bold text-slate-500">{{ p.orden }}</td>
+
+                <td class="py-3 px-3 whitespace-nowrap font-mono font-bold text-[#0F9EDA]">
+                  {{ p.hora_estimada }}
+                </td>
+
+                <td class="py-3 px-3 whitespace-nowrap">
+                  <span
+                    [ngClass]="p.tipo === 'RECOJO' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'"
+                    class="px-2.5 py-0.5 rounded-full text-[10px] font-bold">
+                    {{ p.tipo === 'RECOJO' ? 'Recojo' : 'Entrega' }}
+                  </span>
+                </td>
+
+                <td class="py-3 px-3 whitespace-nowrap">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#0F9EDA] shrink-0"></span>
+                    <div>
+                      <span class="font-bold text-slate-900 group-hover:text-[#0F9EDA] transition uppercase block">{{ p.paciente }}</span>
+                      <span class="text-[10px] text-slate-400">{{ p.especie }} • {{ p.raza }}</span>
+                    </div>
+                  </div>
+                </td>
+
+                <td class="py-3 px-3 whitespace-nowrap text-slate-600 font-medium">{{ p.tutor }}</td>
+
+                <td class="py-3 px-3 text-center whitespace-nowrap">
+                  <span
+                    [ngClass]="{
+                      'bg-slate-100 text-slate-600': p.estado === 'PENDIENTE',
+                      'bg-amber-50 text-amber-700': p.estado === 'EN_CAMINO',
+                      'bg-blue-50 text-blue-700': p.estado === 'EN_PUERTA',
+                      'bg-pink-50 text-[#d62c7f]': p.estado === 'A_BORDO',
+                      'bg-[#e6f8f0] text-[#12a150]': p.estado === 'ENTREGADO'
+                    }"
+                    class="px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-block">
+                    {{ getEstadoLabel(p.estado) }}
+                  </span>
+                </td>
+
+                <td class="py-3 px-3 text-right whitespace-nowrap pr-4 relative" (click)="$event.stopPropagation()">
+                  <button
+                    type="button"
+                    (click)="toggleMenuOpcionesParada(p.id_parada, $event)"
+                    class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 font-bold text-xs transition cursor-pointer shadow-2xs">
+                    <span>...</span>
+                    <span class="text-[9px] ml-0.5">▾</span>
+                  </button>
+
+                  <div *ngIf="menuOpcionesParadaId === p.id_parada"
+                       (click)="$event.stopPropagation()"
+                       class="absolute right-4 mt-1 w-48 bg-white border border-slate-200 rounded-xl shadow-2xl p-1.5 z-40 text-left space-y-0.5 animate-in fade-in duration-100 text-xs">
+                    <button
+                      type="button"
+                      (click)="menuOpcionesParadaId = null; abrirDetalleParada(p)"
+                      class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-cyan-50 hover:text-[#0F9EDA] transition font-medium flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                      <span>Ver detalle</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="menuOpcionesParadaId = null; abrirWaze(p.direccion, p.distrito)"
+                      class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                      <span>Ver GPS</span>
+                    </button>
+                    <button
+                      *ngIf="p.estado === 'ENTREGADO'"
+                      type="button"
+                      (click)="menuOpcionesParadaId = null; calificar(p)"
+                      class="w-full text-left px-3 py-2 rounded-lg text-[#0F9EDA] hover:bg-cyan-50 transition font-medium flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
+                      <span>Calificar</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr *ngIf="paradasFiltradas.length === 0">
+                <td colspan="7" class="py-12 text-center text-slate-400 text-xs">
+                  No hay paradas registradas con el filtro actual.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CALENDARIO LATERAL (SOLO EN RECOJOS PROGRAMADOS, ESTILO DOCTOR PROGRAMADAS) -->
+      <div *ngIf="subTab === 'recojos'" class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-slate-800">{{ nombreMesAnio }}</span>
+          <div class="flex items-center gap-1">
+            <button type="button" (click)="cambiarMesMini(-1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 text-xs font-bold cursor-pointer">&lt;</button>
+            <button type="button" (click)="cambiarMesMini(1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 text-xs font-bold cursor-pointer">&gt;</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400">
+          <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </div>
+
+        <div class="grid grid-cols-7 gap-y-1 text-center text-[11px]">
+          <button
+            *ngFor="let cell of diasMiniCalendario"
+            type="button"
+            (click)="seleccionarDiaMini(cell.fecha)"
+            [ngClass]="{
+              'bg-[#0F9EDA] text-white font-bold shadow-2xs': cell.fecha === fechaFiltroRecojos,
+              'text-[#0F9EDA] font-extrabold ring-1 ring-cyan-200': cell.esHoy && cell.fecha !== fechaFiltroRecojos,
+              'text-slate-700 hover:bg-slate-100 font-semibold': cell.fecha !== fechaFiltroRecojos && !cell.esHoy && cell.esMesActual,
+              'text-slate-300': !cell.esMesActual && cell.fecha !== fechaFiltroRecojos
+            }"
+            class="relative w-7 h-7 mx-auto rounded-full flex items-center justify-center transition cursor-pointer">
+            {{ cell.dia }}
+            <span *ngIf="cell.tieneCitas && cell.fecha !== fechaFiltroRecojos" class="absolute bottom-0.5 w-1 h-1 rounded-full bg-[#0F9EDA]"></span>
+          </button>
+        </div>
+        <p class="text-[10px] text-slate-400 text-center">Haz clic en un día para filtrar; vuelve a hacer clic para quitar el filtro.</p>
+
+        <!-- FILTROS LATERALES ESTILO COUNTER / DOCTOR -->
+        <div class="pt-3 border-t border-slate-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-slate-800 font-extrabold text-xs">
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+              </svg>
+              <span>Filtros</span>
+            </div>
+            <button type="button" (click)="limpiarFiltrosRecojos()" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-600 cursor-pointer transition">
+              Limpiar
+            </button>
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-1">Filtrar por personal asignado</label>
+            <select [(ngModel)]="filtroChoferRecojos" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 outline-none focus:border-[#0F9EDA]">
+              <option value="TODOS">Todos</option>
+              <option value="JORGE_HUAMAN">Jorge Huamán (Pet Taxi #01)</option>
+              <option value="CARLOS_VEGA">Carlos Vega (Pet Taxi #02)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-1">Filtrar por distrito</label>
+            <select [(ngModel)]="filtroDistritoRecojos" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 outline-none focus:border-[#0F9EDA]">
+              <option value="TODOS">Todos</option>
+              <option *ngFor="let d of distritosDisponibles" [value]="d">{{ d }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-1">Estado</label>
+            <select [(ngModel)]="filtroEstado" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 outline-none focus:border-[#0F9EDA]">
+              <option value="TODOS">Todos</option>
+              <option value="PENDIENTE">Pendiente</option>
+              <option value="EN_CAMINO">En camino</option>
+              <option value="EN_PUERTA">En puerta</option>
+              <option value="A_BORDO">A bordo</option>
+              <option value="ENTREGADO">Entregado</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </ng-container>
+
+  <!-- ======================================================== -->
+  <!-- MODAL "VER" DETALLE COMPLETO DE PARADA                   -->
+  <!-- ======================================================== -->
+  <div *ngIf="paradaSeleccionada && !mostrarPagoModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4" (click)="cerrarDetalleParada()">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in duration-150" (click)="$event.stopPropagation()">
+
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#0F9EDA]">
+            Parada #{{ paradaSeleccionada.orden }} • {{ paradaSeleccionada.tipo === 'RECOJO' ? 'Recojo Programado' : 'Entrega a Domicilio' }}
+          </span>
+          <h3 class="font-extrabold text-slate-900 text-base uppercase">{{ paradaSeleccionada.paciente }}</h3>
+        </div>
+        <button type="button" (click)="cerrarDetalleParada()" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+        <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Hora Estimada</span>
+            <span class="font-mono font-bold text-slate-900">{{ paradaSeleccionada.hora_estimada }}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Estado Actual</span>
+            <span class="font-bold text-[#0F9EDA]">{{ getEstadoLabel(paradaSeleccionada.estado) }}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Mascota</span>
+            <span class="font-bold text-slate-800">{{ paradaSeleccionada.especie }} • {{ paradaSeleccionada.raza }}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Servicio</span>
+            <span class="font-bold text-slate-800">{{ paradaSeleccionada.servicio_origen }}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Tutor</span>
+            <span class="font-bold text-slate-800">{{ paradaSeleccionada.tutor }}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Teléfono</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <a [href]="'tel:' + paradaSeleccionada.telefono" class="font-mono font-bold text-[#0F9EDA] hover:underline">{{ paradaSeleccionada.telefono }}</a>
+              <button type="button" (click)="abrirWhatsapp(paradaSeleccionada.telefono, paradaSeleccionada.paciente, paradaSeleccionada.tutor)"
+                      class="px-2 py-0.5 rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[10px] font-bold text-emerald-700 cursor-pointer transition">
+                WhatsApp
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] uppercase font-bold text-slate-400">Dirección y Referencia</span>
+            <button type="button" (click)="abrirWaze(paradaSeleccionada.direccion, paradaSeleccionada.distrito)"
+                    class="px-3 py-1 rounded-lg border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-[11px] font-bold text-[#0F9EDA] cursor-pointer transition">
+              GPS Maps
+            </button>
+          </div>
+          <p class="font-bold text-slate-900">{{ paradaSeleccionada.direccion }}, {{ paradaSeleccionada.distrito }}</p>
+          <p class="text-slate-600">Ref: {{ paradaSeleccionada.referencia }}</p>
+        </div>
+
+        <div *ngIf="tieneCobroPendiente(paradaSeleccionada)"
+             class="bg-amber-50 p-3.5 rounded-xl border border-amber-300 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-extrabold text-amber-800 block">
+              {{ getCuentaActivaPendiente(paradaSeleccionada) ? 'Alerta de Cobro • Cuenta Activa Pendiente' : 'Alerta de Cobro Pendiente' }}
+            </span>
+            <span class="text-xs font-bold text-amber-950">
+              Por cobrar al cliente: S/. {{ getMontoPorCobrar(paradaSeleccionada) | number:'1.2-2' }}
+            </span>
+          </div>
+        </div>
+
+        <div class="bg-cyan-50/60 p-3.5 rounded-xl border border-cyan-100 space-y-1">
+          <span class="text-[10px] uppercase font-bold text-[#0D8CC1] block">Indicaciones de Counter</span>
+          <p class="text-slate-700">{{ paradaSeleccionada.indicaciones_counter }}</p>
+        </div>
+
+        <!-- Cambiar Estado desde el modal Ver -->
+        <div class="space-y-1.5">
+          <span class="text-[10px] uppercase font-bold text-slate-400 block">Actualizar Estado</span>
+          <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl">
+            <button type="button" (click)="cambiarEstadoParada(paradaSeleccionada, 'EN_CAMINO')"
+                    [ngClass]="paradaSeleccionada.estado === 'EN_CAMINO' ? 'bg-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-white'"
+                    class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
+              En camino
+            </button>
+            <button type="button" (click)="cambiarEstadoParada(paradaSeleccionada, 'EN_PUERTA')"
+                    [ngClass]="paradaSeleccionada.estado === 'EN_PUERTA' ? 'bg-blue-600 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-white'"
+                    class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
+              En puerta
+            </button>
+            <button *ngIf="paradaSeleccionada.tipo === 'RECOJO'" type="button"
+                    (click)="cambiarEstadoParada(paradaSeleccionada, 'A_BORDO')"
+                    [ngClass]="paradaSeleccionada.estado === 'A_BORDO' ? 'bg-[#eb3d92] text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-white'"
+                    class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
+              A bordo
+            </button>
+            <button type="button" (click)="cambiarEstadoParada(paradaSeleccionada, 'ENTREGADO')"
+                    [ngClass]="paradaSeleccionada.estado === 'ENTREGADO' ? 'bg-emerald-600 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-white'"
+                    class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
+              Entregado
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <button *ngIf="tieneCobroPendiente(paradaSeleccionada)" type="button" (click)="abrirPagoEnModal()"
+                  class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white text-xs font-bold cursor-pointer shadow-xs transition">
+            Generar Pago
+          </button>
+          <button *ngIf="paradaSeleccionada.estado === 'ENTREGADO'" type="button" (click)="calificar(paradaSeleccionada); cerrarDetalleParada()"
+                  class="px-3.5 py-2 rounded-xl border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-xs font-bold text-[#0F9EDA] cursor-pointer">
+            Calificar
+          </button>
+        </div>
+
+        <button type="button" (click)="cerrarDetalleParada()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL GENERAR PAGO (MISMO DISEÑO QUE VENTA / POS)        -->
+  <!-- ======================================================== -->
+  <div *ngIf="paradaSeleccionada && mostrarPagoModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs animate-in fade-in" (click)="mostrarPagoModal = false">
+    <div class="bg-white w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl shadow-xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150" (click)="$event.stopPropagation()">
+
+      <!-- Header limpio -->
+      <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between shrink-0">
+        <div>
+          <div class="flex items-center gap-2">
+            <select [(ngModel)]="posTipoComprobante"
+                    class="px-2 py-0.5 rounded-md bg-cyan-50 text-[#0F9EDA] border border-cyan-200/70 text-[10px] font-bold uppercase outline-none cursor-pointer">
+              <option value="BOLETA">BOLETA</option>
+              <option value="FACTURA">FACTURA</option>
+              <option value="NOTA_VENTA">T. VENTA</option>
+            </select>
+            <span class="text-xs font-bold text-slate-700">{{ paradaSeleccionada.tutor }} • {{ paradaSeleccionada.paciente }}</span>
+          </div>
+          <h3 class="geom-bold text-base font-extrabold text-slate-900 mt-0.5">Generar Pago</h3>
+        </div>
+        <div class="text-right">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Valor a Pagar</span>
+          <span class="text-2xl font-extrabold text-[#0F9EDA]">S/ {{ totalPagoModal | number:'1.2-2' }}</span>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-5 text-xs overflow-y-auto flex-1">
+        <!-- Monto ingresado + Billetes rápidos -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-slate-600">Monto recibido:</span>
+            <input
+              type="number"
+              min="0"
+              step="0.1"
+              [(ngModel)]="posMontoIngresado"
+              class="w-28 px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-extrabold text-sm text-slate-900 outline-none focus:border-[#0F9EDA]">
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              *ngFor="let billete of [10, 20, 50, 100, 200]"
+              type="button"
+              (click)="aplicarBilleteRapido(billete)"
+              [ngClass]="posMontoIngresado === billete ? 'bg-cyan-50 text-[#0F9EDA] border-[#0F9EDA]/50' : 'bg-white text-slate-700 border-slate-200 hover:bg-cyan-50 hover:text-[#0F9EDA] hover:border-[#0F9EDA]/40'"
+              class="px-3 py-1.5 rounded-xl border font-bold transition cursor-pointer">
+              S/ {{ billete | number:'1.2-2' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Grid: Resumen de pagos (izq) + Métodos de pago (der) -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <!-- Resumen de Pagos -->
+          <div class="md:col-span-6 bg-slate-50/50 border border-slate-200/80 rounded-2xl p-4 flex flex-col justify-between space-y-3">
+            <div class="space-y-3">
+              <h4 class="font-bold text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200/70 pb-2">
+                Resumen de Pagos
+              </h4>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <ng-container *ngIf="saldoPendienteModal > 0 && vueltoModal === 0">
+                  <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
+                    <span class="block text-[10px] font-bold uppercase text-amber-700/80">Saldo</span>
+                    <span class="text-base font-extrabold text-amber-700">
+                      S/ {{ saldoPendienteModal | number:'1.2-2' }}
+                    </span>
+                  </div>
+                  <div class="p-3 rounded-xl bg-white border border-slate-200/80">
+                    <span class="block text-[10px] font-bold uppercase text-slate-500">Pagado</span>
+                    <span class="text-base font-extrabold text-slate-700">
+                      S/ {{ totalPagadoModal | number:'1.2-2' }}
+                    </span>
+                  </div>
+                </ng-container>
+
+                <ng-container *ngIf="saldoPendienteModal === 0 || vueltoModal > 0">
+                  <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+                    <span class="block text-[10px] font-bold uppercase text-emerald-700/80">Pagado</span>
+                    <span class="text-base font-extrabold text-emerald-700">
+                      S/ {{ (totalPagadoModal > 0 ? totalPagadoModal : totalPagoModal) | number:'1.2-2' }}
+                    </span>
+                  </div>
+                  <div class="p-3 rounded-xl border"
+                       [ngClass]="vueltoModal > 0 ? 'bg-cyan-50 border-[#0F9EDA]/40' : 'bg-white border-slate-200/80'">
+                    <span class="block text-[10px] font-bold uppercase"
+                          [ngClass]="vueltoModal > 0 ? 'text-[#0D8CC1]' : 'text-slate-500'">
+                      Vuelto
+                    </span>
+                    <span class="text-base font-extrabold"
+                          [ngClass]="vueltoModal > 0 ? 'text-[#0F9EDA]' : 'text-slate-700'">
+                      S/ {{ vueltoModal | number:'1.2-2' }}
+                    </span>
+                  </div>
+                </ng-container>
+              </div>
+
+              <div *ngIf="pagosAplicados.length > 0" class="space-y-1.5 max-h-28 overflow-y-auto pt-1">
+                <div *ngFor="let p of pagosAplicados; let idx = index" class="flex items-center justify-between bg-white border border-slate-200/70 px-3 py-1.5 rounded-xl">
+                  <div class="min-w-0">
+                    <span class="font-semibold text-slate-700 block">{{ p.metodo }}</span>
+                    <span *ngIf="p.vuelto && p.vuelto > 0" class="text-[10px] text-[#0F9EDA] font-semibold">
+                      Recibido S/ {{ p.recibido | number:'1.2-2' }} · Vuelto S/ {{ p.vuelto | number:'1.2-2' }}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="font-bold text-slate-900">S/ {{ p.monto | number:'1.2-2' }}</span>
+                    <button type="button" (click)="quitarPagoParcial(idx)" class="text-slate-400 hover:text-red-500 font-bold cursor-pointer">x</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p class="text-[10px] text-slate-400 pt-2 border-t border-slate-200/60">
+              Registra uno o varios pagos o emite directamente con {{ posMetodoPago }}.
+            </p>
+          </div>
+
+          <!-- Botones de Métodos de Pago -->
+          <div class="md:col-span-6 space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="mostrarOpcionesTarjeta = false; agregarPagoParcial('EFECTIVO')"
+                class="py-2.5 px-3 rounded-xl bg-white hover:bg-cyan-50/70 border border-slate-200 hover:border-[#0F9EDA]/50 text-slate-700 hover:text-[#0F9EDA] font-bold text-xs cursor-pointer transition">
+                Pago Efectivo
+              </button>
+              <button
+                type="button"
+                (click)="activarPagoTarjeta()"
+                [ngClass]="mostrarOpcionesTarjeta ? 'bg-cyan-50 border-[#0F9EDA] text-[#0F9EDA]' : 'bg-white border-slate-200 text-slate-700 hover:bg-cyan-50/70 hover:border-[#0F9EDA]/50 hover:text-[#0F9EDA]'"
+                class="py-2.5 px-3 rounded-xl border font-bold text-xs cursor-pointer transition">
+                Tarjeta ({{ posTarjetaSubmetodo }})
+              </button>
+              <button
+                type="button"
+                (click)="mostrarOpcionesTarjeta = false; agregarPagoParcial('NOTA CRÉDITO')"
+                class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 font-semibold text-xs cursor-pointer transition">
+                Nota Crédito
+              </button>
+              <button
+                type="button"
+                (click)="mostrarOpcionesTarjeta = false; agregarPagoParcial('CRÉDITO')"
+                class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 font-semibold text-xs cursor-pointer transition">
+                Generar Crédito
+              </button>
+            </div>
+
+            <div *ngIf="mostrarOpcionesTarjeta" class="space-y-2 pt-1 animate-in fade-in duration-100">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Canal Tarjeta / Digital</label>
+                  <select [(ngModel)]="posTarjetaSubmetodo" (ngModelChange)="posMetodoPago = $event" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 outline-none focus:border-[#0F9EDA]">
+                    <option *ngFor="let op of opcionesTarjeta" [value]="op">{{ op }}</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nro. Operación</label>
+                  <input type="text" [(ngModel)]="posNroOperacion" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-700 outline-none focus:border-[#0F9EDA]">
+                </div>
+              </div>
+              <button
+                type="button"
+                (click)="agregarPagoParcial(posTarjetaSubmetodo)"
+                class="w-full py-2 px-3 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-[#0F9EDA] font-bold text-xs cursor-pointer transition">
+                + Agregar pago con {{ posTarjetaSubmetodo }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" (click)="mostrarPagoModal = false" class="px-5 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
+            Cancelar
+          </button>
+          <button type="button" (click)="confirmarPagoModal()" class="px-6 py-2.5 bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white rounded-xl font-bold text-xs shadow-xs cursor-pointer">
+            Emitir y Cobrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>

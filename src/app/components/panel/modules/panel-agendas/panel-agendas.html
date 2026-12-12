@@ -1,0 +1,278 @@
+<div class="space-y-6 animate-in fade-in duration-150">
+  
+  <!-- CABECERA DE LA AGENDA UNIFICADA ESTILO SALA DE ESPERA -->
+  <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+      <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+        <span *ngIf="tipoAgenda === 'agenda_medica'">Agenda Médica</span>
+        <span *ngIf="tipoAgenda === 'agenda_grooming'">Agenda de Grooming</span>
+        <span *ngIf="tipoAgenda === 'agenda_movilidad'">Agenda de Movilidad</span>
+      </h1>
+      <span class="text-xs text-slate-400">• Sede La Perla & Control de Turnos</span>
+    </div>
+
+    <!-- Toggle de Citas de Hoy vs Programadas para Grooming -->
+    <div *ngIf="tipoAgenda === 'agenda_grooming'" class="flex items-center bg-gray-100 p-1 rounded-xl border border-gray-200 text-xs">
+      <button 
+        type="button" 
+        (click)="subTabGrooming = 'hoy'"
+        [ngClass]="subTabGrooming === 'hoy' ? 'bg-white text-[#0D8CC1] shadow-xs font-bold border border-gray-200' : 'text-gray-500 hover:text-gray-800'"
+        class="px-4 py-2 rounded-lg transition cursor-pointer geom-bold">
+        Citas de Hoy
+      </button>
+      <button 
+        type="button" 
+        (click)="subTabGrooming = 'programadas'"
+        [ngClass]="subTabGrooming === 'programadas' ? 'bg-white text-[#0D8CC1] shadow-xs font-bold border border-gray-200' : 'text-gray-500 hover:text-gray-800'"
+        class="px-4 py-2 rounded-lg transition cursor-pointer geom-bold">
+        Programadas
+      </button>
+    </div>
+
+    <!-- BOTÓN SUPERIOR: AGREGAR CITA (MODAL TIPO SERVICIOS) -->
+    <button 
+      type="button" 
+      (click)="abrirModalAgendarCita()"
+      class="bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white px-5 py-2.5 rounded-xl text-xs font-bold geom-bold transition shadow-md shadow-[#0F9EDA]/30 flex items-center gap-2 cursor-pointer whitespace-nowrap">
+      
+      <span>+ Agregar Cita</span>
+    </button>
+  </div>
+
+  <!-- BARRA CALENDARIO TIPO GOOGLE (DIAS DE LA SEMANA) -->
+  <div class="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-xs">
+    <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-3 text-xs font-bold geom-bold text-gray-700">
+      <div class="flex items-center gap-2">
+        
+        <span>Noviembre 2026</span>
+      </div>
+      <span class="text-[11px] text-gray-400 font-medium">Sede La Perla (Av. José Gálvez 1284)</span>
+    </div>
+
+    <div class="grid grid-cols-7 gap-2">
+      <button 
+        *ngFor="let d of diasSemanaCalendario"
+        type="button" 
+        (click)="agendaSelectedFecha = d.numCompleto || ('2026-11-' + d.num)"
+        [ngClass]="d.activo ? 'bg-[#0F9EDA] text-white shadow-md shadow-[#0F9EDA]/30 ring-2 ring-[#0F9EDA] ring-offset-2' : 'bg-gray-50 hover:bg-gray-100 text-gray-700'"
+        class="py-3 px-2 rounded-xl text-center transition cursor-pointer flex flex-col items-center">
+        <span class="text-[10px] uppercase font-semibold block">{{ d.dia }}</span>
+        <span class="text-base font-extrabold geom-bold block">{{ d.num }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- LISTADO CRUD DE CITAS -->
+  <div class="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
+    <div class="px-5 py-3.5 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between">
+      <h4 class="geom-bold text-xs font-bold text-gray-800 uppercase tracking-wider">
+        Citas Programadas para Hoy ({{ citasFiltradas.length }})
+      </h4>
+      <span class="text-[11px] text-gray-400 geom-regular">Haz clic en "Llegó" cuando el paciente ingrese</span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-gray-50/50 border-b border-gray-200 text-[11px] font-bold text-gray-400 uppercase tracking-wider geom-bold">
+            <th class="py-3.5 px-4">Horario</th>
+            <th class="py-3.5 px-4">Paciente & Tutor</th>
+            <th class="py-3.5 px-4">Servicio Solicitado</th>
+            <th class="py-3.5 px-4">Responsable</th>
+            <th class="py-3.5 px-4">Tarifa</th>
+            <th class="py-3.5 px-4">Estado</th>
+            <th class="py-3.5 px-4 text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100 text-xs">
+          <tr *ngFor="let cita of citasFiltradas" class="hover:bg-slate-50/80 transition">
+            
+            <td class="py-3.5 px-4">
+              <span class="geom-bold font-bold text-[#0D8CC1] bg-cyan-50 border border-cyan-100 px-2 py-1 rounded-lg block w-max">
+                 {{ cita.hora }}
+              </span>
+              <span *ngIf="cita.horaLlegada" class="text-[10px] text-emerald-600 font-bold block mt-1">
+                 Llegó: {{ cita.horaLlegada }}
+              </span>
+            </td>
+
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-600 text-xs font-bold">
+                  
+                </div>
+                <div>
+                  <span class="geom-bold font-bold text-gray-900 block">{{ cita.paciente }} ({{ cita.raza }})</span>
+                  <span class="text-[10px] text-gray-400 font-medium">Tutor: {{ cita.tutor }} • {{ cita.telefono }}</span>
+                </div>
+              </div>
+            </td>
+
+            <td class="py-3.5 px-4">
+              <span class="geom-bold font-bold text-gray-800 block">{{ cita.servicio }}</span>
+              <span *ngIf="cita.requiereMovilidad" class="text-[10px] text-amber-600 font-bold flex items-center gap-1">
+                 Incluye Movilidad
+              </span>
+            </td>
+
+            <td class="py-3.5 px-4 text-gray-600 font-semibold">
+              {{ cita.responsable }}
+            </td>
+
+            <td class="py-3.5 px-4 font-extrabold text-[#0F9EDA] geom-bold">
+              S/ {{ cita.precio | number:'1.2-2' }}
+            </td>
+
+            <td class="py-3.5 px-4">
+              <span 
+                class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase"
+                [ngClass]="cita.estado === 'LLEGO' ? 'bg-emerald-100 text-emerald-800' : (cita.estado === 'EN_ATENCION' ? 'bg-blue-100 text-blue-800' : (cita.estado === 'CANCELADA' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'))">
+                {{ cita.estado }}
+              </span>
+            </td>
+
+            <td class="py-3.5 px-4 text-right">
+              <div class="flex items-center justify-end gap-1.5">
+                <button 
+                  *ngIf="cita.estado === 'PROGRAMADA'"
+                  type="button" 
+                  (click)="marcarLlegadaCita(cita)"
+                  class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold geom-bold transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                  title="Marcar llegada del paciente">
+                  
+                  <span>Llegó</span>
+                </button>
+
+                <button 
+                  *ngIf="cita.estado !== 'CANCELADA'"
+                  type="button" 
+                  (click)="cancelarCitaAgenda(cita)"
+                  class="w-7 h-7 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 flex items-center justify-center transition cursor-pointer"
+                  title="Cancelar cita">
+                  
+                </button>
+              </div>
+            </td>
+
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL: AGENDAR CITA (RECICLADO DE SERVICIOS) -->
+<div *ngIf="showModalAgendarCita" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+  <div class="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-gray-200 overflow-hidden animate-in zoom-in-95 duration-150">
+    
+    <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-indigo-950 to-slate-900 text-white">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#0F9EDA] text-white flex items-center justify-center text-sm shadow-xs">
+          
+        </div>
+        <div>
+          <h3 class="geom-bold text-base font-bold text-white">
+            Agendar Cita • Sede La Perla
+          </h3>
+          <p class="text-[11px] text-cyan-200 geom-regular">Área: {{ citaForm.tipo }}</p>
+        </div>
+      </div>
+      <button type="button" (click)="showModalAgendarCita = false" class="text-slate-400 hover:text-white p-1">
+        
+      </button>
+    </div>
+
+    <form (ngSubmit)="guardarCitaAgenda()" class="p-6 space-y-3.5 text-xs max-h-[80vh] overflow-y-auto">
+      
+      <!-- Paciente & Especie -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-gray-700 uppercase mb-1">Nombre Mascota *</label>
+          <input type="text" [(ngModel)]="citaForm.paciente" name="citaPaciente" required placeholder="Ej: Toby" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 outline-none font-bold">
+        </div>
+        <div>
+          <label class="block font-bold text-gray-700 uppercase mb-1">Especie</label>
+          <select [(ngModel)]="citaForm.especie" name="citaEspecie" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 outline-none cursor-pointer">
+            <option value="Perro">Perro (Canino)</option>
+            <option value="Gato">Gato (Felino)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Tutor y Celular -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-gray-700 uppercase mb-1">Tutor / Dueño *</label>
+          <input type="text" [(ngModel)]="citaForm.tutor" name="citaTutor" required placeholder="Nombre del cliente" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 outline-none">
+        </div>
+        <div>
+          <label class="block font-bold text-gray-700 uppercase mb-1">Teléfono / WhatsApp *</label>
+          <input type="text" [(ngModel)]="citaForm.telefono" name="citaTel" required placeholder="987654321" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 outline-none">
+        </div>
+      </div>
+
+      <!-- Servicio con Tarifa Dinámica -->
+      <div>
+        <label class="block font-bold text-gray-700 uppercase mb-1">Servicio Solicitado</label>
+        <select 
+          [(ngModel)]="citaForm.servicio" 
+          name="citaServicio" 
+          (change)="onServicioCitaChange()"
+          class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 outline-none cursor-pointer font-bold text-[#0D8CC1]">
+          <option *ngFor="let s of counterState.serviciosDisponiblesCita" [value]="s.nombre">
+            {{ s.nombre }} — S/ {{ s.precio | number:'1.2-2' }}
+          </option>
+        </select>
+      </div>
+
+      <!-- Horario y Fecha -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-gray-700 uppercase mb-1">Fecha</label>
+          <input type="date" [(ngModel)]="citaForm.fecha" name="citaFecha" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 outline-none font-bold">
+        </div>
+        <div>
+          <label class="block font-bold text-gray-700 uppercase mb-1">Horario Asignado</label>
+          <select [(ngModel)]="citaForm.hora" name="citaHora" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 outline-none cursor-pointer font-bold">
+            <option value="09:00 - 09:30">09:00 - 09:30 AM</option>
+            <option value="10:00 - 10:30">10:00 - 10:30 AM</option>
+            <option value="11:00 - 11:30">11:00 - 11:30 AM</option>
+            <option value="12:00 - 12:30">12:00 - 12:30 PM</option>
+            <option value="02:30 - 03:00">02:30 - 03:00 PM</option>
+            <option value="04:00 - 04:30">04:00 - 04:30 PM</option>
+            <option value="05:30 - 06:00">05:30 - 06:00 PM</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Responsable & Precio -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-gray-700 uppercase mb-1">Profesional a Cargo</label>
+          <input type="text" [(ngModel)]="citaForm.responsable" name="citaResp" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 outline-none font-semibold">
+        </div>
+        <div>
+          <label class="block font-bold text-gray-700 uppercase mb-1">Tarifa (S/)</label>
+          <input type="number" [(ngModel)]="citaForm.precio" name="citaPrecio" step="0.5" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 outline-none font-bold text-[#0F9EDA]">
+        </div>
+      </div>
+
+      <!-- Movilidad -->
+      <div>
+        <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-gray-700 bg-gray-50 px-3 py-2 rounded-xl border border-gray-200 w-full">
+          <input type="checkbox" [(ngModel)]="citaForm.requiereMovilidad" name="citaMovil" class="rounded accent-[#0F9EDA]">
+          <span>Requiere servicio de Movilidad (Recojo y Entrega a domicilio)</span>
+        </label>
+      </div>
+
+      <div class="pt-3 flex justify-end gap-2 border-t border-gray-100">
+        <button type="button" (click)="showModalAgendarCita = false" class="px-5 py-2.5 border rounded-xl font-bold">Cancelar</button>
+        <button type="submit" class="px-6 py-2.5 bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white rounded-xl font-bold shadow-md">
+          Confirmar y Agendar
+        </button>
+      </div>
+
+    </form>
+  </div>
+</div>

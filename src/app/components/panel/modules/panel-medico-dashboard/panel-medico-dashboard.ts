@@ -1,0 +1,247 @@
+import { Component, Output, EventEmitter, HostListener } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { CounterStateService } from '../../../../services/counter-state.service';
+
+@Component({
+  selector: 'app-panel-medico-dashboard',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './panel-medico-dashboard.html'
+})
+export class PanelMedicoDashboardComponent {
+  @Output() onNavegar = new EventEmitter<string>();
+  @Output() onVerHistoriaPaciente = new EventEmitter<string>();
+  @Output() onAtenderPaciente = new EventEmitter<any>();
+  @Output() onNotificar = new EventEmitter<string>();
+
+  menuOpcionesCitaId: number | null = null;
+  citaSeleccionadaVer: any | null = null;
+
+  searchQuery = '';
+  filtroFecha = '';
+  filtroEstado: 'TODOS' | 'ESPERA' | 'EN_ATENCION' | 'FINALIZADA' | 'CANCELADA' = 'TODOS';
+  showFiltrosDropdown = false;
+  showExportarDropdown = false;
+  showOpcionesDropdown = false;
+  mesMiniCursor = new Date();
+  hoyISO = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+
+  constructor(public counterState: CounterStateService) {}
+
+  @HostListener('document:click')
+  closeDropdowns(): void {
+    this.menuOpcionesCitaId = null;
+    this.showFiltrosDropdown = false;
+    this.showExportarDropdown = false;
+    this.showOpcionesDropdown = false;
+  }
+
+  limpiarFiltros(): void {
+    this.searchQuery = '';
+    this.filtroFecha = '';
+    this.filtroEstado = 'TODOS';
+    this.showFiltrosDropdown = false;
+  }
+
+  get nombreMesAnio(): string {
+    const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    return `${meses[this.mesMiniCursor.getMonth()]} ${this.mesMiniCursor.getFullYear()}`;
+  }
+
+  get diasMiniCalendario(): { fecha: string; dia: number; esMesActual: boolean; esHoy: boolean; tieneCitas: boolean }[] {
+    const year = this.mesMiniCursor.getFullYear();
+    const month = this.mesMiniCursor.getMonth();
+    const startOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+    const cells: { fecha: string; dia: number; esMesActual: boolean; esHoy: boolean; tieneCitas: boolean }[] = [];
+    for (let i = 0; i < 42; i++) {
+      const dt = new Date(year, month, 1 - startOffset + i);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      const tieneCitas = this.counterState.citas.some(c => c.tipo === 'MEDICA' && c.fecha === iso);
+      cells.push({
+        fecha: iso,
+        dia: dt.getDate(),
+        esMesActual: dt.getMonth() === month,
+        esHoy: iso === this.hoyISO,
+        tieneCitas
+      });
+    }
+    return cells;
+  }
+
+  cambiarMesMini(delta: number): void {
+    this.mesMiniCursor = new Date(this.mesMiniCursor.getFullYear(), this.mesMiniCursor.getMonth() + delta, 1);
+  }
+
+  seleccionarDiaMini(fechaISO: string): void {
+    this.filtroFecha = this.filtroFecha === fechaISO ? '' : fechaISO;
+    const [y, m] = fechaISO.split('-').map(Number);
+    this.mesMiniCursor = new Date(y, m - 1, 1);
+  }
+
+  toggleMenuOpcionesCita(id: number, e: Event): void {
+    e.stopPropagation();
+    this.menuOpcionesCitaId = this.menuOpcionesCitaId === id ? null : id;
+  }
+
+  get countEnEspera(): number {
+    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && (c.estado === 'PROGRAMADA' || c.estado === 'LLEGO')).length;
+  }
+
+  get countEnSala(): number {
+    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && c.estado === 'LLEGO').length;
+  }
+
+  get countProgramadas(): number {
+    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && c.estado === 'PROGRAMADA').length;
+  }
+
+  get countEnConsultorio(): number {
+    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && c.estado === 'EN_ATENCION').length;
+  }
+
+  get countTerminadas(): number {
+    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && c.estado === 'FINALIZADA').length;
+  }
+
+  get totalCitasMedicasHoy(): number {
+    return this.counterState.citas.filter(c => c.tipo === 'MEDICA').length;
+  }
+
+  get pacientesEnTriajeCount(): number {
+    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && (c.estado === 'LLEGO' || c.estado === 'PROGRAMADA')).length;
+  }
+
+  get atencionesActivasCount(): number {
+    return this.counterState.atencionesMedicasHCE.filter(a => a.estado === 'ABIERTA').length;
+  }
+
+  get recetasEmitidasHoy(): number {
+    return this.counterState.recetasMedicasHCE.length;
+  }
+
+  getTutorDni(cita: any): string {
+    const match = this.counterState.mascotas.find(
+      m => m.nombre.toLowerCase() === (cita.paciente || '').toLowerCase() ||
+           m.tutorNombre.toLowerCase() === (cita.tutor || '').toLowerCase()
+    );
+    return match?.tutorDni || '';
+  }
+
+  getTutorTelefono(cita: any): string {
+    const match = this.counterState.mascotas.find(
+      m => m.nombre.toLowerCase() === (cita.paciente || '').toLowerCase() ||
+           m.tutorNombre.toLowerCase() === (cita.tutor || '').toLowerCase()
+    );
+    return match?.tutorTelefono || cita.telefono || '—';
+  }
+
+  getEstadoLabel(estado: string): string {
+    if (estado === 'EN_ATENCION') return 'En Consultorio';
+    if (estado === 'FINALIZADA') return 'Consulta Terminada';
+    if (estado === 'CANCELADA') return 'Cancelada';
+    return 'En Espera';
+  }
+
+  getEstadoClase(estado: string): string {
+    if (estado === 'EN_ATENCION') return 'bg-cyan-50 text-[#0F9EDA]';
+    if (estado === 'FINALIZADA') return 'bg-[#e6f8f0] text-[#12a150]';
+    if (estado === 'CANCELADA') return 'bg-rose-50 text-rose-600';
+    return 'bg-amber-50 text-amber-700';
+  }
+
+  get citasMedicasDelDia() {
+    const q = this.searchQuery.toLowerCase().trim();
+    return this.counterState.citas.filter(c => {
+      if (c.tipo !== 'MEDICA') return false;
+
+      const matchFecha = !this.filtroFecha || c.fecha === this.filtroFecha;
+      const matchEstado =
+        this.filtroEstado === 'TODOS' ||
+        (this.filtroEstado === 'ESPERA' && (c.estado === 'PROGRAMADA' || c.estado === 'LLEGO')) ||
+        c.estado === this.filtroEstado;
+
+      const dni = this.getTutorDni(c).toLowerCase();
+      const matchQ = !q ||
+        String(c.id).includes(q) ||
+        (c.paciente || '').toLowerCase().includes(q) ||
+        (c.tutor || '').toLowerCase().includes(q) ||
+        (c.servicio || '').toLowerCase().includes(q) ||
+        dni.includes(q);
+
+      return matchFecha && matchEstado && matchQ;
+    });
+  }
+
+  iniciarTriajeParaCita(cita: any): void {
+    if (cita && cita.estado !== 'FINALIZADA' && cita.estado !== 'CANCELADA') {
+      cita.estado = 'EN_ATENCION';
+    }
+    this.menuOpcionesCitaId = null;
+    this.onAtenderPaciente.emit(cita);
+  }
+
+  abrirModalVer(cita: any): void {
+    this.menuOpcionesCitaId = null;
+    this.citaSeleccionadaVer = cita;
+  }
+
+  cerrarModalVer(): void {
+    this.citaSeleccionadaVer = null;
+  }
+
+  finalizarCita(cita: any): void {
+    this.menuOpcionesCitaId = null;
+    cita.estado = 'FINALIZADA';
+    this.onNotificar.emit(`Consulta de ${cita.paciente} marcada como terminada`);
+  }
+
+  cancelarCita(cita: any): void {
+    this.menuOpcionesCitaId = null;
+    cita.estado = 'CANCELADA';
+    this.onNotificar.emit(`Cita de ${cita.paciente} cancelada`);
+  }
+
+  verHistoriaClinica(cita?: any): void {
+    this.menuOpcionesCitaId = null;
+    const targetCita = cita || this.citaSeleccionadaVer;
+    if (this.citaSeleccionadaVer) {
+      this.cerrarModalVer();
+    }
+    if (targetCita && targetCita.paciente) {
+      this.onVerHistoriaPaciente.emit(targetCita.paciente);
+    } else {
+      this.onNavegar.emit('medico_pacientes');
+    }
+  }
+
+  exportarCitasCSV(): void {
+    const lista = this.citasMedicasDelDia;
+    const headers = ['ID', 'Fecha', 'Hora', 'Paciente', 'Especie', 'Raza', 'Tutor', 'DNI', 'Motivo / Servicio', 'Estado'];
+    const rows = lista.map((c) => [
+      c.id,
+      c.fecha,
+      c.hora,
+      c.paciente,
+      c.especie,
+      c.raza,
+      c.tutor,
+      this.getTutorDni(c) || '—',
+      c.servicio,
+      this.getEstadoLabel(c.estado)
+    ]);
+
+    const csv = [headers, ...rows]
+      .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Pacientes_Citados_Hoy.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    this.onNotificar.emit(`Exportados ${lista.length} paciente(s) citado(s)`);
+  }
+}

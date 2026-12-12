@@ -1,0 +1,357 @@
+<div class="space-y-6 animate-in fade-in duration-150">
+
+  <!-- ======================================================== -->
+  <!-- VISTA 1: LISTA DE MASCOTAS ATENDIDAS (DISEÑO PRODUCTOS)  -->
+  <!-- ======================================================== -->
+  <div *ngIf="vistaModo === 'lista'" class="space-y-6">
+    
+    <!-- CABECERA -->
+    <div class="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-[#0F9EDA] bg-cyan-50 px-2.5 py-0.5 rounded-full border border-cyan-100 geom-bold">
+            Mascotas de Estética
+          </span>
+          <span class="text-xs text-gray-400">• Sede La Perla</span>
+        </div>
+        <h2 class="geom-bold text-xl sm:text-2xl font-extrabold text-gray-900 mt-1">
+          Fichas de Mascotas Atendidas en Grooming
+        </h2>
+        <p class="text-xs text-gray-500 geom-regular">
+          Catálogo clínico con el historial completo de cortes, baños, observaciones dermatológicas e incidencias médicas.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="px-3.5 py-1.5 rounded-xl bg-cyan-50 text-[#0D8CC1] border border-cyan-200 font-bold text-xs geom-bold flex items-center gap-1.5 shadow-2xs">
+          
+          <span>{{ listaMascotasGrooming.length }} Pacientes Registrados</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- BARRA DE BÚSQUEDA Y FILTROS (ESTILO PRODUCTOS) -->
+    <div class="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+      
+      <div class="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+        <button 
+          type="button" 
+          (click)="filtroEspecie = 'TODAS'; currentPage = 1"
+          [ngClass]="filtroEspecie === 'TODAS' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+          class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer geom-bold">
+          Todas
+        </button>
+        <button 
+          type="button" 
+          (click)="filtroEspecie = 'PERRO'; currentPage = 1"
+          [ngClass]="filtroEspecie === 'PERRO' ? 'bg-[#0F9EDA] text-white shadow-xs' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+          class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer geom-bold">
+          Perros
+        </button>
+        <button 
+          type="button" 
+          (click)="filtroEspecie = 'GATO'; currentPage = 1"
+          [ngClass]="filtroEspecie === 'GATO' ? 'bg-[#0F9EDA] text-white shadow-xs' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+          class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer geom-bold">
+          Gatos
+        </button>
+      </div>
+
+      <div class="relative w-full sm:w-72">
+        <input 
+          type="text" 
+          [(ngModel)]="searchQuery" 
+          (ngModelChange)="currentPage = 1"
+          placeholder="Buscar mascota, raza o tutor..." 
+          class="w-full bg-gray-50 border border-gray-200 rounded-xl py-2 pl-9 pr-3 text-xs font-semibold text-gray-800 outline-none focus:bg-white focus:border-[#0F9EDA] transition">
+        
+      </div>
+
+    </div>
+
+    <!-- TABLA DE MASCOTAS (MISMO DISEÑO Y ESTRUCTURA QUE PRODUCTOS) -->
+    <div class="bg-white rounded-3xl border border-gray-200/80 shadow-xs overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-gray-50/80 border-b border-gray-200 text-[11px] font-bold text-gray-500 uppercase tracking-wider geom-bold">
+              <th class="py-3 px-4 w-16">Foto</th>
+              <th class="py-3 px-4">Mascota & Raza</th>
+              <th class="py-3 px-4">Tutor Responsable</th>
+              <th class="py-3 px-4">Último Servicio Realizado</th>
+              <th class="py-3 px-4 text-center">Historial</th>
+              <th class="py-3 px-4 text-center w-28">Acción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 text-xs font-medium">
+            <tr *ngFor="let m of pagedMascotas" class="hover:bg-cyan-50/30 transition">
+              
+              <!-- FOTO -->
+              <td class="py-3 px-4">
+                <div class="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 border border-gray-200 shrink-0 shadow-2xs">
+                  <img [src]="m.foto || 'logo.png'" [alt]="m.paciente" class="w-full h-full object-cover">
+                </div>
+              </td>
+
+              <!-- MASCOTA & RAZA -->
+              <td class="py-3 px-4">
+                <p class="font-bold text-gray-900 geom-bold text-xs sm:text-sm">{{ m.paciente }}</p>
+                <span class="text-[11px] text-gray-500 font-medium">{{ m.especie }} • {{ m.raza }}</span>
+                <span class="text-[10px] text-gray-400 font-mono block">Ficha #{{ m.id_ficha }}</span>
+              </td>
+
+              <!-- TUTOR -->
+              <td class="py-3 px-4">
+                <p class="font-bold text-gray-800">{{ m.tutor }}</p>
+                <span class="text-[11px] text-[#0F9EDA] font-semibold">{{ m.telefono }}</span>
+              </td>
+
+              <!-- ÚLTIMO SERVICIO -->
+              <td class="py-3 px-4 max-w-xs">
+                <p class="text-gray-800 leading-snug font-medium truncate">{{ m.especificacion_corte }}</p>
+                <span class="text-[10px] text-gray-400">Atendido por: {{ m.groomerNombre }}</span>
+              </td>
+
+              <!-- BADGES HISTORIAL -->
+              <td class="py-3 px-4 text-center">
+                <div class="flex flex-col items-center gap-1">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-50 text-[#0D8CC1] border border-cyan-100">
+                    {{ m.historialGrooming?.length || 1 }} Cortes / Baños
+                  </span>
+                  <span 
+                    *ngIf="m.historialMedico && m.historialMedico.length > 0"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                    {{ m.historialMedico.length }} Observaciones
+                  </span>
+                </div>
+              </td>
+
+              <!-- BOTÓN VER FICHA -->
+              <td class="py-3 px-4 text-center">
+                <button 
+                  type="button" 
+                  (click)="verFichaDetallada(m)"
+                  class="px-3 py-1.5 rounded-xl bg-cyan-50 hover:bg-[#0F9EDA] hover:text-white text-[#0D8CC1] font-bold text-xs transition cursor-pointer geom-bold flex items-center justify-center gap-1.5 shadow-2xs mx-auto">
+                  Ver
+                  <span>Ver Ficha</span>
+                </button>
+              </td>
+
+            </tr>
+
+            <tr *ngIf="listaMascotasGrooming.length === 0">
+              <td colspan="6" class="py-8 text-center text-xs text-gray-400 italic">
+                No se encontraron mascotas con el filtro actual.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- PIE DE TABLA / PAGINACIÓN -->
+      <div *ngIf="listaMascotasGrooming.length > 0" class="py-3 px-4 bg-gray-50/80 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500 geom-regular">
+        <span>Mostrando {{ pagedMascotas.length }} de {{ listaMascotasGrooming.length }} mascotas</span>
+        <div class="flex items-center gap-1">
+          <button 
+            type="button" 
+            (click)="setPage(currentPage - 1)" 
+            [disabled]="currentPage === 1"
+            class="px-3 py-1 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 font-medium cursor-pointer">
+            Anterior
+          </button>
+          <span class="px-2 font-bold text-gray-700 geom-bold">Pág. {{ currentPage }} de {{ totalPages }}</span>
+          <button 
+            type="button" 
+            (click)="setPage(currentPage + 1)" 
+            [disabled]="currentPage === totalPages"
+            class="px-3 py-1 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 font-medium cursor-pointer">
+            Siguiente
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 2: DETALLE DE FICHA CON HISTORIAL COMPLETO         -->
+  <!-- ======================================================== -->
+  <div *ngIf="vistaModo === 'detalle' && fichaSeleccionada" class="space-y-6 animate-in fade-in">
+    
+    <!-- CABECERA: BOTÓN VOLVER + TÍTULO -->
+    <div class="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-xs flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <button 
+          type="button" 
+          (click)="volverALista()"
+          class="w-10 h-10 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center justify-center transition cursor-pointer shadow-2xs">
+          
+        </button>
+        <div>
+          <h3 class="geom-bold text-lg font-bold text-gray-900">
+            Ficha Clínica de Grooming: {{ fichaSeleccionada.paciente }}
+          </h3>
+          <p class="text-xs text-gray-400">Historial completo de atenciones estéticas y observaciones médicas</p>
+        </div>
+      </div>
+
+      <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-cyan-50 text-[#0D8CC1] border border-cyan-200 geom-bold">
+        {{ fichaSeleccionada.estacion || fichaSeleccionada.estado }}
+      </span>
+    </div>
+
+    <!-- CUERPO PRINCIPAL: 2 COLUMNAS (PERFIL IZQ + HISTORIALES DER) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- COLUMNA IZQUIERDA: PERFIL DE LA MASCOTA Y TUTOR (4 COLUMNAS) -->
+      <div class="lg:col-span-4 bg-white rounded-3xl border border-gray-200/80 p-6 shadow-xs space-y-5">
+        
+        <div class="text-center space-y-2">
+          <div class="w-32 h-32 mx-auto rounded-3xl overflow-hidden bg-gray-100 border-2 border-cyan-100 shadow-md">
+            <img [src]="fichaSeleccionada.foto || 'logo.png'" [alt]="fichaSeleccionada.paciente" class="w-full h-full object-cover">
+          </div>
+          <h3 class="geom-bold text-2xl font-extrabold text-gray-900">{{ fichaSeleccionada.paciente }}</h3>
+          <span class="inline-block px-3 py-0.5 rounded-full text-xs font-bold bg-cyan-50 text-[#0D8CC1] border border-cyan-100 uppercase">
+            {{ fichaSeleccionada.especie }} • {{ fichaSeleccionada.raza }}
+          </span>
+        </div>
+
+        <div class="space-y-3 pt-3 border-t border-gray-100 text-xs">
+          <div class="flex justify-between py-1 border-b border-gray-50">
+            <span class="text-gray-400 font-semibold">Ficha Grooming ID:</span>
+            <span class="font-mono font-bold text-gray-800">#{{ fichaSeleccionada.id_ficha }}</span>
+          </div>
+          <div class="flex justify-between py-1 border-b border-gray-50">
+            <span class="text-gray-400 font-semibold">Edad aprox.:</span>
+            <span class="font-bold text-gray-800">{{ mascotaInfo?.edadAprox || '5 años' }}</span>
+          </div>
+          <div class="flex justify-between py-1 border-b border-gray-50">
+            <span class="text-gray-400 font-semibold">Peso:</span>
+            <span class="font-bold text-gray-800">{{ mascotaInfo?.pesoKg || 32.0 }} kg</span>
+          </div>
+          <div class="flex justify-between py-1 border-b border-gray-50">
+            <span class="text-gray-400 font-semibold">Alergias / Piel:</span>
+            <span class="font-bold text-amber-700">{{ mascotaInfo?.alergias || 'Piel sensible' }}</span>
+          </div>
+        </div>
+
+        <!-- Datos del Tutor -->
+        <div class="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-2 text-xs">
+          <span class="text-[10px] uppercase font-bold text-gray-400 block geom-bold">TUTOR RESPONSABLE</span>
+          <p class="font-bold text-gray-900 geom-bold text-sm">{{ fichaSeleccionada.tutor }}</p>
+          <p class="text-gray-600 flex items-center gap-1.5">
+            
+            <span>{{ fichaSeleccionada.telefono }}</span>
+          </p>
+          <p class="text-[11px] text-gray-500 flex items-center gap-1.5">
+            
+            <span>{{ mascotaInfo?.direccion || 'Jr. Bolognesi 450' }} ({{ mascotaInfo?.distrito || 'La Perla' }})</span>
+          </p>
+        </div>
+
+      </div>
+
+      <!-- COLUMNA DERECHA: HISTORIAL DE GROOMING Y HISTORIAL MÉDICO (8 COLUMNAS) -->
+      <div class="lg:col-span-8 bg-white rounded-3xl border border-gray-200/80 p-6 shadow-xs space-y-5">
+        
+        <!-- Pestañas de Historial -->
+        <div class="flex items-center gap-2 border-b border-gray-200 pb-3">
+          <button 
+            type="button" 
+            (click)="tabHistorial = 'grooming'"
+            [ngClass]="tabHistorial === 'grooming' ? 'bg-[#0F9EDA] text-white shadow-xs' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+            class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer geom-bold flex items-center gap-2">
+            
+            <span>Historial de Grooming ({{ historialGrooming.length }})</span>
+          </button>
+
+          <button 
+            type="button" 
+            (click)="tabHistorial = 'medico'"
+            [ngClass]="tabHistorial === 'medico' ? 'bg-[#0F9EDA] text-white shadow-xs' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+            class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer geom-bold flex items-center gap-2">
+            
+            <span>Historial Médico & Observaciones ({{ historialMedico.length }})</span>
+          </button>
+        </div>
+
+        <!-- PESTAÑA A: HISTORIAL DE GROOMING (CORTES Y BAÑOS ANTERIORES) -->
+        <div *ngIf="tabHistorial === 'grooming'" class="space-y-3">
+          <div 
+            *ngFor="let item of historialGrooming" 
+            class="p-4 rounded-2xl border border-gray-200 hover:border-cyan-200 bg-gray-50/60 hover:bg-white transition space-y-2 text-xs">
+            
+            <div class="flex items-start justify-between gap-2 pb-2 border-b border-gray-200/70">
+              <div>
+                <span class="font-bold text-gray-900 geom-bold text-sm block">{{ item.servicio }}</span>
+                <span class="text-[11px] text-gray-500">Groomer: {{ item.groomer }}</span>
+              </div>
+              <div class="text-right">
+                <span class="font-mono font-bold text-[#0D8CC1] block">{{ item.fecha }}</span>
+                <span class="text-[11px] text-gray-400 font-mono">S/ {{ item.precio.toFixed(2) }}</span>
+              </div>
+            </div>
+
+            <div>
+              <span class="text-[10px] font-bold text-gray-400 uppercase block">Especificación y Estilo Realizado:</span>
+              <p class="font-semibold text-gray-800 leading-snug mt-0.5">{{ item.especificacion }}</p>
+            </div>
+
+            <div *ngIf="item.notas" class="bg-cyan-50/60 p-2.5 rounded-xl border border-cyan-100 text-slate-900">
+              <span class="font-bold text-[10px] block uppercase">Notas de Comportamiento:</span>
+              <span>{{ item.notas }}</span>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- PESTAÑA B: HISTORIAL MÉDICO DE INCIDENTES Y OBSERVACIONES CLÍNICAS -->
+        <div *ngIf="tabHistorial === 'medico'" class="space-y-3">
+          
+          <div 
+            *ngFor="let med of historialMedico" 
+            class="p-4 rounded-2xl border transition space-y-2.5 text-xs"
+            [ngClass]="med.severidad === 'ALTA' ? 'bg-red-50/40 border-red-200' : (med.severidad === 'MODERADA' ? 'bg-amber-50/40 border-amber-200' : 'bg-emerald-50/40 border-emerald-200')">
+            
+            <div class="flex items-start justify-between gap-2 pb-2 border-b border-gray-200/70">
+              <div class="flex items-center gap-2">
+                <span 
+                  [ngClass]="med.severidad === 'ALTA' ? 'bg-red-600 text-white' : (med.severidad === 'MODERADA' ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white')"
+                  class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase geom-bold">
+                  {{ med.severidad }}
+                </span>
+                <span class="font-bold text-gray-900 geom-bold text-sm">{{ med.tipo }}</span>
+              </div>
+              <span class="font-mono text-gray-500 font-semibold text-[11px]">{{ med.fecha }}</span>
+            </div>
+
+            <div>
+              <span class="text-[10px] font-bold text-gray-400 uppercase block">Hallazgo Clínico:</span>
+              <p class="font-medium text-gray-800 leading-relaxed mt-0.5">{{ med.descripcion }}</p>
+            </div>
+
+            <div *ngIf="med.indicacionTratamiento" class="p-2.5 bg-white/80 rounded-xl border border-gray-200 text-gray-700">
+              <span class="font-bold text-[10px] text-[#0D8CC1] block uppercase">Recomendación / Derivación:</span>
+              <span>{{ med.indicacionTratamiento }}</span>
+            </div>
+
+            <div class="text-[10px] text-gray-400 pt-1 flex items-center justify-between">
+              <span>Detectado por: {{ med.detectadoPor }}</span>
+              <span class="text-[#0F9EDA] font-bold">Válido en HCE</span>
+            </div>
+
+          </div>
+
+          <div *ngIf="historialMedico.length === 0" class="py-8 text-center text-xs text-gray-400 italic">
+            No registra antecedentes médicos o incidentes dermatológicos previos.
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>

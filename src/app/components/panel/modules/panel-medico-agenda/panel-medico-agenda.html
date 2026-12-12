@@ -1,0 +1,879 @@
+<div class="space-y-4 animate-in fade-in duration-150">
+
+  <!-- ======================================================== -->
+  <!-- VISTA 1: CITAS DE HOY (TABLERO KANBAN DE FECHA ACTUAL)   -->
+  <!-- ======================================================== -->
+  <ng-container *ngIf="subTab === 'hoy'">
+    <!-- CABECERA UNIFICADA ESTILO SALA DE ESPERA -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Citas de Hoy</h1>
+        <span class="text-xs text-slate-400">• Control de Turnos & Atención Médica</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-100">{{ nombreMesActual }}</span>
+        <button
+          type="button"
+          (click)="irAHoy()"
+          class="text-xs font-bold px-3 py-1 rounded-full bg-cyan-50 hover:bg-cyan-100 text-[#0F9EDA] border border-cyan-200 cursor-pointer transition">
+          Hoy
+        </button>
+      </div>
+    </div>
+
+    <!-- CABEZAL / TOOLBAR UNIFICADO IGUAL A PROGRAMADAS -->
+    <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
+        <!-- Input Buscar con Lupa -->
+        <div class="relative flex-1 sm:w-64 max-w-sm">
+          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            placeholder="Buscar..."
+            class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+        </div>
+
+        <!-- Botón Más Filtros Dropdown -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showFiltrosDropdown = !showFiltrosDropdown; showExportarDropdown = false; showOpcionesDropdown = false"
+            [ngClass]="filtroEstado !== 'TODOS' ? 'bg-cyan-50 text-[#0F9EDA] border-[#0F9EDA]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+            class="px-3.5 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+            <span>Más filtros</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showFiltrosDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute left-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in duration-100">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Estado</label>
+              <select [(ngModel)]="filtroEstado" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+                <option value="TODOS">Todos los estados</option>
+                <option value="PROGRAMADA">Programadas</option>
+                <option value="LLEGO">En Sala</option>
+                <option value="EN_ATENCION">En Consulta</option>
+              </select>
+            </div>
+            <div class="flex gap-2 pt-1 border-t border-slate-100">
+              <button type="button" (click)="limpiarFiltrosProgramadas()" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-lg transition cursor-pointer">
+                Restablecer
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Icono Papelera -->
+        <button
+          type="button"
+          (click)="onNotificar.emit('Mostrando papelera de citas')"
+          title="Ver papelera"
+          class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+
+        <!-- Icono Refrescar -->
+        <button
+          type="button"
+          (click)="limpiarFiltrosProgramadas(); onNotificar.emit('Citas de hoy actualizadas')"
+          title="Refrescar"
+          class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Exportar -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showExportarDropdown = !showExportarDropdown; showFiltrosDropdown = false; showOpcionesDropdown = false"
+            class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Exportar</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showExportarDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-30 text-xs font-medium">
+            <button type="button" (click)="exportar('PDF')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer">
+              Exportar PDF
+            </button>
+            <button type="button" (click)="exportar('EXCEL')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer">
+              Exportar Excel
+            </button>
+          </div>
+        </div>
+
+        <!-- Opciones -->
+        <div class="relative">
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); showOpcionesDropdown = !showOpcionesDropdown; showFiltrosDropdown = false; showExportarDropdown = false"
+            class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01" />
+            </svg>
+            <span>Opciones</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showOpcionesDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30 space-y-1 text-xs animate-in fade-in">
+            <button type="button" (click)="abrirOpciones('Mostrar/Ocultar columnas')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" /></svg>
+              <span>Mostrar/Ocultar columnas</span>
+            </button>
+            <button type="button" (click)="abrirOpciones('Ir a la papelera')" class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 transition font-medium flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+              <span>Ir a la papelera</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABLERO KANBAN (3 COLUMNAS) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+
+      <!-- COLUMNA 1: PROGRAMADAS (PROGRAMADA) -->
+      <div *ngIf="filtroEstado === 'TODOS' || filtroEstado === 'PROGRAMADA'" class="bg-slate-50/80 rounded-2xl border border-slate-200/80 p-3 space-y-3">
+        <div class="flex items-center justify-between pb-2.5 border-b-2 border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-800 geom-bold">Programadas</span>
+            <span class="w-5 h-5 rounded-full bg-white border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center">
+              {{ getCitasPorEstadoProgramadas('PROGRAMADA').length }}
+            </span>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div
+            *ngFor="let c of getCitasPorEstadoProgramadas('PROGRAMADA')"
+            (click)="atenderCita(c)"
+            (click)="verDetalleCitaHoy(c)"
+            class="bg-white rounded-2xl border border-slate-200/90 hover:border-[#0F9EDA] p-3.5 shadow-2xs hover:shadow-md transition cursor-pointer space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold truncate max-w-[160px]">
+                {{ c.servicio || 'Consulta Médica' }}
+              </span>
+              <span class="text-[10px] font-mono font-bold text-amber-700">Hora: {{ c.hora.substring(0, 5) }}</span>
+            </div>
+
+            <div>
+              <h4 class="text-sm font-extrabold text-slate-900 geom-bold truncate">{{ c.paciente }} <span class="text-xs font-normal text-slate-500">({{ c.especie }})</span></h4>
+              <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ c.raza }} • {{ c.observacion || 'Sin observaciones' }}</p>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[10px] font-bold">
+                <span class="text-slate-400">Progreso</span>
+                <span class="text-amber-600">1/3</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-amber-500 rounded-full" style="width: 33%"></div>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-200 text-[10px] font-bold flex items-center justify-center shrink-0">
+                  {{ c.tutor.charAt(0) }}
+                </span>
+                <span class="text-[11px] font-medium text-slate-600 truncate">{{ c.tutor }}</span>
+              </div>
+              <button
+                type="button"
+                (click)="$event.stopPropagation(); marcarLlegada(c)"
+                class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-bold cursor-pointer transition shrink-0">
+                Marcar Llegó
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="getCitasPorEstadoProgramadas('PROGRAMADA').length === 0" class="py-8 text-center text-[11px] text-slate-400">
+            Sin citas programadas
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUMNA 2: EN SALA (LLEGO) -->
+      <div *ngIf="filtroEstado === 'TODOS' || filtroEstado === 'LLEGO'" class="bg-slate-50/80 rounded-2xl border border-slate-200/80 p-3 space-y-3">
+        <div class="flex items-center justify-between pb-2.5 border-b-2 border-emerald-500">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-800 geom-bold">En Sala</span>
+            <span class="w-5 h-5 rounded-full bg-white border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center">
+              {{ getCitasPorEstadoProgramadas('LLEGO').length }}
+            </span>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div
+            *ngFor="let c of getCitasPorEstadoProgramadas('LLEGO')"
+            (click)="atenderCita(c)"
+            (click)="verDetalleCitaHoy(c)"
+            class="bg-white rounded-2xl border border-slate-200/90 hover:border-[#0F9EDA] p-3.5 shadow-2xs hover:shadow-md transition cursor-pointer space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-[#e6f8f0] text-[#12a150] border border-emerald-200 text-[10px] font-bold truncate max-w-[160px]">
+                {{ c.servicio || 'Consulta Médica' }}
+              </span>
+              <span class="text-[10px] font-mono font-bold text-[#12a150]">Hora: {{ c.hora.substring(0, 5) }}</span>
+            </div>
+
+            <div>
+              <h4 class="text-sm font-extrabold text-slate-900 geom-bold truncate">{{ c.paciente }} <span class="text-xs font-normal text-slate-500">({{ c.especie }})</span></h4>
+              <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ c.raza }} • {{ c.observacion || 'Sin observaciones' }}</p>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[10px] font-bold">
+                <span class="text-slate-400">Progreso</span>
+                <span class="text-[#12a150]">2/3</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full" style="width: 66%"></div>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-200 text-[10px] font-bold flex items-center justify-center shrink-0">
+                  {{ c.tutor.charAt(0) }}
+                </span>
+                <span class="text-[11px] font-medium text-slate-600 truncate">{{ c.tutor }}</span>
+              </div>
+              <button
+                type="button"
+                (click)="$event.stopPropagation(); atenderCita(c)"
+                class="px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-[#0F9EDA] border border-cyan-200 text-[10px] font-bold cursor-pointer transition shrink-0">
+                Atender
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="getCitasPorEstadoProgramadas('LLEGO').length === 0" class="py-8 text-center text-[11px] text-slate-400">
+            Sin pacientes en sala
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUMNA 3: EN CONSULTA (EN_ATENCION) -->
+      <div *ngIf="filtroEstado === 'TODOS' || filtroEstado === 'EN_ATENCION'" class="bg-slate-50/80 rounded-2xl border border-slate-200/80 p-3 space-y-3">
+        <div class="flex items-center justify-between pb-2.5 border-b-2 border-[#0F9EDA]">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-800 geom-bold">En Consulta</span>
+            <span class="w-5 h-5 rounded-full bg-white border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center">
+              {{ getCitasPorEstadoProgramadas('EN_ATENCION').length }}
+            </span>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div
+            *ngFor="let c of getCitasPorEstadoProgramadas('EN_ATENCION')"
+            (click)="atenderCita(c)"
+            (click)="verDetalleCitaHoy(c)"
+            class="bg-white rounded-2xl border border-slate-200/90 hover:border-[#0F9EDA] p-3.5 shadow-2xs hover:shadow-md transition cursor-pointer space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-cyan-50 text-[#0D8CC1] border border-cyan-200 text-[10px] font-bold truncate max-w-[160px]">
+                {{ c.servicio || 'Consulta Médica' }}
+              </span>
+              <span class="text-[10px] font-mono font-bold text-[#0F9EDA]">Hora: {{ c.hora.substring(0, 5) }}</span>
+            </div>
+
+            <div>
+              <h4 class="text-sm font-extrabold text-slate-900 geom-bold truncate">{{ c.paciente }} <span class="text-xs font-normal text-slate-500">({{ c.especie }})</span></h4>
+              <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ c.raza }} • {{ c.observacion || 'Sin observaciones' }}</p>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[10px] font-bold">
+                <span class="text-slate-400">Progreso</span>
+                <span class="text-[#0F9EDA]">3/3</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-[#0F9EDA] rounded-full" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-200 text-[10px] font-bold flex items-center justify-center shrink-0">
+                  {{ c.tutor.charAt(0) }}
+                </span>
+                <span class="text-[11px] font-medium text-slate-600 truncate">{{ c.tutor }}</span>
+              </div>
+              <button
+                type="button"
+                (click)="$event.stopPropagation(); atenderCita(c)"
+                class="px-2.5 py-1 rounded-lg bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white text-[10px] font-bold cursor-pointer transition shrink-0">
+                Continuar HCE
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="getCitasPorEstadoProgramadas('EN_ATENCION').length === 0" class="py-8 text-center text-[11px] text-slate-400">
+            Sin pacientes en consulta
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </ng-container>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 2: PROGRAMADAS (TABLA ESTILO CLIENTES + CALENDARIO) -->
+  <!-- ======================================================== -->
+  <ng-container *ngIf="subTab === 'programadas'">
+    <!-- CABECERA UNIFICADA ESTILO SALA DE ESPERA -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Citas Programadas</h1>
+        <span class="text-xs text-slate-400">• Agenda Médica & Seguimiento</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-100">
+          {{ citasProgramadas.length }} citas registradas
+        </span>
+      </div>
+    </div>
+
+    <!-- BARRA DE BÚSQUEDA Y FILTRO ESTILO MASCOTAS / CLIENTES -->
+    <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Búsqueda y Filtros Izquierda -->
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
+        
+        <!-- Input Buscar con Lupa -->
+        <div class="relative flex-1 sm:w-64 max-w-sm">
+          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input 
+            type="text" 
+            [(ngModel)]="searchQuery" 
+            placeholder="Buscar..." 
+            class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+        </div>
+
+        <!-- Botón Más Filtros Dropdown -->
+        <div class="relative">
+          <button 
+            type="button" 
+            (click)="$event.stopPropagation(); showFiltrosDropdown = !showFiltrosDropdown; showAgruparDropdown = false; showExportarDropdown = false; showOpcionesDropdown = false"
+            [ngClass]="filtroEstado !== 'TODOS' ? 'bg-cyan-50 text-[#0F9EDA] border-[#0F9EDA]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+            class="px-3.5 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+            <span>Más filtros</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showFiltrosDropdown" 
+               (click)="$event.stopPropagation()"
+               class="absolute left-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in duration-100">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Estado</label>
+              <select [(ngModel)]="filtroEstado" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+                <option value="TODOS">Todos los estados</option>
+                <option value="PROGRAMADA">Programada</option>
+                <option value="LLEGO">En Sala</option>
+                <option value="EN_ATENCION">En Consulta</option>
+              </select>
+            </div>
+            <div class="flex gap-2 pt-1 border-t border-slate-100">
+              <button type="button" (click)="limpiarFiltrosProgramadas()" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-lg transition cursor-pointer">
+                Restablecer
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Icono Papelera -->
+        <button 
+          type="button" 
+          (click)="onNotificar.emit('Mostrando papelera de citas')"
+          title="Ver papelera"
+          class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+
+        <!-- Icono Refrescar -->
+        <button 
+          type="button" 
+          (click)="limpiarFiltrosProgramadas(); onNotificar.emit('Lista de citas actualizada')"
+          title="Actualizar"
+          class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+
+      </div>
+
+      <!-- Botones de Acción Derecha -->
+      <div class="flex flex-wrap items-center gap-2">
+
+        <!-- Exportar Dropdown -->
+        <div class="relative">
+          <button 
+            type="button" 
+            (click)="$event.stopPropagation(); showExportarDropdown = !showExportarDropdown; showFiltrosDropdown = false; showAgruparDropdown = false; showOpcionesDropdown = false"
+            class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Exportar</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showExportarDropdown" 
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30 space-y-0.5 text-xs animate-in fade-in">
+            <button type="button" (click)="exportarProgramadas('EXCEL')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 font-medium cursor-pointer flex items-center gap-2">
+              <span>Exportar a Excel</span>
+            </button>
+            <button type="button" (click)="exportarProgramadas('PDF')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 font-medium cursor-pointer flex items-center gap-2">
+              <span>Exportar a PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Opciones Dropdown (sin Auditoría) -->
+        <div class="relative">
+          <button 
+            type="button" 
+            (click)="$event.stopPropagation(); showOpcionesDropdown = !showOpcionesDropdown; showFiltrosDropdown = false; showAgruparDropdown = false; showExportarDropdown = false"
+            class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01" />
+            </svg>
+            <span>Opciones</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <div *ngIf="showOpcionesDropdown" 
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30 space-y-1 text-xs animate-in fade-in">
+            <button type="button" (click)="abrirOpcionesProgramadas('Mostrar/Ocultar columnas')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" /></svg>
+              <span>Mostrar/Ocultar columnas</span>
+            </button>
+            <button type="button" (click)="abrirOpcionesProgramadas('Ir a la papelera')" class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 transition font-medium flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+              <span>Ir a la papelera</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- LISTA DE CITAS MÉDICAS EN TABLA ESTILO CLIENTES -->
+      <div class="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+
+        <div class="overflow-x-visible">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-bold select-none text-[11px]">
+                <th class="py-3 px-3 text-center w-10">N°</th>
+                <th class="py-3 px-3 whitespace-nowrap">Fecha / Hora</th>
+                <th class="py-3 px-3 whitespace-nowrap">Paciente</th>
+                <th class="py-3 px-3 whitespace-nowrap">Tutor</th>
+                <th class="py-3 px-3 whitespace-nowrap text-center">Estado</th>
+                <th class="py-3 px-3 text-right pr-4 whitespace-nowrap">Opciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-slate-700">
+              <tr 
+                *ngFor="let c of citasProgramadas; let i = index"
+                (click)="atenderCita(c)"
+                class="hover:bg-cyan-50/40 transition cursor-pointer group">
+                
+                <td class="py-3 px-3 text-center font-bold text-slate-500">{{ i + 1 }}</td>
+
+                <td class="py-3 px-3 whitespace-nowrap font-mono">
+                  <span class="font-bold text-[#0F9EDA] block">{{ c.hora.substring(0, 5) }}</span>
+                  <span class="text-[10px] text-slate-400">{{ c.fecha }}</span>
+                </td>
+
+                <td class="py-3 px-3 whitespace-nowrap">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#0F9EDA] shrink-0"></span>
+                    <div>
+                      <span class="font-bold text-slate-900 group-hover:text-[#0F9EDA] transition uppercase block">{{ c.paciente }}</span>
+                      <span class="text-[10px] text-slate-400">{{ c.especie }} • {{ c.raza }}</span>
+                    </div>
+                  </div>
+                </td>
+
+                <td class="py-3 px-3 whitespace-nowrap text-slate-600 font-medium">{{ c.tutor }}</td>
+
+                <td class="py-3 px-3 text-center whitespace-nowrap">
+                  <span 
+                    [ngClass]="c.estado === 'LLEGO' ? 'bg-[#e6f8f0] text-[#12a150]' : (c.estado === 'EN_ATENCION' ? 'bg-cyan-50 text-[#0D8CC1]' : 'bg-amber-50 text-amber-700')"
+                    class="px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-block">
+                    {{ c.estado === 'LLEGO' ? 'En Sala' : (c.estado === 'EN_ATENCION' ? 'En Consulta' : c.estado) }}
+                  </span>
+                </td>
+
+                <td class="py-3 px-3 text-right whitespace-nowrap pr-4 relative" (click)="$event.stopPropagation()">
+                  <button
+                    type="button"
+                    (click)="toggleMenuOpcionesCita(c.id, $event)"
+                    class="p-1 px-2 rounded-lg bg-slate-50 hover:bg-slate-200/70 text-slate-600 font-bold transition flex items-center gap-1 ml-auto cursor-pointer border border-slate-200">
+                    <span class="text-xs">...</span>
+                    <span class="text-[9px] ml-0.5">▾</span>
+                  </button>
+
+                  <div *ngIf="menuOpcionesCitaId === c.id"
+                       class="absolute right-3 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-1.5 space-y-0.5 text-xs text-left animate-in fade-in">
+                    <button
+                      type="button"
+                      (click)="menuOpcionesCitaId = null; atenderCita(c)"
+                      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                      <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                      <span>Atender</span>
+                    </button>
+                    <button
+                      *ngIf="c.estado === 'PROGRAMADA'"
+                      type="button"
+                      (click)="menuOpcionesCitaId = null; marcarLlegada(c)"
+                      class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                      <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                      <span>Marcar Llegó</span>
+                    </button>
+                  </div>
+                </td>
+
+              </tr>
+
+              <tr *ngIf="citasProgramadas.length === 0">
+                <td colspan="6" class="py-10 text-center text-xs text-slate-400">
+                  No hay citas programadas registradas.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+
+      <!-- CALENDARIO LATERAL (ESTILO COUNTER) -->
+      <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-slate-800">{{ nombreMesAnio }}</span>
+          <div class="flex items-center gap-1">
+            <button type="button" (click)="cambiarMesMini(-1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 text-xs font-bold cursor-pointer">&lt;</button>
+            <button type="button" (click)="cambiarMesMini(1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 text-xs font-bold cursor-pointer">&gt;</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400">
+          <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </div>
+
+        <div class="grid grid-cols-7 gap-y-1 text-center text-[11px]">
+          <button
+            *ngFor="let cell of diasMiniCalendario"
+            type="button"
+            (click)="seleccionarDiaMini(cell.fecha)"
+            [ngClass]="{
+              'bg-[#0F9EDA] text-white font-bold shadow-2xs': cell.fecha === fechaFiltroProgramadas,
+              'text-[#0F9EDA] font-extrabold ring-1 ring-cyan-200': cell.esHoy && cell.fecha !== fechaFiltroProgramadas,
+              'text-slate-700 hover:bg-slate-100 font-semibold': cell.fecha !== fechaFiltroProgramadas && !cell.esHoy && cell.esMesActual,
+              'text-slate-300': !cell.esMesActual && cell.fecha !== fechaFiltroProgramadas
+            }"
+            class="relative w-7 h-7 mx-auto rounded-full flex items-center justify-center transition cursor-pointer">
+            {{ cell.dia }}
+            <span *ngIf="cell.tieneCitas && cell.fecha !== fechaFiltroProgramadas" class="absolute bottom-0.5 w-1 h-1 rounded-full bg-[#0F9EDA]"></span>
+          </button>
+        </div>
+        <p class="text-[10px] text-slate-400 text-center">Haz clic en un día para ver su agenda.</p>
+
+        <!-- FILTROS LATERALES ESTILO COUNTER -->
+        <div class="pt-3 border-t border-slate-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-slate-800 font-extrabold text-xs">
+              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+              </svg>
+              <span>Filtros</span>
+            </div>
+            <button type="button" (click)="limpiarFiltrosProgramadas()" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-600 cursor-pointer transition">
+              Limpiar
+            </button>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-[11px] font-bold text-slate-700">Filtrar por usuario asignado</label>
+            <select
+              [(ngModel)]="filtroUsuarioAsignado"
+              class="w-full px-3 py-2 bg-white border border-cyan-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA] cursor-pointer">
+              <option value="TODOS">Todos los usuarios</option>
+              <option *ngFor="let u of usuariosAsignadosDisponibles" [value]="u">{{ u }}</option>
+            </select>
+            <p class="text-[10px] text-slate-400 leading-snug">Cada evento muestra a la izquierda una franja con el color de su usuario.</p>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-[11px] font-bold text-slate-700">Filtrar por tipo de evento</label>
+            <select
+              [(ngModel)]="filtroTipoEvento"
+              class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA] cursor-pointer">
+              <option value="TODOS">Todos los tipos</option>
+              <option *ngFor="let t of tiposEventoDisponibles" [value]="t">{{ t }}</option>
+            </select>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-[11px] font-bold text-slate-700">Estado</label>
+            <select
+              [(ngModel)]="filtroEstado"
+              class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA] cursor-pointer">
+              <option value="TODOS">Todos los estados</option>
+              <option value="PROGRAMADA">Programada</option>
+              <option value="LLEGO">En Sala</option>
+              <option value="EN_ATENCION">En Consulta</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </ng-container>
+
+  <!-- MODAL: AGENDAR NUEVA CITA MÉDICA -->
+  <div *ngIf="showModalNuevaCita" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-gray-200 overflow-hidden animate-in zoom-in-95 duration-150">
+      
+      <div class="px-6 py-4 bg-emerald-900 text-white flex items-center justify-between border-b border-emerald-800">
+        <div class="flex items-center gap-2.5">
+          <div>
+            <h3 class="geom-bold text-base font-bold text-white">Programar Cita Médica</h3>
+            <span class="text-xs text-emerald-200">Sede La Perla • Consultorio Veterinario</span>
+          </div>
+        </div>
+        <button 
+          type="button" 
+          (click)="showModalNuevaCita = false" 
+          class="text-emerald-200 hover:text-white transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <form (ngSubmit)="guardarNuevaCita()" class="p-6 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
+        
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-gray-700 font-bold uppercase mb-1 geom-bold text-[11px]">Paciente <span class="text-red-500">*</span></label>
+            <input 
+              type="text" 
+              [(ngModel)]="citaForm.paciente" 
+              name="paciente"
+              placeholder="Ej: Balto" 
+              required
+              class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-bold text-gray-800 outline-none">
+          </div>
+
+          <div>
+            <label class="block text-gray-700 font-bold uppercase mb-1 geom-bold text-[11px]">Especie / Raza</label>
+            <input 
+              type="text" 
+              [(ngModel)]="citaForm.raza" 
+              name="raza"
+              placeholder="Ej: Golden Retriever" 
+              class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-semibold text-gray-800 outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-gray-700 font-bold uppercase mb-1 geom-bold text-[11px]">Tutor <span class="text-red-500">*</span></label>
+            <input 
+              type="text" 
+              [(ngModel)]="citaForm.tutor" 
+              name="tutor"
+              placeholder="Ej: Carmen Rosa Zevallos" 
+              required
+              class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-semibold text-gray-800 outline-none">
+          </div>
+
+          <div>
+            <label class="block text-gray-700 font-bold uppercase mb-1 geom-bold text-[11px]">Teléfono</label>
+            <input 
+              type="text" 
+              [(ngModel)]="citaForm.telefono" 
+              name="telefono"
+              placeholder="945 678 123" 
+              class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-semibold text-gray-800 outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-gray-700 font-bold uppercase mb-1 geom-bold text-[11px]">Horario</label>
+            <input 
+              type="text" 
+              [(ngModel)]="citaForm.hora" 
+              name="hora"
+              placeholder="11:00 - 11:30" 
+              class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-mono font-bold text-gray-800 outline-none">
+          </div>
+
+          <div>
+            <label class="block text-gray-700 font-bold uppercase mb-1 geom-bold text-[11px]">Servicio</label>
+            <select 
+              [(ngModel)]="citaForm.servicio" 
+              name="servicio"
+              class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-semibold text-gray-800 outline-none">
+              <option value="CONSULTA MÉDICA PERLA">Consulta Médica General</option>
+              <option value="CONSULTA ESPECIALIDAD DERMATOLOGÍA">Consulta Dermatología</option>
+              <option value="CONTROL POST QUIRÚRGICO">Control Post-quirúrgico</option>
+              <option value="VACUNACIÓN Y TRIAJE">Vacunación & Triaje</option>
+              <option value="CIRUGÍA PROGRAMADA">Cirugía Programada</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-gray-700 font-bold uppercase mb-1 geom-bold text-[11px]">Observaciones de Ingreso</label>
+          <textarea 
+            [(ngModel)]="citaForm.observacion" 
+            name="observacion"
+            rows="2"
+            placeholder="Síntomas iniciales referidos por el tutor..." 
+            class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-medium text-gray-800 outline-none"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+          <button 
+            type="button" 
+            (click)="showModalNuevaCita = false" 
+            class="px-4 py-2 rounded-xl border border-gray-300 text-gray-700 font-semibold transition cursor-pointer">
+            Cancelar
+          </button>
+          <button 
+            type="submit" 
+            class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shadow-xs cursor-pointer geom-bold flex items-center gap-1.5">
+            Listo
+            <span>Confirmar Cita</span>
+          </button>
+        </div>
+
+      </form>
+
+    </div>
+  </div>
+
+  <!-- MODAL: VER DATOS REGISTRADOS POR COUNTER EN SALA DE ESPERA -->
+  <div *ngIf="citaDetalleSala" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs animate-in fade-in" (click)="cerrarDetalleCitaHoy()">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden" (click)="$event.stopPropagation()">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900 tracking-tight">Detalle de atención en sala</h2>
+          <p class="text-[11px] text-slate-400 font-semibold">
+            Turno #{{ salaRegistroDetalle?.ordenLlegada || citaDetalleSala.id }}
+          </p>
+        </div>
+        <button type="button" (click)="cerrarDetalleCitaHoy()" class="text-slate-400 hover:text-slate-700 font-bold text-sm p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-6 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <span class="block text-[11px] font-bold text-slate-400 uppercase">Mascota</span>
+            <span class="font-extrabold text-slate-900 uppercase text-sm block">{{ citaDetalleSala.paciente }}</span>
+            <span class="text-[11px] text-slate-500">{{ citaDetalleSala.especie }} • {{ citaDetalleSala.raza || 'Sin raza' }}</span>
+          </div>
+          <div>
+            <span class="block text-[11px] font-bold text-slate-400 uppercase">Propietario</span>
+            <span class="font-bold text-slate-900 uppercase block">{{ salaRegistroDetalle?.propietario || citaDetalleSala.tutor }}</span>
+            <span *ngIf="salaRegistroDetalle?.telefono || citaDetalleSala.telefono" class="text-[11px] text-[#0F9EDA] font-semibold">
+              Telf: {{ salaRegistroDetalle?.telefono || citaDetalleSala.telefono }}
+            </span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+          <div>
+            <span class="block text-[11px] font-bold text-slate-400 uppercase">Fecha de registro</span>
+            <span class="font-semibold text-slate-800">{{ citaDetalleSala.fecha }}</span>
+          </div>
+          <div>
+            <span class="block text-[11px] font-bold text-slate-400 uppercase">Hora</span>
+            <span class="font-mono font-semibold text-slate-800">{{ citaDetalleSala.horaLlegada || citaDetalleSala.hora }}</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+          <div>
+            <span class="block text-[11px] font-bold text-slate-400 uppercase">Personal asignado</span>
+            <span class="font-semibold text-slate-800">{{ salaRegistroDetalle?.medicoAsignado || citaDetalleSala.responsable }}</span>
+          </div>
+          <div>
+            <span class="block text-[11px] font-bold text-slate-400 uppercase">Sala asignada</span>
+            <span class="font-semibold text-slate-800">{{ salaRegistroDetalle?.salaAsignada || 'Consultorio 1' }}</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+          <div>
+            <span class="block text-[11px] font-bold text-slate-400 uppercase">Estado</span>
+            <span class="inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                  [ngClass]="citaDetalleSala.estado === 'EN_ATENCION' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (citaDetalleSala.estado === 'LLEGO' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600')">
+              {{ citaDetalleSala.estado === 'EN_ATENCION' ? 'En atención' : (citaDetalleSala.estado === 'LLEGO' ? 'En espera' : citaDetalleSala.estado) }}
+            </span>
+          </div>
+          <div>
+            <span class="block text-[11px] font-bold text-slate-400 uppercase">Tipo de atención</span>
+            <span *ngIf="hasPassedTriaje(citaDetalleSala); else pendienteTriajeTpl" class="font-semibold text-slate-800 block mt-0.5">
+              {{ salaRegistroDetalle?.tipoAtencion || 'No urgente (atención general)' }}
+            </span>
+            <ng-template #pendienteTriajeTpl>
+              <span class="text-slate-400 italic block mt-0.5">Visible después de pasar triaje</span>
+            </ng-template>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100">
+          <span class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Notas</span>
+          <p class="text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3">
+            {{ salaRegistroDetalle?.notas || citaDetalleSala.observacion || 'Sin notas registradas.' }}
+          </p>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+        <button type="button" (click)="cerrarDetalleCitaHoy()" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-100 cursor-pointer text-xs">
+          Cerrar
+        </button>
+        <button type="button" (click)="atenderCita(citaDetalleSala); cerrarDetalleCitaHoy()" class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold cursor-pointer text-xs">
+          Atender / Ir a Triaje
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>

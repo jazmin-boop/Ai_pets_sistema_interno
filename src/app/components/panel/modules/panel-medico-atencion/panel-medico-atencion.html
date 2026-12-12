@@ -1,0 +1,570 @@
+<div class="space-y-6">
+
+  <!-- ======================================================== -->
+  <!-- ESTADO 1: LISTA DE TRIAJE (PLANTILLA CLIENTES SIN EMOJIS)-->
+  <!-- ======================================================== -->
+  <div *ngIf="!pacienteSeleccionado" (click)="menuOpcionesTriajePaciente = null" class="space-y-4 animate-in fade-in duration-150">
+    
+    <!-- Cabecera unificada estilo Sala de Espera -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Triaje</h1>
+        <span class="text-xs text-slate-400">• Evaluación Clínica Inicial & Prioridad</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button"
+                (click)="iniciarNuevoTriajeDirecto()"
+                class="px-4 py-2 bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-xs cursor-pointer">
+          <span class="text-sm font-extrabold">+</span>
+          <span>Nuevo</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de Búsqueda y Filtros Estilo Clientes (Imagen 2 Exacta) -->
+    <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+        <!-- 1. Buscador -->
+        <div class="relative flex-1 min-w-[200px] max-w-sm">
+          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input type="text" [(ngModel)]="searchCola"
+                 placeholder="Buscar paciente..."
+                 class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+        </div>
+
+        <!-- 2. Más filtros ▾ -->
+        <div class="relative">
+          <button type="button"
+                  (click)="$event.stopPropagation(); showFiltrosDropdown = !showFiltrosDropdown; showAgruparDropdown = false; showExportarDropdown = false; showOpcionesDropdown = false;"
+                  class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+            <span>Más filtros</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+
+          <!-- Dropdown Más Filtros -->
+          <div *ngIf="showFiltrosDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute left-0 mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-3 space-y-2 text-xs animate-in fade-in">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Filtrar por Prioridad</span>
+            <select [(ngModel)]="filtroPrioridad"
+                    class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700">
+              <option value="TODOS">Todas las prioridades</option>
+              <option value="I_EMERGENCIA">Prioridad I: Emergencia</option>
+              <option value="II_URGENCIA">Prioridad II: Urgencia</option>
+              <option value="III_PRIORITARIO">Prioridad III: Prioritario</option>
+              <option value="IV_NO_URGENTE">Prioridad IV: No Urgente</option>
+            </select>
+            <div class="flex justify-end pt-2 border-t border-slate-100">
+              <button (click)="filtroPrioridad = 'TODOS'; showFiltrosDropdown = false" class="text-xs text-[#0F9EDA] font-bold cursor-pointer">Limpiar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Papelera Icono -->
+        <button type="button"
+                (click)="onNotificar.emit('Accediendo a papelera de triaje...')"
+                title="Papelera"
+                class="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-500 hover:text-slate-800 transition cursor-pointer shadow-2xs">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+
+        <!-- 5. Refrescar Icono -->
+        <button type="button"
+                (click)="refrescarLista()"
+                title="Actualizar"
+                class="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-500 hover:text-slate-800 transition cursor-pointer shadow-2xs">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- 7. Exportar ▾ -->
+        <div class="relative">
+          <button type="button"
+                  (click)="$event.stopPropagation(); showExportarDropdown = !showExportarDropdown; showFiltrosDropdown = false; showAgruparDropdown = false; showOpcionesDropdown = false;"
+                  class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Exportar</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+          <div *ngIf="showExportarDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-xl z-30 p-2 space-y-1 text-xs animate-in fade-in">
+            <button (click)="exportar('PDF')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2">
+              <svg class="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+              <span>Exportar PDF</span>
+            </button>
+            <button (click)="exportar('EXCEL')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+              <span>Exportar Excel</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 8. Opciones ▾ (SIN AUDITORÍA) -->
+        <div class="relative">
+          <button type="button"
+                  (click)="$event.stopPropagation(); showOpcionesDropdown = !showOpcionesDropdown; showFiltrosDropdown = false; showAgruparDropdown = false; showExportarDropdown = false;"
+                  class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+            </svg>
+            <span>Opciones</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+          <div *ngIf="showOpcionesDropdown"
+               (click)="$event.stopPropagation()"
+               class="absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-30 p-2 space-y-1 text-xs animate-in fade-in">
+            <button (click)="abrirOpciones('columnas')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium">Mostrar/Ocultar columnas</button>
+            <button (click)="abrirOpciones('papelera')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium text-rose-600">Ir a la papelera</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla Estilo Clientes -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div class="overflow-x-visible">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-bold select-none text-[11px]">
+              <th class="py-3 px-3 text-center w-10">N°</th>
+              <th class="py-3 px-3 whitespace-nowrap">Hora</th>
+              <th class="py-3 px-3 whitespace-nowrap">Paciente</th>
+              <th class="py-3 px-3 whitespace-nowrap text-center">Estado</th>
+              <th class="py-3 px-3 text-right pr-4 whitespace-nowrap">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-slate-700">
+            <tr *ngFor="let p of pacientesEnEspera; let i = index" 
+                class="hover:bg-cyan-50/40 transition cursor-pointer group"
+                (click)="seleccionarPaciente(p.paciente)">
+              
+              <td class="py-3 px-3 text-center font-bold text-slate-500">{{ i + 1 }}</td>
+
+              <td class="py-3 px-3 whitespace-nowrap font-mono font-bold text-[#0F9EDA]">
+                {{ p.hora }}
+              </td>
+
+              <td class="py-3 px-3 whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#0F9EDA] shrink-0"></span>
+                  <div>
+                    <span class="font-bold text-slate-900 group-hover:text-[#0F9EDA] transition uppercase block">{{ p.paciente }}</span>
+                    <span class="text-[10px] text-slate-400">{{ p.especie }} • {{ p.raza }}</span>
+                  </div>
+                </div>
+              </td>
+
+              <td class="py-3 px-3 text-center whitespace-nowrap">
+                <span *ngIf="!p.tieneTriaje" 
+                      class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700">
+                  Pendiente de Triaje
+                </span>
+                <span *ngIf="p.tieneTriaje" 
+                      class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold"
+                      [ngClass]="{
+                        'bg-rose-50 text-rose-700': p.prioridad_sis === 'I_EMERGENCIA',
+                        'bg-amber-50 text-amber-700': p.prioridad_sis === 'II_URGENCIA',
+                        'bg-cyan-50 text-[#0D8CC1]': p.prioridad_sis === 'III_PRIORITARIO',
+                        'bg-[#e6f8f0] text-[#12a150]': p.prioridad_sis === 'IV_NO_URGENTE'
+                      }">
+                  Triaje: {{ p.prioridad_sis === 'I_EMERGENCIA' ? 'Prioridad I' : p.prioridad_sis === 'II_URGENCIA' ? 'Prioridad II' : p.prioridad_sis === 'III_PRIORITARIO' ? 'Prioridad III' : 'Prioridad IV' }}
+                </span>
+              </td>
+
+              <td class="py-3 px-3 text-right whitespace-nowrap pr-4 relative" (click)="$event.stopPropagation()">
+                <button
+                  type="button"
+                  (click)="toggleMenuOpcionesTriaje(p.paciente, $event)"
+                  class="p-1 px-2 rounded-lg bg-slate-50 hover:bg-slate-200/70 text-slate-600 font-bold transition flex items-center gap-1 ml-auto cursor-pointer border border-slate-200">
+                  <span class="text-xs">...</span>
+                  <span class="text-[9px] ml-0.5">▾</span>
+                </button>
+
+                <div *ngIf="menuOpcionesTriajePaciente === p.paciente"
+                     class="absolute right-3 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-1.5 space-y-0.5 text-xs text-left animate-in fade-in">
+                  <button
+                    type="button"
+                    (click)="menuOpcionesTriajePaciente = null; seleccionarPaciente(p.paciente)"
+                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 text-[#0F9EDA] flex items-center gap-2 cursor-pointer font-bold">
+                    <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
+                    <span>Iniciar Triaje</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="menuOpcionesTriajePaciente = null; editarTriajeDesdeLista(p.paciente)"
+                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                    <span>Ver</span>
+                  </button>
+                  <div class="border-t border-slate-100 my-0.5"></div>
+                  <button
+                    type="button"
+                    (click)="menuOpcionesTriajePaciente = null; eliminarTriajeDeLista(p.paciente)"
+                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-medium">
+                    <svg class="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    <span>Eliminar</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+
+            <tr *ngIf="pacientesEnEspera.length === 0">
+              <td colspan="5" class="py-10 text-center text-xs text-slate-400">
+                No hay pacientes en sala de espera.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ======================================================== -->
+  <!-- ESTADO 2: PACIENTE SELECCIONADO                          -->
+  <!-- ======================================================== -->
+  <div *ngIf="pacienteSeleccionado && atencionActual" class="space-y-6 animate-in fade-in duration-150">
+    
+    <!-- Barra Superior: Volver a la cola + Datos del Médico -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
+      <div class="flex items-center gap-3">
+        <button (click)="deseleccionarPaciente()" 
+                class="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 text-xs font-semibold transition-all">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-bold text-slate-800">
+              {{ modoIngresoTriaje ? 'Registro de Triaje' : 'Ficha Clínica HCE & Consulta Médica' }}
+            </h2>
+            <span class="text-xs px-2.5 py-0.5 rounded-full font-bold"
+                  [ngClass]="atencionActual.estado === 'ABIERTA' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-slate-100 text-slate-600'">
+              {{ atencionActual.estado === 'ABIERTA' ? 'EN ATENCIÓN' : ' CERRADA' }}
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Dr. Carlos Mendoza
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button *ngIf="!modoIngresoTriaje && atencionActual.estado === 'ABIERTA'" 
+                (click)="cerrarAtencion()" 
+                class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5">
+          <span>Finalizar Consulta</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- TARJETA RESUMEN DEL PACIENTE SELECCIONADO (ESTILO MODAL DE INFORMACIÓN DE MASCOTA - SOLO DATOS) -->
+    <div *ngIf="modoIngresoTriaje" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-cyan-100/70 border border-cyan-200 text-[#0F9EDA] font-black text-xl flex items-center justify-center shrink-0">
+            {{ atencionActual.paciente.charAt(0) }}
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-lg font-black text-slate-900 uppercase tracking-tight">{{ atencionActual.paciente }}</h2>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-cyan-50 text-[#0F9EDA] border border-cyan-100 uppercase">
+                {{ atencionActual.especie }} • {{ atencionActual.raza }}
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-extrabold bg-slate-100 text-slate-700 border border-slate-200">
+                #{{ getNumeroHistoria() }}
+              </span>
+            </div>
+            <p *ngIf="getMascotaActual()" class="text-xs text-slate-400 mt-0.5 font-medium">
+              {{ getMascotaActual()?.sexo === 'M' ? 'Macho' : 'Hembra' }} • {{ getMascotaActual()?.edadAprox }} • {{ getMascotaActual()?.pesoKg }} kg
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid de solo datos principales (Estilo modal) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/70 text-xs">
+        <div>
+          <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Tutor Responsable</span>
+          <span class="font-bold text-slate-800 block truncate">{{ atencionActual.tutor }}</span>
+        </div>
+        <div>
+          <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">DNI Propietario</span>
+          <span class="font-mono font-bold text-slate-800 block">{{ getDniTutor() }}</span>
+        </div>
+        <div>
+          <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Teléfono</span>
+          <span class="font-mono font-bold text-slate-800 block">{{ atencionActual.telefono.replace('Tel:', '').trim() }}</span>
+        </div>
+        <div>
+          <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Llegada</span>
+          <span class="font-bold text-slate-800 block">{{ atencionActual.inicio }}</span>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ======================================================== -->
+    <!-- FORMULARIO DE INGRESO DE TRIAJE             -->
+    <!-- (SE ACTIVA AL SELECCIONAR EL PACIENTE)                  -->
+    <!-- ======================================================== -->
+    <div *ngIf="modoIngresoTriaje" class="bg-white rounded-2xl border border-teal-200 shadow-sm overflow-hidden p-6 space-y-6">
+      
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            Ingreso de Signos Vitales
+          </h3>
+        </div>
+
+        <!-- Selector desglosado de prioridad editable por el doctor -->
+        <div class="flex items-center gap-2">
+          <label class="text-xs font-bold text-slate-500">Prioridad:</label>
+          <select [(ngModel)]="triajeForm.prioridad_sis"
+                  class="px-3 py-1.5 rounded-xl border text-xs font-extrabold uppercase outline-none cursor-pointer"
+                  [ngClass]="{
+                    'bg-rose-50 border-rose-200 text-rose-800': triajeForm.prioridad_sis === 'I_EMERGENCIA',
+                    'bg-amber-50 border-amber-200 text-amber-800': triajeForm.prioridad_sis === 'II_URGENCIA',
+                    'bg-yellow-50 border-yellow-200 text-yellow-800': triajeForm.prioridad_sis === 'III_PRIORITARIO',
+                    'bg-emerald-50 border-emerald-200 text-emerald-800': triajeForm.prioridad_sis === 'IV_NO_URGENTE'
+                  }">
+            <option value="I_EMERGENCIA">Prioridad I: Emergencia</option>
+            <option value="II_URGENCIA">Prioridad II: Urgencia</option>
+            <option value="III_PRIORITARIO">Prioridad III: Prioritario</option>
+            <option value="IV_NO_URGENTE">Prioridad IV: No Urgente</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Formulario de Signos Vitales (Vacío para llenar, sin ejemplos) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <!-- 1. Peso -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Peso (kg) *</label>
+          <input type="number" step="0.1" [(ngModel)]="triajeForm.peso_kg" (input)="actualizarCalculoTriaje()"
+                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-teal-500 focus:bg-white" />
+        </div>
+
+        <!-- 2. Temperatura -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Temp. (°C) *</label>
+          <input type="number" step="0.1" [(ngModel)]="triajeForm.temperatura_c" (input)="actualizarCalculoTriaje()"
+                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-teal-500 focus:bg-white" />
+        </div>
+
+        <!-- 3. FC -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">FC (lpm)</label>
+          <input type="number" [(ngModel)]="triajeForm.fc_lpm" (input)="actualizarCalculoTriaje()"
+                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-teal-500 focus:bg-white" />
+        </div>
+
+        <!-- 4. FR -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">FR (rpm)</label>
+          <input type="number" [(ngModel)]="triajeForm.fr_rpm" (input)="actualizarCalculoTriaje()"
+                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-teal-500 focus:bg-white" />
+        </div>
+
+        <!-- 5. TLLC -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">TLLC (seg)</label>
+          <input type="number" step="0.5" [(ngModel)]="triajeForm.tllc_seg" (input)="actualizarCalculoTriaje()"
+                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-teal-500 focus:bg-white" />
+        </div>
+
+        <!-- 6. Condición Corporal -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Condición</label>
+          <select [(ngModel)]="triajeForm.condicion_corporal"
+                  class="w-full px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-teal-500 focus:bg-white">
+            <option value="1/5 Caquéctico">1/5 Caquéctico</option>
+            <option value="2/5 Delgado">2/5 Delgado</option>
+            <option value="3/5 Ideal">3/5 Ideal</option>
+            <option value="4/5 Sobrepeso">4/5 Sobrepeso</option>
+            <option value="5/5 Obeso">5/5 Obeso</option>
+          </select>
+        </div>
+
+        <!-- 7. Mucosas -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Mucosas</label>
+          <select [(ngModel)]="triajeForm.mucosas" (change)="actualizarCalculoTriaje()"
+                  class="w-full px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-teal-500 focus:bg-white">
+            <option value="ROSADAS">Rosadas (Normal)</option>
+            <option value="PÁLIDAS">Pálidas</option>
+            <option value="CONGESTIVAS">Congestivas</option>
+            <option value="ICTÉRICAS">Ictéricas</option>
+            <option value="CIANÓTICAS">Cianóticas</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Observaciones de Triaje -->
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Observaciones de Triaje / Signos de Alerta</label>
+        <textarea rows="2" [(ngModel)]="triajeForm.observaciones_triaje"
+                  placeholder="Detallar estado de consciencia, postura, dolor evidente o signos referidos en admisión..."
+                  class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:border-teal-500 focus:bg-white transition-colors"></textarea>
+      </div>
+
+      <!-- Botón de Confirmación de Triaje -->
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button (click)="deseleccionarPaciente()" 
+                class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors">
+          Cancelar y Volver
+        </button>
+        <button (click)="guardarTriajeIngreso()" 
+                class="px-5 py-2.5 bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-2">
+          <span></span> Guardar Triaje y Pasar a Consulta Médica
+        </button>
+      </div>
+    </div>
+
+
+    <!-- ======================================================== -->
+    <!-- FICHA DE MASCOTA REUTILIZABLE (MODO MÉDICO)              -->
+    <!-- Solo muestra: Información, Historia Clínica, Calendario, -->
+    <!-- Galería y Más                                            -->
+    <!-- ======================================================== -->
+    <div *ngIf="!modoIngresoTriaje && mascotaParaDetalle" class="space-y-3">
+      <div class="flex justify-end">
+        <button
+          type="button"
+          (click)="editarTriajeExistente()"
+          class="px-3.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition-all cursor-pointer">
+          Editar Constantes de Triaje
+        </button>
+      </div>
+      <app-panel-mascota-detalle
+        [mascota]="mascotaParaDetalle"
+        [modoMedico]="true"
+        [backLabel]="''"
+        (onVolver)="deseleccionarPaciente()"
+        (onNotificar)="onNotificar.emit($event)">
+      </app-panel-mascota-detalle>
+    </div>
+
+  </div>
+
+  <!-- MODAL: EDITAR TRIAJE (DESDE LISTA O FICHA) -->
+  <div *ngIf="showModalEditarTriaje && atencionActual" 
+       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-xl max-h-[90vh] overflow-y-auto">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center font-bold"></div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">Modificar Constantes de Triaje</h3>
+            <p class="text-[11px] text-slate-400">Actualización en vivo de constantes y recalificación de prioridad</p>
+          </div>
+        </div>
+        <button (click)="showModalEditarTriaje = false" class="text-slate-400 hover:text-slate-600"></button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="p-3 rounded-xl border flex items-center justify-between"
+             [ngClass]="{
+               'bg-rose-50 border-rose-200 text-rose-800': triajeForm.prioridad_sis === 'I_EMERGENCIA',
+               'bg-amber-50 border-amber-200 text-amber-800': triajeForm.prioridad_sis === 'II_URGENCIA',
+               'bg-yellow-50 border-yellow-200 text-yellow-800': triajeForm.prioridad_sis === 'III_PRIORITARIO',
+               'bg-emerald-50 border-emerald-200 text-emerald-800': triajeForm.prioridad_sis === 'IV_NO_URGENTE'
+             }">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider">Prioridad Calculada:</div>
+            <div class="font-black text-sm">
+              {{ triajeForm.prioridad_sis === 'I_EMERGENCIA' ? 'Prioridad I: Emergencia Vital' :
+                 triajeForm.prioridad_sis === 'II_URGENCIA' ? 'Prioridad II: Urgencia' :
+                 triajeForm.prioridad_sis === 'III_PRIORITARIO' ? 'Prioridad III: Prioritario' : 'Prioridad IV: No Urgente' }}
+            </div>
+          </div>
+          <select [(ngModel)]="triajeForm.prioridad_sis"
+                  class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800">
+            <option value="I_EMERGENCIA">I (Emergencia)</option>
+            <option value="II_URGENCIA">II (Urgencia)</option>
+            <option value="III_PRIORITARIO">III (Prioritario)</option>
+            <option value="IV_NO_URGENTE">IV (No Urgente)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-1">Peso (kg)</label>
+            <input type="number" step="0.1" [(ngModel)]="triajeForm.peso_kg" (input)="actualizarCalculoTriaje()"
+                   class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-1">Temperatura (°C)</label>
+            <input type="number" step="0.1" [(ngModel)]="triajeForm.temperatura_c" (input)="actualizarCalculoTriaje()"
+                   class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-1">FC (lpm)</label>
+            <input type="number" [(ngModel)]="triajeForm.fc_lpm" (input)="actualizarCalculoTriaje()"
+                   class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-1">FR (rpm)</label>
+            <input type="number" [(ngModel)]="triajeForm.fr_rpm" (input)="actualizarCalculoTriaje()"
+                   class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-1">TLLC (seg)</label>
+            <input type="number" step="0.5" [(ngModel)]="triajeForm.tllc_seg" (input)="actualizarCalculoTriaje()"
+                   class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-1">Mucosas</label>
+            <select [(ngModel)]="triajeForm.mucosas" (change)="actualizarCalculoTriaje()"
+                    class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800">
+              <option value="ROSADAS">Rosadas (Normal)</option>
+              <option value="PÁLIDAS">Pálidas</option>
+              <option value="CONGESTIVAS">Congestivas</option>
+              <option value="ICTÉRICAS">Ictéricas</option>
+              <option value="CIANÓTICAS">Cianóticas</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-600 mb-1">Condición Corporal (WSAVA)</label>
+          <select [(ngModel)]="triajeForm.condicion_corporal"
+                  class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800">
+            <option value="1/5 Caquéctico">1/5 Caquéctico</option>
+            <option value="2/5 Delgado">2/5 Delgado</option>
+            <option value="3/5 Ideal">3/5 Ideal</option>
+            <option value="4/5 Sobrepeso">4/5 Sobrepeso</option>
+            <option value="5/5 Obeso">5/5 Obeso</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-600 mb-1">Observaciones</label>
+          <textarea rows="2" [(ngModel)]="triajeForm.observaciones_triaje"
+                    class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"></textarea>
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button (click)="showModalEditarTriaje = false" class="px-4 py-1.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600">
+          Cancelar
+        </button>
+        <button (click)="guardarTriajeIngreso()" class="px-5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold">
+          Actualizar Constantes
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

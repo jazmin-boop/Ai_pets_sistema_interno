@@ -1,0 +1,1247 @@
+import { Component, Input, Output, EventEmitter, OnInit, HostListener } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { CounterStateService } from '../../../../services/counter-state.service';
+import { SupabaseProductsService } from '../../../../services/supabase/supabase-products.service';
+import { ServiciosAdminService } from '../../../../services/servicios/servicios-admin.service';
+import { ClienteTutor, MascotaRegistro } from '../../../../models/counter-panel.models';
+import { Producto } from '../../../../models/producto.model';
+import { ServicioVeterinario } from '../../../../models/servicio.model';
+
+@Component({
+  selector: 'app-panel-mascota-detalle',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './panel-mascota-detalle.html'
+})
+export class PanelMascotaDetalleComponent implements OnInit {
+  @Input() mascota!: MascotaRegistro;
+  @Input() cliente?: ClienteTutor;
+  @Input() backLabel = 'Volver';
+  @Input() initialTab: 'informacion' | 'historia' | 'calendario' | 'galeria' | 'compras' | 'peluqueria' | 'auditoria' = 'informacion';
+  @Input() modoMedico = false;
+  @Input() modoGrooming = false;
+
+  @Output() onVolver = new EventEmitter<void>();
+  @Output() onNotificar = new EventEmitter<string>();
+
+  mascotaTab: 'informacion' | 'historia' | 'calendario' | 'galeria' | 'compras' | 'peluqueria' | 'auditoria' = 'informacion';
+  subTabMascotaInfo: 'generales' | 'configuracion' = 'generales';
+
+  showNuevoHistoriaDropdown = false;
+  showMasMascotaDropdown = false;
+  mostrarInputNotaMascota = false;
+  notaMascotaTexto = '';
+
+  filtroTipoHistoria = 'todos';
+  showFiltrosHistoria = false;
+  vistaCalendario: 'mes' | 'semana' | 'dia' | 'lista' = 'mes';
+  busquedaComprasMascota = '';
+  showMenuComprobanteMascota: number | null = null;
+  comprobanteSeleccionadoVer: any = null;
+  compraAEliminar: any = null;
+  motivoEliminacionCompra = '';
+  motivosPredefinidosEliminacion = [
+    'Error de registro',
+    'Anulación de comprobante',
+    'Devolución / Nota de crédito',
+    'Registro duplicado'
+  ];
+
+  tiposEntradaClinica = [
+    'Consulta', 'Control', 'Cirugía', 'Vacuna', 'Antiparasitario',
+    'Antipulgas', 'Hospitalización', 'Triaje', 'Odontología',
+    'Defunción', 'Dermatología', 'Orden de exámenes', 'Oftalmología'
+  ];
+
+  historialClinicoMascota = [
+    {
+      id: 1,
+      tipo: 'Control',
+      fecha: '21-02-2025 11:58 AM',
+      motivo: 'Control',
+      anamnesis: 'Ecografía y toma de muestra. Ya no ha tenido incontinencia desde la medicación de ayer.',
+      examenClinico: 'Ecografía: Vejiga con paredes levemente engrosadas, no había sedimento. Bazo un poco grande y granular, no llega a estar apolillado. Corteza renal levemente incrementada de tamaño en ambos riñones. Gastritis leve, enteritis leve.',
+      veterinario: 'Dr. Roberto Gómez',
+      triaje: {
+        peso: 32.1,
+        temperatura: 38.5,
+        fc: 110,
+        fr: 24,
+        condicion: 'Óptima'
+      }
+    }
+  ];
+
+  diasMesNoviembre = Array.from({ length: 30 }, (_, i) => i + 1);
+
+  comprasMascota = [
+    {
+      id: 1,
+      fecha: '27-08-2026 07:42 PM',
+      comprobante: 'FACTURA ELECTRONICA FV01 - 0000127',
+      concepto: 'TRATAMIENTO 40 - 50KG',
+      precio: 75.00,
+      cantidad: 1,
+      total: 75.00,
+      estado: 'Pagado'
+    },
+    {
+      id: 2,
+      fecha: '27-08-2026 07:42 PM',
+      comprobante: 'FACTURA ELECTRONICA FV01 - 0000127',
+      concepto: 'CONSULTA MÉDICA',
+      precio: 40.00,
+      cantidad: 1,
+      total: 40.00,
+      estado: 'Pagado'
+    },
+    {
+      id: 3,
+      fecha: '21-02-2025 05:47 PM',
+      comprobante: 'FACTURA ELECTRONICA FV01 - 0000057',
+      concepto: 'UROCULTIVO COMPLETO BIO....',
+      precio: 75.00,
+      cantidad: 1,
+      total: 75.00,
+      estado: 'Pagado'
+    },
+    {
+      id: 4,
+      fecha: '21-02-2025 05:47 PM',
+      comprobante: 'FACTURA ELECTRONICA FV01 - 0000057',
+      concepto: 'Cistocentesis',
+      precio: 20.00,
+      cantidad: 1,
+      total: 20.00,
+      estado: 'Pagado'
+    },
+    {
+      id: 5,
+      fecha: '21-02-2025 05:47 PM',
+      comprobante: 'FACTURA ELECTRONICA FV01 - 0000057',
+      concepto: 'INYECTABLE TRAMADOL',
+      precio: 15.00,
+      cantidad: 1,
+      total: 15.00,
+      estado: 'Pagado'
+    }
+  ];
+
+  ordenesPeluqueria: {
+    id: number;
+    id_orden: string;
+    fecha: string;
+    horaIngreso: string;
+    horaSalida: string;
+    servicio: string;
+    groomer: string;
+    estado: string;
+    indicaciones: string;
+    adicionales: string;
+    observaciones: string;
+  }[] = [
+    {
+      id: 1,
+      id_orden: '1042',
+      fecha: '10-09-2026 03:30 PM',
+      horaIngreso: '03:30 PM',
+      horaSalida: '04:45 PM',
+      servicio: 'Baño medicado y corte higiénico',
+      groomer: 'Carlos Méndez',
+      estado: 'Completado',
+      indicaciones: 'Secado tibio, cuidar zona de orejas.',
+      adicionales: 'Corte de uñas y limaje (S/ 10.00)',
+      observaciones: 'Piel hidratada, sin pulgas ni garrapatas. Corte de uñas completado.'
+    }
+  ];
+
+  menuOrdenPeluqueriaId: number | null = null;
+  ordenPeluqueriaModal: any = null;
+  ordenPeluqueriaEditBuffer: any = null;
+  ordenPeluqueriaModoEdicion = false;
+  ordenPeluqueriaEsNueva = false;
+  ordenPeluqueriaAEliminar: any = null;
+
+  auditoriaMascota: {
+    fecha: string;
+    modulo: string;
+    accion: string;
+    valorAnterior: string;
+    responsable: string;
+    motivo?: string;
+  }[] = [
+    {
+      fecha: '15-03-2022 11:21 AM',
+      modulo: 'Mascotas',
+      accion: 'Creación',
+      valorAnterior: '-',
+      responsable: 'aime leonor torres gonzales'
+    }
+  ];
+
+  serviciosCatalogo: ServicioVeterinario[] = [];
+  productosCatalogo: Producto[] = [];
+
+  constructor(
+    public counterState: CounterStateService,
+    private productsService: SupabaseProductsService,
+    private serviciosAdminService: ServiciosAdminService
+  ) {}
+
+  ngOnInit(): void {
+    this.mascotaTab = this.modoGrooming ? 'peluqueria' : (this.initialTab || 'informacion');
+    if (this.mascota) {
+      const petName = this.mascota.nombre.toLowerCase();
+
+      // Sincronizar archivos canalizados desde Laboratorio -> Galería de la mascota
+      const galeriaExtra = this.counterState.galeriaMascotas.filter(
+        g => g.paciente.toLowerCase() === petName
+      );
+      if (galeriaExtra.length > 0) {
+        const idsGal = new Set(this.galeriaArchivos.map(a => a.id));
+        const nuevosGal = galeriaExtra
+          .filter(g => !idsGal.has(g.id))
+          .map(g => ({
+            id: g.id,
+            nombre: g.nombre,
+            tipoArchivo: g.tipoArchivo,
+            area: g.area,
+            fecha: g.fecha,
+            tamano: g.tamano,
+            descripcion: g.descripcion,
+            previewUrl: g.previewUrl
+          }));
+        this.galeriaArchivos = [...nuevosGal, ...this.galeriaArchivos];
+      }
+
+      // Sincronizar resultados canalizados desde Laboratorio -> Historia Clínica de la mascota
+      const hcExtra = this.counterState.historialClinicoExtra.filter(
+        h => h.paciente.toLowerCase() === petName
+      );
+      if (hcExtra.length > 0) {
+        const idsHc = new Set(this.historialClinicoMascota.map(h => h.id));
+        const nuevosHc = hcExtra
+          .filter(h => !idsHc.has(h.id))
+          .map(h => ({
+            id: h.id,
+            tipo: h.tipo,
+            fecha: h.fecha,
+            motivo: h.motivo,
+            anamnesis: h.anamnesis,
+            examenClinico: h.examenClinico,
+            veterinario: h.veterinario,
+            triaje: h.triaje
+          }));
+        this.historialClinicoMascota = [...nuevosHc, ...this.historialClinicoMascota];
+      }
+
+      const fichasPet = this.counterState.fichasGrooming.filter(
+        f => f.paciente.toLowerCase() === petName
+      );
+      if (fichasPet.length > 0) {
+        const existentes = new Set(this.ordenesPeluqueria.map(o => o.id));
+        const extraOrdenes: typeof this.ordenesPeluqueria = [];
+
+        for (const f of fichasPet) {
+          if (!existentes.has(f.id_ficha)) {
+            const cuenta = this.counterState.cuentasActivas.find(
+              c => c.paciente.toLowerCase() === f.paciente.toLowerCase()
+            );
+            const adics = (cuenta?.detalles || [])
+              .filter(d => d.item.includes('[Adicional'))
+              .map(d => d.item.replace(/\[Adicional[^\]]*\]\s*/i, ''));
+
+            // Combinar observaciones de historialMedico + incidenciasGrooming del área de estética
+            const obsHistorial = (f.historialMedico || []).map(h => `[${h.tipo}] ${h.descripcion}`);
+            const obsIncidencias = this.counterState.incidenciasGrooming
+              .filter(inc => inc.id_ficha === f.id_ficha || inc.paciente.toLowerCase() === f.paciente.toLowerCase())
+              .map(inc => inc.descripcion);
+            const todasObs = Array.from(new Set([...obsIncidencias, ...obsHistorial]));
+
+            extraOrdenes.push({
+              id: f.id_ficha,
+              id_orden: String(f.id_cita || f.id_ficha),
+              fecha: `${(f as any).fecha || '12-11-2026'} ${f.horaLlegada || ''}`.trim(),
+              horaIngreso: f.horaLlegada || '—',
+              horaSalida: f.hora_fin || '—',
+              servicio: f.especificacion_corte,
+              groomer: f.groomerNombre || 'Carlos Ramos',
+              estado: f.estado === 'LISTO_ENTREGA' ? 'Listo' : f.estado === 'EN_PROCESO' ? 'En tina' : f.estado === 'ENTREGADO' ? 'Entregado' : 'En canil',
+              indicaciones: f.indicaciones_recepcion || 'Sin indicaciones registradas.',
+              adicionales: adics.length > 0 ? adics.join(', ') : 'Ninguno',
+              observaciones: todasObs.length > 0 ? todasObs.join(' · ') : 'Sin observaciones registradas.'
+            });
+          }
+
+          // También cargar su historial de grooming previo en estética
+          for (const hg of f.historialGrooming || []) {
+            const histId = 10000 + hg.id;
+            if (!existentes.has(histId)) {
+              extraOrdenes.push({
+                id: histId,
+                id_orden: String(hg.id),
+                fecha: hg.fecha,
+                horaIngreso: '—',
+                horaSalida: '—',
+                servicio: hg.servicio,
+                groomer: hg.groomer,
+                estado: 'Completado',
+                indicaciones: hg.especificacion || 'Sin especificaciones',
+                adicionales: 'Ninguno',
+                observaciones: hg.notas || 'Sin observaciones registradas.'
+              });
+            }
+          }
+        }
+
+        this.ordenesPeluqueria = [...extraOrdenes, ...this.ordenesPeluqueria];
+      }
+    }
+    if (this.mascota && !this.mascota.ultimoTriaje) {
+      this.mascota.ultimoTriaje = {
+        fecha: '12-11-2026',
+        peso: this.mascota.pesoKg || 32.1,
+        pesoAnterior: (this.mascota.pesoKg || 32.1) + 0.1,
+        variacion: '-0.1 kg',
+        temperatura: 38.5,
+        frecuenciaCardiaca: 110,
+        frecuenciaRespiratoria: 24,
+        condicionCorporal: 'Óptima (3/5)',
+        observacion: 'Paciente en buen estado nutricional y anímico.'
+      };
+    }
+
+    // Cargar productos (medicamentos, insumos) desde SupabaseProductsService
+    this.productsService.getProductsStream().subscribe((prods: any) => {
+      if (prods && prods.length > 0) {
+        this.productosCatalogo = prods;
+      }
+    });
+
+    // Cargar servicios (exámenes, consultas, cirugías) desde ServiciosAdminService
+    this.serviciosAdminService.servicios$.subscribe(servs => {
+      if (servs && servs.length > 0) {
+        this.serviciosCatalogo = servs;
+      }
+    });
+    this.serviciosAdminService.cargarServicios().then(servs => {
+      if (servs && servs.length > 0) {
+        this.serviciosCatalogo = servs;
+      }
+    });
+  }
+
+  get nombreTutor(): string {
+    if (this.cliente) {
+      return `${this.cliente.nombres} ${this.cliente.apellidos}`;
+    }
+    return this.mascota?.tutorNombre || 'Sin tutor';
+  }
+
+  get telefonoTutor(): string {
+    if (this.cliente?.telefono) return this.cliente.telefono;
+    return this.mascota?.tutorTelefono || '';
+  }
+
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    this.showMasMascotaDropdown = false;
+    this.showNuevoHistoriaDropdown = false;
+    this.showMenuComprobanteMascota = null;
+    this.showDiagnosticosDropdown = false;
+    this.showTratamientoDropdown = false;
+    this.showRecetaDropdown = false;
+    this.showInsumoDropdown = false;
+    this.showMenuReceta = false;
+    this.showExamenesDropdown = false;
+    this.showMenuGaleriaId = null;
+    this.menuOrdenPeluqueriaId = null;
+  }
+
+  toggleMenuOrdenPeluqueria(id: number, e: Event): void {
+    e.stopPropagation();
+    this.menuOrdenPeluqueriaId = this.menuOrdenPeluqueriaId === id ? null : id;
+  }
+
+  nuevaOrdenPeluqueria(): void {
+    this.menuOrdenPeluqueriaId = null;
+    const now = new Date();
+    const hora = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const nueva = {
+      id: Date.now(),
+      id_orden: String(Math.floor(1000 + Math.random() * 8999)),
+      fecha: `12-11-2026 ${hora}`,
+      horaIngreso: hora,
+      horaSalida: '—',
+      servicio: '',
+      groomer: 'Carlos Ramos',
+      estado: 'Completado',
+      indicaciones: '',
+      adicionales: 'Ninguno',
+      observaciones: ''
+    };
+    this.ordenPeluqueriaModal = nueva;
+    this.ordenPeluqueriaEditBuffer = { ...nueva };
+    this.ordenPeluqueriaModoEdicion = true;
+    this.ordenPeluqueriaEsNueva = true;
+  }
+
+  verOrdenPeluqueria(o: any): void {
+    this.menuOrdenPeluqueriaId = null;
+    this.ordenPeluqueriaModal = o;
+    this.ordenPeluqueriaEditBuffer = { ...o };
+    this.ordenPeluqueriaModoEdicion = false;
+    this.ordenPeluqueriaEsNueva = false;
+  }
+
+  editarOrdenPeluqueria(o: any): void {
+    this.menuOrdenPeluqueriaId = null;
+    this.ordenPeluqueriaModal = o;
+    this.ordenPeluqueriaEditBuffer = { ...o };
+    this.ordenPeluqueriaModoEdicion = true;
+    this.ordenPeluqueriaEsNueva = false;
+  }
+
+  guardarEdicionOrdenPeluqueria(): void {
+    if (!this.ordenPeluqueriaModal || !this.ordenPeluqueriaEditBuffer) return;
+    if (!this.ordenPeluqueriaEditBuffer.servicio?.trim()) {
+      this.onNotificar.emit('Ingresa el servicio realizado.');
+      return;
+    }
+    if (this.ordenPeluqueriaEsNueva) {
+      this.ordenesPeluqueria.unshift({ ...this.ordenPeluqueriaEditBuffer });
+      this.onNotificar.emit('Nueva orden de peluquería registrada.');
+    } else {
+      Object.assign(this.ordenPeluqueriaModal, this.ordenPeluqueriaEditBuffer);
+      this.onNotificar.emit('Orden de peluquería actualizada correctamente.');
+    }
+    this.ordenPeluqueriaModal = null;
+    this.ordenPeluqueriaEditBuffer = null;
+    this.ordenPeluqueriaModoEdicion = false;
+    this.ordenPeluqueriaEsNueva = false;
+  }
+
+  confirmarEliminarOrdenPeluqueria(o: any): void {
+    this.menuOrdenPeluqueriaId = null;
+    this.ordenPeluqueriaAEliminar = o;
+  }
+
+  eliminarOrdenPeluqueria(): void {
+    if (!this.ordenPeluqueriaAEliminar) return;
+    this.ordenesPeluqueria = this.ordenesPeluqueria.filter(x => x.id !== this.ordenPeluqueriaAEliminar.id);
+    this.ordenPeluqueriaAEliminar = null;
+    this.onNotificar.emit('Registro de peluquería eliminado.');
+  }
+
+  // Galería de Archivos (estilo Google Drive + Tabla)
+  galeriaArchivos: {
+    id: number;
+    nombre: string;
+    tipoArchivo: 'Imagen' | 'PDF' | 'Radiografía' | 'Ecografía' | 'Documento' | 'Video' | string;
+    area: 'Consulta Médica' | 'Laboratorio' | 'Imagenología' | 'Cirugía' | 'Grooming' | string;
+    fecha: string;
+    tamano: string;
+    descripcion: string;
+    previewUrl?: string;
+    dataUrl?: string;
+  }[] = [
+    {
+      id: 1,
+      nombre: 'ecografia_abdominal_control.pdf',
+      tipoArchivo: 'Ecografía',
+      area: 'Imagenología',
+      fecha: '12-11-2026',
+      tamano: '1.4 MB',
+      descripcion: 'Estudio ecográfico abdominal de control.'
+    }
+  ];
+
+  showMenuGaleriaId: number | null = null;
+  showModalGaleriaArchivo = false;
+  editandoArchivoGaleria = false;
+  showModalVerArchivo = false;
+  archivoGaleriaSeleccionado: any = null;
+
+  galeriaForm = {
+    id: 0,
+    nombre: '',
+    tipoArchivo: 'Imagen',
+    area: 'Consulta Médica',
+    tamano: '0 KB',
+    descripcion: '',
+    previewUrl: '',
+    dataUrl: ''
+  };
+
+  abrirModalNuevoArchivoGaleria(): void {
+    this.editandoArchivoGaleria = false;
+    this.galeriaForm = {
+      id: 0,
+      nombre: '',
+      tipoArchivo: 'Imagen',
+      area: 'Consulta Médica',
+      tamano: '0 KB',
+      descripcion: '',
+      previewUrl: '',
+      dataUrl: ''
+    };
+    this.showModalGaleriaArchivo = true;
+  }
+
+  onSeleccionarArchivoGaleria(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (input.files && input.files.length > 0) {
+      const file = input.files[0];
+      this.galeriaForm.nombre = file.name;
+      this.galeriaForm.tamano = file.size > 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+      this.galeriaForm.previewUrl = '';
+      this.galeriaForm.dataUrl = '';
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || '');
+        this.galeriaForm.dataUrl = result;
+        if (file.type.startsWith('image/')) {
+          this.galeriaForm.previewUrl = result;
+        }
+      };
+      reader.readAsDataURL(file);
+
+      if (file.type.includes('pdf')) {
+        this.galeriaForm.tipoArchivo = 'PDF';
+      } else if (file.type.startsWith('image/')) {
+        this.galeriaForm.tipoArchivo = 'Imagen';
+      } else if (file.type.startsWith('video/')) {
+        this.galeriaForm.tipoArchivo = 'Video';
+      } else {
+        this.galeriaForm.tipoArchivo = 'Documento';
+      }
+      input.value = '';
+    }
+  }
+
+  guardarArchivoGaleria(): void {
+    if (!this.galeriaForm.nombre.trim()) {
+      this.onNotificar.emit('Selecciona o ingresa el nombre del archivo');
+      return;
+    }
+    if (this.editandoArchivoGaleria) {
+      const idx = this.galeriaArchivos.findIndex(a => a.id === this.galeriaForm.id);
+      if (idx !== -1) {
+        this.galeriaArchivos[idx] = {
+          ...this.galeriaArchivos[idx],
+          nombre: this.galeriaForm.nombre.trim(),
+          tipoArchivo: this.galeriaForm.tipoArchivo,
+          area: this.galeriaForm.area,
+          descripcion: this.galeriaForm.descripcion,
+          previewUrl: this.galeriaForm.previewUrl || this.galeriaArchivos[idx].previewUrl,
+          dataUrl: this.galeriaForm.dataUrl || this.galeriaArchivos[idx].dataUrl
+        };
+      }
+      this.onNotificar.emit('Archivo actualizado en la galería');
+    } else {
+      this.galeriaArchivos.unshift({
+        id: Date.now(),
+        nombre: this.galeriaForm.nombre.trim(),
+        tipoArchivo: this.galeriaForm.tipoArchivo,
+        area: this.galeriaForm.area,
+        fecha: '12-11-2026',
+        tamano: this.galeriaForm.tamano || '240 KB',
+        descripcion: this.galeriaForm.descripcion,
+        previewUrl: this.galeriaForm.previewUrl || undefined,
+        dataUrl: this.galeriaForm.dataUrl || undefined
+      });
+      this.onNotificar.emit('Archivo subido a la galería de ' + this.mascota.nombre);
+    }
+    this.showModalGaleriaArchivo = false;
+  }
+
+  verArchivoGaleria(item: any): void {
+    this.showMenuGaleriaId = null;
+    this.archivoGaleriaSeleccionado = item;
+    this.showModalVerArchivo = true;
+  }
+
+  editarArchivoGaleria(item: any): void {
+    this.showMenuGaleriaId = null;
+    this.editandoArchivoGaleria = true;
+    this.galeriaForm = {
+      id: item.id,
+      nombre: item.nombre,
+      tipoArchivo: item.tipoArchivo,
+      area: item.area,
+      tamano: item.tamano,
+      descripcion: item.descripcion || '',
+      previewUrl: item.previewUrl || '',
+      dataUrl: item.dataUrl || ''
+    };
+    this.showModalGaleriaArchivo = true;
+  }
+
+  descargarArchivoGaleria(item: any): void {
+    this.showMenuGaleriaId = null;
+    if (!item) return;
+    const link = document.createElement('a');
+    if (item.dataUrl || item.previewUrl) {
+      link.href = item.dataUrl || item.previewUrl;
+    } else {
+      const contenido = `Archivo: ${item.nombre}\nTipo: ${item.tipoArchivo}\nÁrea: ${item.area}\nFecha: ${item.fecha}\nTamaño: ${item.tamano}\nDescripción: ${item.descripcion || '-'}\n`;
+      const blob = new Blob([contenido], { type: 'application/octet-stream' });
+      link.href = URL.createObjectURL(blob);
+    }
+    link.download = item.nombre || 'archivo';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    this.onNotificar.emit(`Descargando "${item.nombre}"`);
+  }
+
+  verComprobanteMascota(c: any): void {
+    this.showMenuComprobanteMascota = null;
+    this.comprobanteSeleccionadoVer = c;
+  }
+
+  abrirModalEliminarCompra(c: any): void {
+    this.showMenuComprobanteMascota = null;
+    this.compraAEliminar = c;
+    this.motivoEliminacionCompra = '';
+  }
+
+  cerrarModalEliminarCompra(): void {
+    this.compraAEliminar = null;
+    this.motivoEliminacionCompra = '';
+  }
+
+  confirmarEliminarCompra(): void {
+    const motivo = this.motivoEliminacionCompra.trim();
+    if (!this.compraAEliminar || !motivo) {
+      this.onNotificar.emit('Ingresa el motivo de eliminación para registrar en auditoría');
+      return;
+    }
+    const c = this.compraAEliminar;
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    let hours = now.getHours();
+    const mins = String(now.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    const fechaAuditoria = `${dd}-${mm}-${yyyy} ${String(hours).padStart(2, '0')}:${mins} ${ampm}`;
+
+    this.comprasMascota = this.comprasMascota.filter(item => item.id !== c.id);
+    this.auditoriaMascota.unshift({
+      fecha: fechaAuditoria,
+      modulo: 'Historial de Compras',
+      accion: `Eliminación (${c.comprobante} - ${c.concepto})`,
+      valorAnterior: `S/ ${Number(c.total).toFixed(2)}`,
+      motivo,
+      responsable: 'Administrador'
+    });
+
+    this.compraAEliminar = null;
+    this.motivoEliminacionCompra = '';
+    this.onNotificar.emit('Compra eliminada y registrada en Auditoría de Administrador');
+  }
+
+  eliminarArchivoGaleria(item: any): void {
+    this.showMenuGaleriaId = null;
+    this.galeriaArchivos = this.galeriaArchivos.filter(a => a.id !== item.id);
+    this.onNotificar.emit(`Archivo "${item.nombre}" eliminado de la galería`);
+  }
+
+  // Edición de Información de Mascota (Datos generales & Configuración)
+  editandoDatosGenerales = false;
+  mascotaEditForm: Partial<MascotaRegistro> = {};
+  razasDisponibles = [
+    'CRUZADO / MESTIZO', 'SHIH-POO', 'SHIH TZU', 'PASTOR ALEMÁN', 'GOLDEN RETRIEVER',
+    'LABRADOR RETRIEVER', 'POODLE / CANICHE', 'FRENCH POODLE', 'BULLDOG FRANCÉS',
+    'YORKSHIRE TERRIER', 'CHIHUAHUA', 'SCHNAUZER', 'BEAGLE', 'PUG', 'SIAMÉS', 'PERSA', 'EUROPEO COMÚN'
+  ];
+
+  activarEdicionDatosGenerales(): void {
+    this.mascotaEditForm = { ...this.mascota };
+    this.editandoDatosGenerales = true;
+  }
+
+  cancelarEdicionDatosGenerales(): void {
+    this.editandoDatosGenerales = false;
+  }
+
+  guardarEdicionDatosGenerales(): void {
+    Object.assign(this.mascota, this.mascotaEditForm);
+    this.editandoDatosGenerales = false;
+    this.onNotificar.emit(`Datos generales de ${this.mascota.nombre} actualizados`);
+  }
+
+  editandoConfiguracionMascota = false;
+
+  activarEdicionConfiguracion(): void {
+    this.mascotaEditForm = { ...this.mascota };
+    this.editandoConfiguracionMascota = true;
+  }
+
+  cancelarEdicionConfiguracion(): void {
+    this.editandoConfiguracionMascota = false;
+  }
+
+  guardarConfiguracionMascota(): void {
+    Object.assign(this.mascota, {
+      crearEventoGroomingAuto: this.mascotaEditForm.crearEventoGroomingAuto,
+      frecuenciaGrooming: this.mascotaEditForm.frecuenciaGrooming,
+      diaPreferidoGrooming: this.mascotaEditForm.diaPreferidoGrooming
+    });
+    this.editandoConfiguracionMascota = false;
+    this.onNotificar.emit(`Configuración de ${this.mascota.nombre} guardada`);
+  }
+
+  // Calendario estilo Google Calendar (Eventos y Tareas por día)
+  eventosCalendarioMascota: {
+    id: number;
+    dia: number;
+    tipo: 'evento' | 'tarea';
+    titulo: string;
+    horaInicio: string;
+    horaFin: string;
+    categoria: string;
+    color: string;
+    descripcion: string;
+  }[] = [
+    {
+      id: 1,
+      dia: 12,
+      tipo: 'evento',
+      titulo: 'Control',
+      horaInicio: '10:00',
+      horaFin: '10:30',
+      categoria: 'Control',
+      color: '#0F9EDA',
+      descripcion: 'Control clínico programado'
+    }
+  ];
+
+  showModalEventoCalendario = false;
+  eventoCalendarioForm = {
+    dia: 12,
+    tipo: 'evento' as 'evento' | 'tarea',
+    titulo: '',
+    fecha: '2026-11-12',
+    horaInicio: '09:00',
+    horaFin: '09:30',
+    categoria: 'CONSULTAS',
+    color: '#0F9EDA',
+    descripcion: ''
+  };
+
+  get categoriasAgendaDisponibles(): string[] {
+    const cats = Array.from(
+      new Set(
+        this.serviciosCatalogo
+          .map(s => (s.categoria || '').trim().toUpperCase())
+          .filter(Boolean)
+      )
+    );
+    return cats.length > 0 ? cats : ['CONSULTAS', 'CIRUGIAS', 'GROOMING', 'MOVILIDAD'];
+  }
+
+  get serviciosAgendaPorCategoria(): ServicioVeterinario[] {
+    const cat = (this.eventoCalendarioForm.categoria || '').trim().toUpperCase();
+    return this.serviciosCatalogo.filter(
+      s => (s.categoria || '').trim().toUpperCase() === cat
+    );
+  }
+
+  onCategoriaAgendaChange(): void {
+    const list = this.serviciosAgendaPorCategoria;
+    this.eventoCalendarioForm.titulo = list.length > 0 ? list[0].nombre : '';
+  }
+
+  abrirModalCalendarioDia(dia: number): void {
+    const dd = dia < 10 ? '0' + dia : String(dia);
+    const catInicial = this.categoriasAgendaDisponibles[0] || 'CONSULTAS';
+    this.eventoCalendarioForm = {
+      dia,
+      tipo: 'evento',
+      titulo: '',
+      fecha: `2026-11-${dd}`,
+      horaInicio: '09:00',
+      horaFin: '09:30',
+      categoria: catInicial,
+      color: '#0F9EDA',
+      descripcion: ''
+    };
+    this.onCategoriaAgendaChange();
+    this.showModalEventoCalendario = true;
+  }
+
+  eventosDelDia(dia: number) {
+    return this.eventosCalendarioMascota.filter(e => e.dia === dia);
+  }
+
+  guardarEventoCalendario(): void {
+    if (!this.eventoCalendarioForm.titulo.trim()) {
+      this.onNotificar.emit('Selecciona un servicio para agendar');
+      return;
+    }
+    const parsedDay = parseInt((this.eventoCalendarioForm.fecha || '').split('-')[2] || '', 10);
+    const diaFinal = !isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 30 ? parsedDay : this.eventoCalendarioForm.dia;
+    this.eventosCalendarioMascota.push({
+      id: Date.now(),
+      dia: diaFinal,
+      tipo: 'evento',
+      titulo: this.eventoCalendarioForm.titulo.trim(),
+      horaInicio: this.eventoCalendarioForm.horaInicio,
+      horaFin: this.eventoCalendarioForm.horaFin,
+      categoria: this.eventoCalendarioForm.categoria,
+      color: this.eventoCalendarioForm.color,
+      descripcion: this.eventoCalendarioForm.descripcion
+    });
+    this.showModalEventoCalendario = false;
+    this.onNotificar.emit('Agenda registrada en el calendario');
+  }
+
+  // Modales detallados (Examen clínico extendido y Anamnesis detallada)
+  showModalExamenDetallado = false;
+  examenDetalladoForm = {
+    mucosasColor: '',
+    mucosasHidratacion: '',
+    tactoHallazgos: '',
+    consistenciaHeces: '',
+    presenciaSangre: false,
+    tonoEsfinter: '',
+    presenciaMasas: false,
+    dolorExamen: false
+  };
+
+  showModalAnamnesisDetallada = false;
+  anamnesisDetalladaForm = {
+    apetito: 'Normal',
+    consumoAgua: 'Normal',
+    vomitosDiarrea: 'No',
+    orina: 'Normal',
+    animo: 'Alerta / Activo',
+    observaciones: ''
+  };
+
+  // Exámenes auxiliares requeridos + Archivos adjuntos
+  almacenExamenes = 'Principal';
+  busquedaExamen = '';
+  showExamenesDropdown = false;
+  examenesAuxSeleccionados: { concepto: string; especificaciones: string; cobrar: boolean }[] = [];
+  archivosAdjuntosConsulta: { nombre: string; tamano: string }[] = [];
+
+  // ==========================================================
+  // REGISTRO DE CONSULTA (PLANTILLA HISTORIA CLÍNICA)
+  // ==========================================================
+  registrandoConsulta = false;
+  consultaForm = {
+    fechaHora: '12-11-2026 03:28 PM',
+    motivo: 'Consulta',
+    anamnesis: '',
+    examenClinico: '',
+    pesoKg: 32.1,
+    temperatura: 38.5,
+    fc: 110,
+    fr: 24,
+    comentarios: ''
+  };
+
+  seccionesConsulta = {
+    anamnesis: true,
+    constantes: false,
+    examen: true,
+    examenesAux: false,
+    archivos: false,
+    diagnostico: true,
+    tratamiento: true,
+    receta: true,
+    insumos: true,
+    comentarios: true,
+    eventoCalendario: true
+  };
+
+  busquedaDiagnostico = '';
+  showDiagnosticosDropdown = false;
+  diagnosticosCatalogo = [
+    'Canto medial hinchado',
+    'Canto medial inflamado',
+    'Cantidad de heces escasa',
+    'Cantidad de heces abultada',
+    'Acné canino',
+    'Influenza canina',
+    'Neorickettsiosis canina',
+    'Intoxicación por cannabis',
+    'Envenenamiento por cannabis',
+    'Hepatitis infecciosa canina',
+    'Gastroenteritis aguda',
+    'Dermatitis alérgica',
+    'Otitis externa'
+  ];
+  diagnosticosSeleccionados: string[] = [];
+
+  almacenTratamiento = 'Principal';
+  busquedaTratamiento = '';
+  showTratamientoDropdown = false;
+  tratamientosSeleccionados: { concepto: string; cantidad: number; precio: number; cobrar: boolean }[] = [];
+
+  almacenReceta = 'Principal';
+  busquedaReceta = '';
+  showRecetaDropdown = false;
+  showMenuReceta = false;
+  recetaItems: {
+    medicamento: string;
+    cantidadToma: string;
+    unidad: string;
+    via: string;
+    frecuencia: string;
+    duracion: string;
+    cantidadRecetada: string;
+    indicaciones: string;
+  }[] = [];
+
+  showModalAgregarReceta = false;
+  recetaModalForm = {
+    medicamento: '',
+    cantidadToma: '',
+    unidad: 'Unidad',
+    via: '',
+    frecuencia: '',
+    duracion: '',
+    cantidadRecetada: '',
+    indicaciones: ''
+  };
+
+  almacenInsumos = 'Principal';
+  busquedaInsumo = '';
+  showInsumoDropdown = false;
+  insumosSeleccionados: { concepto: string; cantidad: number; cobrar: boolean }[] = [];
+
+  catalogoProductos = [
+    { concepto: 'FROTIS VAGINAL', precio: 80.00, stockContable: 0, stockDisponible: 0 },
+    { concepto: 'FROTIS PATÓGENOS INTESTINALES', precio: 47.00, stockContable: 0, stockDisponible: 0 },
+    { concepto: 'FROTIS VETT SUPORT', precio: 40.00, stockContable: 0, stockDisponible: 0 },
+    { concepto: 'FRÓTIS DIRECTO DE HEMOPATÓGENOS Y CUERPOS DE INCLUSIÓN', precio: 45.00, stockContable: 0, stockDisponible: 0 },
+    { concepto: 'AMOXICILINA + ÁCIDO CLAVULÁNICO 250MG', precio: 28.00, stockContable: 24, stockDisponible: 24 },
+    { concepto: 'MELOXICAM 1.5MG/ML SUSPENSIÓN', precio: 42.00, stockContable: 15, stockDisponible: 15 },
+    { concepto: 'CERENIA INYECTABLE 10MG/ML', precio: 55.00, stockContable: 10, stockDisponible: 10 },
+    { concepto: 'CLORHEXIDINA SPRAY 100ML', precio: 32.00, stockContable: 18, stockDisponible: 18 },
+    { concepto: 'JERINGA 3ML + AGUJA 23G', precio: 1.50, stockContable: 120, stockDisponible: 120 },
+    { concepto: 'GUANTES ESTÉRILES PAR', precio: 2.50, stockContable: 80, stockDisponible: 80 }
+  ];
+
+  get diagnosticosFiltrados(): string[] {
+    const q = this.busquedaDiagnostico.toLowerCase().trim();
+    if (!q) return this.diagnosticosCatalogo;
+    return this.diagnosticosCatalogo.filter(d => d.toLowerCase().includes(q));
+  }
+
+  filtrarCatalogo(query: string) {
+    const q = query.toLowerCase().trim();
+    if (!q) return this.catalogoProductos;
+    return this.catalogoProductos.filter(p => p.concepto.toLowerCase().includes(q));
+  }
+
+  abrirRegistroConsulta(tipo: string): void {
+    if (!this.modoMedico) return;
+    this.showNuevoHistoriaDropdown = false;
+    this.consultaForm = {
+      fechaHora: '12-11-2026 ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      motivo: tipo || 'Consulta',
+      anamnesis: '',
+      examenClinico: '',
+      pesoKg: this.mascota?.ultimoTriaje?.peso || this.mascota?.pesoKg || 32.1,
+      temperatura: this.mascota?.ultimoTriaje?.temperatura || 38.5,
+      fc: this.mascota?.ultimoTriaje?.frecuenciaCardiaca || 110,
+      fr: this.mascota?.ultimoTriaje?.frecuenciaRespiratoria || 24,
+      comentarios: ''
+    };
+    this.diagnosticosSeleccionados = [];
+    this.tratamientosSeleccionados = [];
+    this.recetaItems = [];
+    this.insumosSeleccionados = [];
+    this.examenesAuxSeleccionados = [];
+    this.archivosAdjuntosConsulta = [];
+    this.registrandoConsulta = true;
+  }
+
+  cerrarRegistroConsulta(): void {
+    this.registrandoConsulta = false;
+  }
+
+  agregarDiagnostico(diag: string): void {
+    const clean = diag.trim();
+    if (clean && !this.diagnosticosSeleccionados.includes(clean)) {
+      this.diagnosticosSeleccionados.push(clean);
+    }
+    this.busquedaDiagnostico = '';
+    this.showDiagnosticosDropdown = false;
+  }
+
+  eliminarDiagnostico(idx: number): void {
+    this.diagnosticosSeleccionados.splice(idx, 1);
+  }
+
+  agregarTratamiento(prod: { concepto: string; precio: number }): void {
+    this.tratamientosSeleccionados.push({
+      concepto: prod.concepto,
+      cantidad: 1,
+      precio: prod.precio,
+      cobrar: true
+    });
+    this.busquedaTratamiento = '';
+    this.showTratamientoDropdown = false;
+  }
+
+  abrirModalReceta(prod: { concepto: string }): void {
+    this.recetaModalForm = {
+      medicamento: prod.concepto,
+      cantidadToma: '',
+      unidad: 'Unidad',
+      via: '',
+      frecuencia: '',
+      duracion: '',
+      cantidadRecetada: '',
+      indicaciones: ''
+    };
+    this.busquedaReceta = '';
+    this.showRecetaDropdown = false;
+    this.showModalAgregarReceta = true;
+  }
+
+  confirmarAgregarReceta(): void {
+    if (!this.recetaModalForm.medicamento.trim()) return;
+    this.recetaItems.push({ ...this.recetaModalForm });
+    this.showModalAgregarReceta = false;
+    this.onNotificar.emit('Medicamento agregado a la receta');
+  }
+
+  // Helpers filtrados por categoría desde ServiciosAdminService y SupabaseProductsService
+  filtrarServiciosExamenes(query: string): { concepto: string; precio: number; stockContable: number; stockDisponible: number }[] {
+    const q = query.toLowerCase().trim();
+    const examKeywords = ['EXAM', 'HEMO', 'FROTIS', 'ECO', 'RAYOS', 'RADIOG', 'PERFIL', 'UROCULT', 'CITOLOG', 'TEST', 'LAB', 'ANALISIS', 'ANÁLISIS', 'BIOPSIA', 'COPRO', 'DESCARTE'];
+    let list = this.serviciosCatalogo.filter(s => {
+      const cat = (s.categoria || '').toUpperCase();
+      const text = `${s.nombre} ${s.descripcion || ''}`.toUpperCase();
+      return examKeywords.some(k => text.includes(k)) || cat === 'CONSULTAS';
+    }).map(s => ({
+      concepto: s.nombre,
+      precio: Number(s.precio) || 0,
+      stockContable: 0,
+      stockDisponible: 0
+    }));
+
+    if (list.length === 0) {
+      list = this.catalogoProductos.filter(p =>
+        examKeywords.some(k => p.concepto.toUpperCase().includes(k))
+      );
+    }
+    return q ? list.filter(item => item.concepto.toLowerCase().includes(q)).slice(0, 40) : list.slice(0, 40);
+  }
+
+  filtrarServiciosTratamiento(query: string): { concepto: string; precio: number; stockContable: number; stockDisponible: number }[] {
+    const q = query.toLowerCase().trim();
+    const servs = this.serviciosCatalogo
+      .filter(s => ['CONSULTAS', 'CIRUGIAS'].includes((s.categoria || '').toUpperCase()))
+      .map(s => ({
+        concepto: s.nombre,
+        precio: Number(s.precio) || 0,
+        stockContable: 0,
+        stockDisponible: 0
+      }));
+    const prods = this.productosCatalogo.map(p => ({
+      concepto: p.nombre,
+      precio: Number(p.precio) || 0,
+      stockContable: Number(p.stock) || 0,
+      stockDisponible: Number(p.stock) || 0
+    }));
+    const list = (servs.length > 0 || prods.length > 0) ? [...servs, ...prods] : this.catalogoProductos;
+    return q ? list.filter(item => item.concepto.toLowerCase().includes(q)).slice(0, 40) : list.slice(0, 40);
+  }
+
+  filtrarProductosMedicamentos(query: string): { concepto: string; precio: number; stockContable: number; stockDisponible: number }[] {
+    const q = query.toLowerCase().trim();
+    const medCats = ['MEDICAMENTO', 'MEDICAMENTOS', 'FARMACIA', 'VACUNA', 'VACUNAS', 'ANTIPARASIT'];
+    let meds = this.productosCatalogo.filter(p =>
+      medCats.some(c => (p.categoria || '').toUpperCase().includes(c))
+    );
+    if (meds.length === 0 && this.productosCatalogo.length > 0) {
+      meds = this.productosCatalogo;
+    }
+    const list = meds.length > 0
+      ? meds.map(p => ({
+          concepto: p.nombre,
+          precio: Number(p.precio) || 0,
+          stockContable: Number(p.stock) || 0,
+          stockDisponible: Number(p.stock) || 0
+        }))
+      : this.catalogoProductos;
+    return q ? list.filter(item => item.concepto.toLowerCase().includes(q)).slice(0, 40) : list.slice(0, 40);
+  }
+
+  filtrarProductosInsumos(query: string): { concepto: string; precio: number; stockContable: number; stockDisponible: number }[] {
+    const q = query.toLowerCase().trim();
+    const list = this.productosCatalogo.length > 0
+      ? this.productosCatalogo.map(p => ({
+          concepto: p.nombre,
+          precio: Number(p.precio) || 0,
+          stockContable: Number(p.stock) || 0,
+          stockDisponible: Number(p.stock) || 0
+        }))
+      : this.catalogoProductos;
+    return q ? list.filter(item => item.concepto.toLowerCase().includes(q)).slice(0, 40) : list.slice(0, 40);
+  }
+
+  agregarExamenAuxiliar(item: { concepto: string }): void {
+    this.examenesAuxSeleccionados.push({
+      concepto: item.concepto,
+      especificaciones: '',
+      cobrar: true
+    });
+    this.busquedaExamen = '';
+    this.showExamenesDropdown = false;
+  }
+
+  onAdjuntarArchivo(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (input.files && input.files.length > 0) {
+      for (let i = 0; i < input.files.length; i++) {
+        const f = input.files[i];
+        this.archivosAdjuntosConsulta.push({
+          nombre: f.name,
+          tamano: `${Math.max(1, Math.round(f.size / 1024))} KB`
+        });
+      }
+      input.value = '';
+      this.onNotificar.emit('Archivo adjuntado a la consulta');
+    }
+  }
+
+  guardarExamenDetallado(): void {
+    const partes: string[] = [];
+    if (this.examenDetalladoForm.mucosasColor) partes.push(`Mucosas: ${this.examenDetalladoForm.mucosasColor}`);
+    if (this.examenDetalladoForm.mucosasHidratacion) partes.push(`Hidratación: ${this.examenDetalladoForm.mucosasHidratacion}`);
+    if (this.examenDetalladoForm.tactoHallazgos) partes.push(`Tacto rectal: ${this.examenDetalladoForm.tactoHallazgos}`);
+    if (this.examenDetalladoForm.consistenciaHeces) partes.push(`Heces: ${this.examenDetalladoForm.consistenciaHeces}`);
+    if (this.examenDetalladoForm.presenciaSangre) partes.push('Presencia de sangre');
+    if (this.examenDetalladoForm.tonoEsfinter) partes.push(`Esfínter anal: ${this.examenDetalladoForm.tonoEsfinter}`);
+    if (this.examenDetalladoForm.presenciaMasas) partes.push('Presencia de masas/anormalidades');
+    if (this.examenDetalladoForm.dolorExamen) partes.push('Dolor durante el examen');
+
+    if (partes.length > 0) {
+      const resumen = partes.join(' · ');
+      this.consultaForm.examenClinico = this.consultaForm.examenClinico
+        ? `${this.consultaForm.examenClinico}\n${resumen}`
+        : resumen;
+    }
+    this.showModalExamenDetallado = false;
+    this.onNotificar.emit('Examen clínico extendido agregado');
+  }
+
+  guardarAnamnesisDetallada(): void {
+    const resumen = `Apetito: ${this.anamnesisDetalladaForm.apetito} · Agua: ${this.anamnesisDetalladaForm.consumoAgua} · Vómitos/Diarrea: ${this.anamnesisDetalladaForm.vomitosDiarrea} · Orina: ${this.anamnesisDetalladaForm.orina} · Ánimo: ${this.anamnesisDetalladaForm.animo}${this.anamnesisDetalladaForm.observaciones ? ' · ' + this.anamnesisDetalladaForm.observaciones : ''}`;
+    this.consultaForm.anamnesis = this.consultaForm.anamnesis
+      ? `${this.consultaForm.anamnesis}\n${resumen}`
+      : resumen;
+    this.showModalAnamnesisDetallada = false;
+    this.onNotificar.emit('Anamnesis detallada agregada');
+  }
+
+  agregarInsumo(prod: { concepto: string }): void {
+    this.insumosSeleccionados.push({
+      concepto: prod.concepto,
+      cantidad: 1,
+      cobrar: false
+    });
+    this.busquedaInsumo = '';
+    this.showInsumoDropdown = false;
+  }
+
+  guardarRegistroConsulta(): void {
+    this.historialClinicoMascota.unshift({
+      id: Date.now(),
+      tipo: this.consultaForm.motivo || 'Consulta',
+      fecha: this.consultaForm.fechaHora,
+      motivo: this.consultaForm.motivo,
+      anamnesis: this.consultaForm.anamnesis || 'Sin observaciones adicionales de anamnesis.',
+      examenClinico: this.consultaForm.examenClinico || (this.diagnosticosSeleccionados.length ? 'Diagnóstico: ' + this.diagnosticosSeleccionados.join(', ') : 'Examen físico sin hallazgos patológicos relevantes.'),
+      veterinario: 'Dr. Carlos Mendoza',
+      triaje: {
+        peso: this.consultaForm.pesoKg,
+        temperatura: this.consultaForm.temperatura,
+        fc: this.consultaForm.fc,
+        fr: this.consultaForm.fr,
+        condicion: this.mascota?.ultimoTriaje?.condicionCorporal || 'Óptima'
+      }
+    });
+
+    // Sincronizar Exámenes Auxiliares con Laboratorio (Órdenes y Resultados)
+    const inferirCategoria = (nombre: string): 'HEMATOLOGÍA' | 'BIOQUÍMICA' | 'IMÁGENES (RX/ECO)' | 'COPROLOGÍA' | 'CITOLOGÍA' => {
+      const n = nombre.toUpperCase();
+      if (n.includes('FROTIS') || n.includes('FRÓTIS') || n.includes('CITOLOG')) return 'CITOLOGÍA';
+      if (n.includes('ECO') || n.includes('RX') || n.includes('RADIO')) return 'IMÁGENES (RX/ECO)';
+      if (n.includes('COPRO') || n.includes('HECES') || n.includes('PARASIT')) return 'COPROLOGÍA';
+      if (n.includes('BIOQU') || n.includes('RENAL') || n.includes('HEP') || n.includes('URO')) return 'BIOQUÍMICA';
+      return 'HEMATOLOGÍA';
+    };
+
+    let nextLabId = this.counterState.examenesLaboratorioHCE.reduce((acc, e) => Math.max(acc, e.id_examen), 0) + 1;
+    for (const ex of this.examenesAuxSeleccionados) {
+      this.counterState.examenesLaboratorioHCE.unshift({
+        id_examen: nextLabId++,
+        id_atencion: 1,
+        paciente: this.mascota?.nombre || 'Paciente',
+        tutor: this.mascota?.tutorNombre || 'Tutor asignado',
+        tipo_examen: ex.concepto,
+        categoria: inferirCategoria(ex.concepto),
+        institucion_derivada: ex.especificaciones || 'Historia Clínica',
+        ordenado_por: 'Dr. Carlos Mendoza',
+        fecha_solicitud: this.consultaForm.fechaHora,
+        estado: 'SOLICITADO'
+      });
+    }
+
+    if (this.consultaForm.motivo === 'Orden de exámenes' && this.examenesAuxSeleccionados.length === 0 && this.consultaForm.examenClinico.trim()) {
+      this.counterState.examenesLaboratorioHCE.unshift({
+        id_examen: nextLabId++,
+        id_atencion: 1,
+        paciente: this.mascota?.nombre || 'Paciente',
+        tutor: this.mascota?.tutorNombre || 'Tutor asignado',
+        tipo_examen: this.consultaForm.examenClinico.trim(),
+        categoria: inferirCategoria(this.consultaForm.examenClinico),
+        institucion_derivada: 'Historia Clínica',
+        fecha_solicitud: this.consultaForm.fechaHora,
+        estado: 'SOLICITADO'
+      });
+    }
+
+    this.registrandoConsulta = false;
+    this.onNotificar.emit('Registro clínico guardado en la Historia Clínica de ' + this.mascota.nombre);
+  }
+
+  guardarNotaMascota(): void {
+    if (this.mascota && this.notaMascotaTexto.trim()) {
+      this.mascota.notas = this.notaMascotaTexto.trim();
+      this.mostrarInputNotaMascota = false;
+      this.notaMascotaTexto = '';
+      this.onNotificar.emit('Nota guardada correctamente');
+    }
+  }
+
+  abrirWhatsAppMascota(): void {
+    this.showMasMascotaDropdown = false;
+    const tel = this.telefonoTutor.replace(/\D/g, '');
+    if (!tel) {
+      this.onNotificar.emit('El tutor no tiene un teléfono registrado');
+      return;
+    }
+    window.open(`https://wa.me/51${tel}?text=Hola%20${encodeURIComponent(this.nombreTutor)},%20te%20escribimos%20de%20AI%20PETS%20sobre%20${encodeURIComponent(this.mascota.nombre)}`, '_blank');
+  }
+
+  llamarTutor(): void {
+    this.showMasMascotaDropdown = false;
+    if (!this.telefonoTutor) return;
+    window.location.href = `tel:+51${this.telefonoTutor}`;
+  }
+}

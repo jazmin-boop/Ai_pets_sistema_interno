@@ -1,0 +1,1848 @@
+<div class="space-y-6 animate-in fade-in duration-150" (click)="exportarMenuAbierto = false; showAdminFiltrosDropdown = false; showAdminOpcionesDropdown = false; menuOpcionesPersonalDni = null; adminMenuFilaKey = null; adminHistorialModal = null">
+
+  <!-- TOAST DE EXPORTACIÓN -->
+  <div *ngIf="mensajeExportacion"
+       class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#0F9EDA] text-white text-xs font-bold shadow-lg flex items-center gap-2">
+    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <span>{{ mensajeExportacion }}</span>
+  </div>
+
+  <!-- HEADER UNIFICADO ESTILO CLIENTES / SALA DE ESPERA (SIN DÍA/SEMANA NI EXPORTAR EN CABECERA) -->
+  <div *ngIf="areaActiva !== 'SUGERENCIAS'" class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+        {{
+          areaActiva === 'DASHBOARD' ? 'Dashboard Ejecutivo' :
+          areaActiva === 'RECEPCION' ? 'Informe Global de Recepción' :
+          areaActiva === 'CLIENTES' ? 'Analítica de Clientes' :
+          areaActiva === 'MASCOTAS' ? 'Analítica de Mascotas' :
+          areaActiva === 'CAJA' ? 'Cuadre de Caja e Informes Contables' :
+          areaActiva === 'SERVICIOS' ? 'Rentabilidad y Demanda de Servicios' :
+          areaActiva === 'PRODUCTOS' ? 'Rentabilidad y Stock de Productos' :
+          areaActiva === 'GROOMING' ? 'Informe Financiero de Grooming' :
+          areaActiva === 'MOVILIDAD' ? 'Informe Financiero de Movilidad' :
+          'Gestión y Auditoría de Personal'
+        }}
+      </h1>
+      <span class="text-xs text-slate-400">• Panel Ejecutivo y Contable ({{ etiquetaPeriodo }})</span>
+    </div>
+    <span class="px-3 py-1 rounded-full bg-cyan-50 border border-cyan-100 text-[#0F9EDA] text-[11px] font-bold capitalize">
+      {{ fechaHoyLegible }}
+    </span>
+  </div>
+
+  <!-- BARRA DE BÚSQUEDA, FILTROS Y EXPORTAR ESTILO CLIENTES PARA TODO EL ROL ADMINISTRADOR -->
+  <div *ngIf="areaActiva !== 'SUGERENCIAS'" class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+      <!-- Buscador -->
+      <div class="relative flex-1 min-w-[200px] max-w-sm">
+        <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          type="text"
+          [(ngModel)]="adminSearchQuery"
+          placeholder="Buscar..."
+          class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+      </div>
+
+      <!-- Más filtros ▾ -->
+      <div class="relative" (click)="$event.stopPropagation()">
+        <button
+          type="button"
+          (click)="showAdminFiltrosDropdown = !showAdminFiltrosDropdown; exportarMenuAbierto = false; showAdminOpcionesDropdown = false"
+          class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span>Más filtros</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <div *ngIf="showAdminFiltrosDropdown"
+             class="absolute left-0 mt-1.5 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-40 space-y-3 text-xs animate-in fade-in">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Período de Evaluación</label>
+            <select [(ngModel)]="periodoActivo" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:border-[#0F9EDA]">
+              <option value="DIA">Hoy (Día)</option>
+              <option value="SEMANA">Esta Semana</option>
+              <option value="MES">Este Mes</option>
+              <option value="ANIO">Este Año</option>
+            </select>
+          </div>
+          <div class="flex gap-2 pt-2 border-t border-slate-100">
+            <button type="button" (click)="periodoActivo = 'MES'; adminSearchQuery = ''; showAdminFiltrosDropdown = false" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-lg transition cursor-pointer">
+              Restablecer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Limpiar / Papelera -->
+      <button
+        type="button"
+        (click)="adminSearchQuery = ''; periodoActivo = 'MES'"
+        title="Limpiar filtros"
+        class="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-600 transition cursor-pointer shadow-2xs">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      </button>
+
+      <!-- Refrescar -->
+      <button
+        type="button"
+        (click)="adminSearchQuery = ''"
+        title="Refrescar datos"
+        class="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-600 transition cursor-pointer shadow-2xs">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Derecha: Exportar ▾ + Opciones ▾ -->
+    <div class="flex items-center gap-2">
+      <div class="relative" (click)="$event.stopPropagation()">
+        <button type="button" (click)="exportarMenuAbierto = !exportarMenuAbierto; showAdminFiltrosDropdown = false; showAdminOpcionesDropdown = false"
+                class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Exportar</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+        <div *ngIf="exportarMenuAbierto" class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-xl p-2 z-40 space-y-1 text-xs font-medium text-slate-700 animate-in fade-in">
+          <button type="button" (click)="exportarReportePDF()" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+            <span>Exportar PDF</span>
+          </button>
+          <button type="button" (click)="exportarReporteActual()" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+            <span>Exportar Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="relative" (click)="$event.stopPropagation()">
+        <button type="button" (click)="showAdminOpcionesDropdown = !showAdminOpcionesDropdown; exportarMenuAbierto = false; showAdminFiltrosDropdown = false"
+                class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 transition cursor-pointer shadow-2xs">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01" />
+          </svg>
+          <span>Opciones</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+        <div *ngIf="showAdminOpcionesDropdown" class="absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-40 space-y-0.5 text-xs animate-in fade-in">
+          <button type="button" (click)="showAdminOpcionesDropdown = false" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7" /></svg>
+            <span>Mostrar/Ocultar columnas</span>
+          </button>
+          <button type="button" (click)="showAdminOpcionesDropdown = false" class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-medium flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+            <span>Ir a la papelera</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 TARJETAS KPI RESUMEN POR SECCIÓN (DISEÑO GLOBAL BLANCO) -->
+  <div *ngIf="areaActiva === 'DASHBOARD'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ingresos ({{ etiquetaPeriodo }})</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">S/ {{ dashboardGeneral.ingresos | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Recaudación bruta consolidada</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ganancia Neta</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">S/ {{ dashboardGeneral.neto | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Margen neto: {{ dashboardGeneral.margen }}%</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Comprobantes Emitidos</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ dashboardGeneral.totalOps }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Boletas, facturas y notas</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Cuentas por Cobrar</p>
+      <p class="text-2xl font-extrabold text-amber-600 mt-1">S/ {{ dashboardGeneral.porCobrar | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-amber-600 mt-1">{{ dashboardGeneral.alertas.cuentasPendientes }} cuenta(s) pendiente(s)</p>
+    </div>
+  </div>
+
+  <div *ngIf="areaActiva === 'RECEPCION'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ingresos Recepción ({{ etiquetaPeriodo }})</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">S/ {{ recepcionAnalytics.totalRecepcion | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Total generado desde agenda</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Citas Facturadas</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">{{ recepcionAnalytics.atendidas }} / {{ recepcionAnalytics.totalCitas }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Conversión: {{ recepcionAnalytics.conversion }}%</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ticket Promedio</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">S/ {{ recepcionAnalytics.ticketPromedio | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Por atención concretada</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Citas Canceladas</p>
+      <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ recepcionAnalytics.canceladas }}</p>
+      <p class="text-[11px] font-semibold text-amber-600 mt-1">Oportunidad de recuperación</p>
+    </div>
+  </div>
+
+  <div *ngIf="areaActiva === 'CLIENTES'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Clientes Registrados</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ clientesAnalytics.totalClientes }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Base de tutores activos</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Consumo Acumulado</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">S/ {{ clientesAnalytics.totalFacturadoClientes | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Productos y servicios</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Deuda Total por Cobrar</p>
+      <p class="text-2xl font-extrabold text-amber-600 mt-1">S/ {{ clientesAnalytics.totalDeuda | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-amber-600 mt-1">{{ clientesAnalytics.clientesConDeuda }} cliente(s) con saldo</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Cliente Top Consumo</p>
+      <p class="text-lg font-extrabold text-slate-900 mt-1 truncate">{{ clientesAnalytics.topConsumo[0]?.nombre || '—' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">S/ {{ (clientesAnalytics.topConsumo[0]?.totalConsumo || 0) | number:'1.2-2' }}</p>
+    </div>
+  </div>
+
+  <div *ngIf="areaActiva === 'MASCOTAS'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Mascotas Registradas</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ mascotasAnalytics.totalMascotas }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Pacientes en historial</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Visitas Acumuladas</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">{{ mascotasAnalytics.visitasAcumuladas }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Frecuencia clínica y estética</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Gasto en Insumos</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">S/ {{ mascotasAnalytics.gastoInsumosTotal | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Consumo médico y farmacia</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Malas Reseñas / Incidencias</p>
+      <p class="text-2xl font-extrabold text-rose-600 mt-1">{{ mascotasAnalytics.malasResenas.length }}</p>
+      <p class="text-[11px] font-semibold text-amber-600 mt-1">Casos a revisar por gerencia</p>
+    </div>
+  </div>
+
+  <div *ngIf="areaActiva === 'CAJA'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ingresos ({{ etiquetaPeriodo }})</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">S/ {{ cajaContableAdmin.activo.ingresos | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Total recaudado en caja</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Egresos ({{ etiquetaPeriodo }})</p>
+      <p class="text-2xl font-extrabold text-rose-600 mt-1">S/ {{ cajaContableAdmin.activo.egresos | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-rose-500 mt-1">Gastos, compras y retiros</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Saldo Neto Contable</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">S/ {{ cajaContableAdmin.activo.neto | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Utilidad neta del período</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Cuentas por Cobrar</p>
+      <p class="text-2xl font-extrabold text-amber-600 mt-1">S/ {{ cajaContableAdmin.activo.porCobrar | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-amber-600 mt-1">Anulados: {{ cajaContableAdmin.activo.anulados }}</p>
+    </div>
+  </div>
+
+  <div *ngIf="areaActiva === 'SERVICIOS'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Catálogo de Servicios</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ serviciosAnalytics.totalServicios }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Servicios activos en veterinaria</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ingresos por Servicios ({{ etiquetaPeriodo }})</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">S/ {{ serviciosAnalytics.totalIngresosServicios | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Facturación acumulada</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Servicio Top Ingresos</p>
+      <p class="text-base font-extrabold text-slate-900 mt-1 truncate">{{ serviciosAnalytics.topIngresos[0]?.nombre || '—' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">S/ {{ (serviciosAnalytics.topIngresos[0]?.ingresos || 0) | number:'1.2-2' }}</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Sugerencias del Personal</p>
+      <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ serviciosAnalytics.sugerencias.length }}</p>
+      <p class="text-[11px] font-semibold text-amber-600 mt-1">Reportadas por Médico y Counter</p>
+    </div>
+  </div>
+
+  <div *ngIf="areaActiva === 'PRODUCTOS'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Productos Evaluados</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ productosAnalytics.totalCatalogo }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Farmacia, nutrición y pet shop</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ingresos Productos ({{ etiquetaPeriodo }})</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">S/ {{ productosAnalytics.totalIngresosProductos | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Ventas totales de inventario</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Producto Más Rentable</p>
+      <p class="text-base font-extrabold text-slate-900 mt-1 truncate">{{ productosAnalytics.topProductos[0]?.nombre || '—' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">S/ {{ (productosAnalytics.topProductos[0]?.ingresos || 0) | number:'1.2-2' }}</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Alertas de Reposición</p>
+      <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ productosAnalytics.sugerencias.length }}</p>
+      <p class="text-[11px] font-semibold text-amber-600 mt-1">Solicitudes de Médico y Counter</p>
+    </div>
+  </div>
+
+  <div *ngIf="areaActiva === 'PERSONAL'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Personal Activo Hoy</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">{{ personalAnalytics.activosAhora }} / {{ personalAnalytics.totalPersonal }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Sesiones monitoreadas en vivo</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ganancia Generada ({{ etiquetaPeriodo }})</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">S/ {{ personalAnalytics.gananciaTotalEquipo | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Productividad total por áreas</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Planilla Mensual Base</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">S/ {{ personalAnalytics.planillaTotal | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Sueldos vigentes</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Candidatos a Aumento / Bono</p>
+      <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ personalAnalytics.candidatosAumento }}</p>
+      <p class="text-[11px] font-semibold text-amber-600 mt-1">Superaron meta de su área</p>
+    </div>
+  </div>
+
+  <div *ngIf="areaActiva === 'GROOMING'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ingresos Grooming ({{ etiquetaPeriodo }})</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">S/ {{ groomingAnalytics.ingresos | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Baños, cortes y estética</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Egresos Insumos</p>
+      <p class="text-2xl font-extrabold text-rose-600 mt-1">S/ {{ groomingAnalytics.egresosInsumos | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-rose-500 mt-1">Shampoos, cuchillas y consumibles</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ganancia Neta</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">S/ {{ groomingAnalytics.gananciaNeta | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Utilidad del área estética</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Servicios / Ticket Prom.</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ groomingAnalytics.serviciosCant }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Ticket: S/ {{ groomingAnalytics.ticketPromedio | number:'1.2-2' }}</p>
+    </div>
+  </div>
+
+  <div *ngIf="areaActiva === 'MOVILIDAD'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Recaudación Movilidad ({{ etiquetaPeriodo }})</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">S/ {{ movilidadAnalytics.ingresos | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Ingresos Pet Taxi en ruta</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Gastos Operativos Ruta</p>
+      <p class="text-2xl font-extrabold text-rose-600 mt-1">S/ {{ movilidadAnalytics.gastosRuta | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-rose-500 mt-1">Combustible y mantenimiento</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Ganancia Neta</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">S/ {{ movilidadAnalytics.gananciaNeta | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Utilidad neta de movilidad</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Por Cobrar en Ruta</p>
+      <p class="text-2xl font-extrabold text-amber-600 mt-1">S/ {{ movilidadAnalytics.porCobrar | number:'1.2-2' }}</p>
+      <p class="text-[11px] font-semibold text-amber-600 mt-1">{{ movilidadAnalytics.viajes }} traslados</p>
+    </div>
+  </div>
+
+  <div *ngIf="areaActiva === 'SUGERENCIAS'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Total Sugerencias</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ counterState.sugerenciasPersonal.length }}</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Enviadas por las 4 áreas</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Pendientes de Revisión</p>
+      <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ dashboardGeneral.alertas.productosReposicion }}</p>
+      <p class="text-[11px] font-semibold text-amber-600 mt-1">Requieren decisión gerencial</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Áreas Participantes</p>
+      <p class="text-2xl font-extrabold text-[#0F9EDA] mt-1">4</p>
+      <p class="text-[11px] font-semibold text-emerald-600 mt-1">Counter, Médico, Grooming, Movilidad</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+      <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Canal Directo</p>
+      <p class="text-lg font-extrabold text-emerald-600 mt-1">Activo</p>
+      <p class="text-[11px] font-semibold text-slate-500 mt-1">Sincronizado en tiempo real</p>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 1: DASHBOARD GENERAL (PLANTILLA AZUL COMPLETA)                   -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'DASHBOARD'">
+    <!-- 4 TARJETAS KPI BLANCAS CON BARRA DE PROGRESO -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="w-9 h-9 rounded-xl bg-blue-50 text-[#0F9EDA] flex items-center justify-center font-bold text-xs">CLI</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">+12.5%</span>
+        </div>
+        <div>
+          <p class="text-2xl font-extrabold text-slate-900">{{ dashboardGeneral.clientesActivos }}</p>
+          <p class="text-xs text-slate-500">Clientes activos registrados</p>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full bg-[#0F9EDA] rounded-full" style="width: 78%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-xs">SRV</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">+8.2%</span>
+        </div>
+        <div>
+          <p class="text-2xl font-extrabold text-slate-900">{{ dashboardGeneral.serviciosActivos }}</p>
+          <p class="text-xs text-slate-500">Servicios en catálogo</p>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full bg-emerald-600 rounded-full" style="width: 65%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold text-xs">EGR</span>
+          <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">Control</span>
+        </div>
+        <div>
+          <p class="text-2xl font-extrabold text-slate-900">S/ {{ dashboardGeneral.egresos | number:'1.2-2' }}</p>
+          <p class="text-xs text-slate-500">Egresos del período</p>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full bg-amber-500 rounded-full" style="width: 42%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-xs">NET</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">+21.3%</span>
+        </div>
+        <div>
+          <p class="text-2xl font-extrabold text-[#0F9EDA]">S/ {{ dashboardGeneral.neto | number:'1.2-2' }}</p>
+          <p class="text-xs text-slate-500">Utilidad neta ({{ etiquetaPeriodo }})</p>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full bg-indigo-600 rounded-full" style="width: 88%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ANALÍTICA DE INGRESOS (BARRAS AZULES) + ACTIVIDAD EN VIVO -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Analítica de Ingresos</h3>
+          </div>
+          <span class="px-3 py-1 rounded-lg bg-[#0F9EDA] text-white text-xs font-bold">{{ etiquetaPeriodo }}</span>
+        </div>
+
+        <div class="space-y-3.5">
+          <div *ngFor="let item of dashboardGeneral.serieMensual" class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-slate-700">{{ item.label }} <span class="text-slate-400 font-normal">• {{ item.ordenes }} comprobantes</span></span>
+              <span class="font-extrabold text-slate-900">
+                <span class="text-emerald-600 text-[11px] mr-2">{{ item.delta }}</span>
+                S/ {{ item.monto | number:'1.2-2' }}
+              </span>
+            </div>
+            <div class="w-full h-7 rounded-xl bg-slate-100 overflow-hidden flex items-center">
+              <div class="h-full bg-gradient-to-r from-[#0D8CC1] to-[#38BDF8] rounded-xl flex items-center justify-end pr-3 text-[11px] font-bold text-white transition-all"
+                   [style.width.%]="item.pct">
+                {{ item.pct }}%
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Actividad Contable en Vivo</h3>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">Live</span>
+        </div>
+        <div class="space-y-3">
+          <div *ngFor="let act of dashboardGeneral.actividadReciente" class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 last:border-0">
+            <div>
+              <p class="text-xs font-bold text-slate-800">{{ act.titulo }}</p>
+              <p class="text-[11px] text-slate-400">{{ act.detalle }} · {{ act.hora }}</p>
+            </div>
+            <span class="text-xs font-extrabold whitespace-nowrap"
+                  [ngClass]="act.tipo === 'INGRESO' ? 'text-emerald-700' : 'text-rose-600'">
+              {{ act.tipo === 'INGRESO' ? '+' : '-' }} S/ {{ act.monto | number:'1.2-2' }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACCIONES / ALERTAS PENDIENTES (PLANTILLA AZUL) -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Alertas y Puntos de Atención</h3>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-amber-800">Cuentas por Cobrar</span>
+            <span class="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[11px] font-bold">{{ dashboardGeneral.alertas.cuentasPendientes }}</span>
+          </div>
+          <p class="text-xs text-amber-700">Clientes con saldo pendiente por liquidar en caja.</p>
+          <button type="button" (click)="seleccionarArea('CLIENTES')"
+                  class="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition">
+            Revisar Clientes con Deuda
+          </button>
+        </div>
+
+        <div class="rounded-2xl border border-rose-200 bg-rose-50/50 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-rose-800">Malas Reseñas / Incidencias</span>
+            <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-bold">{{ dashboardGeneral.alertas.incidenciasResenas }}</span>
+          </div>
+          <p class="text-xs text-rose-700">Casos reportados en atención, estética o movilidad.</p>
+          <button type="button" (click)="seleccionarArea('MASCOTAS')"
+                  class="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer transition">
+            Ver Detalle en Mascotas
+          </button>
+        </div>
+
+        <div class="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-[#0F9EDA]">Reposición y Sugerencias</span>
+            <span class="px-2 py-0.5 rounded-full bg-[#0F9EDA] text-white text-[11px] font-bold">{{ dashboardGeneral.alertas.productosReposicion }}</span>
+          </div>
+          <p class="text-xs text-slate-700">Solicitudes de insumos/productos de Médico y Counter.</p>
+          <button type="button" (click)="seleccionarArea('PRODUCTOS')"
+                  class="w-full py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white text-xs font-bold cursor-pointer transition">
+            Ver Sugerencias de Compra
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 2: RECEPCIÓN (RESUMEN FINANCIERO GLOBAL DE RECEPCIÓN)            -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'RECEPCION'">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+      <h3 class="text-sm font-extrabold text-slate-900">Desglose Financiero por Canal de Recepción ({{ etiquetaPeriodo }})</h3>
+      <div class="space-y-3">
+        <div *ngFor="let c of recepcionAnalytics.canales" class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700">{{ c.nombre }}</span>
+            <span class="font-extrabold text-[#0F9EDA]">S/ {{ c.monto | number:'1.2-2' }} ({{ c.pct }}%)</span>
+          </div>
+          <div class="w-full h-6 rounded-xl bg-slate-100 overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-[#0D8CC1] to-[#38BDF8] rounded-xl" [style.width.%]="c.pct"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LISTA OPERATIVA + CALENDARIO LATERAL -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div class="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">Atenciones y Agenda de Recepción</h3>
+          <span class="text-xs font-bold text-slate-400">{{ registrosOperativosArea.length }} registros</span>
+        </div>
+        <div class="overflow-x-auto overflow-y-visible">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+                <th class="py-2.5 px-4">Hora</th>
+                <th class="py-2.5 px-4">Atención / Paciente</th>
+                <th class="py-2.5 px-4">Tutor</th>
+                <th class="py-2.5 px-4">Responsable</th>
+                <th class="py-2.5 px-4">Estado</th>
+                <th class="py-2.5 px-4 text-right">Importe</th>
+                <th class="py-2.5 px-4 text-center">Opciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr *ngFor="let reg of registrosOperativosArea" class="hover:bg-slate-50/80">
+                <td class="py-2.5 px-4 font-bold text-[#0F9EDA]">{{ reg.hora }}</td>
+                <td class="py-2.5 px-4 font-bold text-slate-900">{{ reg.titulo }}</td>
+                <td class="py-2.5 px-4 text-slate-600">{{ reg.cliente }}</td>
+                <td class="py-2.5 px-4 text-slate-600">{{ reg.responsable }}</td>
+                <td class="py-2.5 px-4">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                        [ngClass]="reg.estado === 'Completado' ? 'bg-emerald-50 text-emerald-700' : reg.estado === 'En Proceso' ? 'bg-cyan-50 text-[#0F9EDA]' : 'bg-amber-50 text-amber-700'">
+                    {{ reg.estado }}
+                  </span>
+                </td>
+                <td class="py-2.5 px-4 text-right font-mono font-bold text-slate-800">{{ formatearMoneda(reg.monto) }}</td>
+                <td class="py-2.5 px-4 text-center relative">
+                  <button type="button" (click)="toggleAdminFilaMenu(reg.id, $event)"
+                          class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <span>•••</span>
+                    <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                  </button>
+                  <div *ngIf="adminMenuFilaKey === reg.id" (click)="$event.stopPropagation()"
+                       class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                    <button type="button" (click)="verRegistroAdmin(reg.titulo, [{label:'Fecha', value:reg.fecha}, {label:'Hora', value:reg.hora}, {label:'Tutor', value:reg.cliente}, {label:'Responsable', value:reg.responsable}, {label:'Estado', value:reg.estado}, {label:'Importe', value:formatearMoneda(reg.monto)}], $event)"
+                            class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                      Ver
+                    </button>
+                    <button type="button" (click)="descargarRegistroAdmin(reg.id, [{label:'Fecha', value:reg.fecha}, {label:'Hora', value:reg.hora}, {label:'Atencion', value:reg.titulo}, {label:'Tutor', value:reg.cliente}, {label:'Responsable', value:reg.responsable}, {label:'Estado', value:reg.estado}, {label:'Importe', value:formatearMoneda(reg.monto)}], $event)"
+                            class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                      Descargar
+                    </button>
+                    <button type="button" (click)="eliminarRegistroAdmin(reg.id, $event)"
+                            class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                      Eliminar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="registrosOperativosArea.length === 0">
+                <td colspan="7" class="py-8 text-center text-xs text-slate-400">No hay registros para el filtro seleccionado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CALENDARIO LATERAL Y FILTROS -->
+      <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-slate-900 capitalize">{{ nombreMesAnioAdmin }}</h4>
+          <div class="flex items-center gap-1">
+            <button type="button" (click)="cambiarMesMiniAdmin(-1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" (click)="cambiarMesMiniAdmin(1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
+          <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px]">
+          <button *ngFor="let d of diasMiniCalendarioAdmin" type="button" (click)="seleccionarDiaMiniAdmin(d.fechaISO)"
+                  class="h-7 w-7 mx-auto rounded-full flex items-center justify-center transition-colors cursor-pointer"
+                  [ngClass]="adminCalFechaFiltro === d.fechaISO ? 'bg-[#0F9EDA] text-white font-bold' : d.esHoy ? 'border border-[#0F9EDA] text-[#0F9EDA] font-bold' : d.enMes ? 'text-slate-700 hover:bg-slate-100' : 'text-slate-300'">
+            {{ d.dia }}
+          </button>
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-500 uppercase">Filtrar Estado</span>
+            <button *ngIf="adminCalFechaFiltro || adminCalFiltroEstado !== 'Todos'" type="button" (click)="limpiarFiltrosCalAdmin()"
+                    class="text-[11px] font-bold text-[#0F9EDA] hover:underline cursor-pointer">Limpiar</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button *ngFor="let est of ['Todos', 'Completado', 'En Proceso', 'Programado']" type="button"
+                    (click)="adminCalFiltroEstado = est"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer"
+                    [ngClass]="adminCalFiltroEstado === est ? 'bg-cyan-50 border-cyan-200 text-[#0F9EDA]' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'">
+              {{ est }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 3: CLIENTES (MÁS CONSUMEN, MÁS COMPRAN, MÁS DEUDA)               -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'CLIENTES'">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-4 border-b border-slate-100">
+          <h3 class="text-sm font-extrabold text-slate-900">Clientes que Más Consumen y Compran</h3>
+        </div>
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-2.5 px-4">Cliente</th>
+              <th class="py-2.5 px-4 text-center">Compras</th>
+              <th class="py-2.5 px-4 text-right">Ticket Prom.</th>
+              <th class="py-2.5 px-4 text-right">Consumo Total</th>
+              <th class="py-2.5 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let c of clientesAnalytics.topConsumo; let i = index" [hidden]="eliminadosKeys.has('cli-top-' + i)" class="hover:bg-cyan-50/70/30">
+              <td class="py-2.5 px-4 font-bold text-slate-900">{{ c.nombre }}</td>
+              <td class="py-2.5 px-4 text-center font-semibold text-[#0F9EDA]">{{ c.comprasCant }}</td>
+              <td class="py-2.5 px-4 text-right font-mono text-slate-600">S/ {{ c.ticketPromedio | number:'1.2-2' }}</td>
+              <td class="py-2.5 px-4 text-right font-mono font-extrabold text-emerald-700">S/ {{ c.totalConsumo | number:'1.2-2' }}</td>
+              <td class="py-2.5 px-4 text-center relative">
+                <button type="button" (click)="toggleAdminFilaMenu('cli-top-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'cli-top-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin(c.nombre, [{label:'Compras', value:''+c.comprasCant}, {label:'Ticket Prom.', value:'S/ ' + c.ticketPromedio}, {label:'Consumo Total', value:'S/ ' + c.totalConsumo}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="verHistorialAdmin('CLIENTES', c.nombre, 'S/ ' + c.totalConsumo, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    Historial
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('cliente_' + c.nombre, [{label:'Cliente', value:c.nombre}, {label:'Compras', value:''+c.comprasCant}, {label:'Ticket Prom.', value:'S/ ' + c.ticketPromedio}, {label:'Consumo Total', value:'S/ ' + c.totalConsumo}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('cli-top-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-amber-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-4 border-b border-amber-100 bg-amber-50/40">
+          <h3 class="text-sm font-extrabold text-amber-900">Clientes con Mayor Deuda / Por Cobrar</h3>
+        </div>
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-2.5 px-4">Cliente</th>
+              <th class="py-2.5 px-4">Teléfono</th>
+              <th class="py-2.5 px-4 text-right">Deuda Pendiente</th>
+              <th class="py-2.5 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let c of clientesAnalytics.conDeuda; let i = index" [hidden]="eliminadosKeys.has('cli-deuda-' + i)" class="hover:bg-amber-50/30">
+              <td class="py-2.5 px-4 font-bold text-slate-900">{{ c.nombre }}</td>
+              <td class="py-2.5 px-4 text-slate-500">{{ c.telefono }}</td>
+              <td class="py-2.5 px-4 text-right font-mono font-extrabold text-rose-600">S/ {{ c.deuda | number:'1.2-2' }}</td>
+              <td class="py-2.5 px-4 text-center relative">
+                <button type="button" (click)="toggleAdminFilaMenu('cli-deuda-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'cli-deuda-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin(c.nombre, [{label:'Teléfono', value:c.telefono}, {label:'Deuda Pendiente', value:'S/ ' + c.deuda}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('deuda_' + c.nombre, [{label:'Cliente', value:c.nombre}, {label:'Telefono', value:c.telefono}, {label:'Deuda Pendiente', value:'S/ ' + c.deuda}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('cli-deuda-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 4: MASCOTAS (MÁS VIENEN, MÁS INSUMOS/GASTO, MALAS RESEÑAS)       -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'MASCOTAS'">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-4 border-b border-slate-100">
+          <h3 class="text-sm font-extrabold text-slate-900">Mascotas con Más Visitas y Mayor Gasto en Insumos</h3>
+        </div>
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-2.5 px-4">Mascota</th>
+              <th class="py-2.5 px-4 text-center">Visitas</th>
+              <th class="py-2.5 px-4 text-right">Insumos</th>
+              <th class="py-2.5 px-4 text-right">Gasto Total</th>
+              <th class="py-2.5 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let m of mascotasAnalytics.mayorGastoInsumos; let i = index" [hidden]="eliminadosKeys.has('mas-gas-' + i)" class="hover:bg-cyan-50/70/30">
+              <td class="py-2.5 px-4 font-bold text-slate-900">{{ m.nombre }}</td>
+              <td class="py-2.5 px-4 text-center font-bold text-[#0F9EDA]">{{ m.visitas }}</td>
+              <td class="py-2.5 px-4 text-right font-mono text-slate-700">S/ {{ m.gastoInsumos | number:'1.2-2' }}</td>
+              <td class="py-2.5 px-4 text-right font-mono font-extrabold text-emerald-700">S/ {{ m.gastoTotal | number:'1.2-2' }}</td>
+              <td class="py-2.5 px-4 text-center relative">
+                <button type="button" (click)="toggleAdminFilaMenu('mas-gas-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'mas-gas-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin(m.nombre, [{label:'Especie / Raza', value:m.especie + ' · ' + m.raza}, {label:'Visitas', value:''+m.visitas}, {label:'Insumos', value:'S/ ' + m.gastoInsumos}, {label:'Gasto Total', value:'S/ ' + m.gastoTotal}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="verHistorialAdmin('MASCOTAS', m.nombre, m.especie + ' · ' + m.raza, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    Historial
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('mascota_' + m.nombre, [{label:'Mascota', value:m.nombre}, {label:'Especie', value:m.especie}, {label:'Raza', value:m.raza}, {label:'Visitas', value:''+m.visitas}, {label:'Insumos', value:'S/ ' + m.gastoInsumos}, {label:'Gasto Total', value:'S/ ' + m.gastoTotal}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('mas-gas-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-rose-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-4 border-b border-rose-100 bg-rose-50/40">
+          <h3 class="text-sm font-extrabold text-rose-900">Mascotas / Tutores con Malas Reseñas o Incidencias</h3>
+        </div>
+        <div class="divide-y divide-slate-100">
+          <div *ngFor="let r of mascotasAnalytics.malasResenas; let i = index" [hidden]="eliminadosKeys.has('mas-res-' + i)" class="p-4 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-extrabold text-slate-900">{{ r.mascota }} <span class="text-slate-400 font-normal">({{ r.tutor }})</span></p>
+              <p class="text-[11px] font-semibold text-[#0F9EDA] mt-0.5">{{ r.area }}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 relative">
+              <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">
+                {{ r.puntaje }}
+              </span>
+              <button type="button" (click)="toggleAdminFilaMenu('mas-res-' + i, $event)"
+                      class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                <span>•••</span>
+                <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </button>
+              <div *ngIf="adminMenuFilaKey === 'mas-res-' + i" (click)="$event.stopPropagation()"
+                   class="absolute right-0 top-9 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                <button type="button" (click)="verRegistroAdmin(r.mascota + ' (' + r.tutor + ')', [{label:'Área', value:r.area}, {label:'Puntaje', value:r.puntaje}, {label:'Motivo', value:r.motivo}], $event)"
+                        class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                  <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                  Ver
+                </button>
+                <button type="button" (click)="descargarRegistroAdmin('incidencia_' + r.mascota, [{label:'Mascota', value:r.mascota}, {label:'Tutor', value:r.tutor}, {label:'Area', value:r.area}, {label:'Puntaje', value:r.puntaje}, {label:'Motivo', value:r.motivo}], $event)"
+                        class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                  <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                  Descargar
+                </button>
+                <button type="button" (click)="eliminarRegistroAdmin('mas-res-' + i, $event)"
+                        class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  Eliminar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 5: CAJA (CUADRE COMPLETO DÍA, SEMANA, MES Y AÑO + MOVIMIENTOS)   -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'CAJA'">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Cuadre Contable Comparativo (Día, Semana, Mes y Año)</h3>
+        </div>
+      </div>
+      <div class="overflow-x-auto overflow-y-visible">
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-3 px-4">Período</th>
+              <th class="py-3 px-4 text-right">Ingresos</th>
+              <th class="py-3 px-4 text-right">Egresos</th>
+              <th class="py-3 px-4 text-right">Neto Contable</th>
+              <th class="py-3 px-4 text-right">Efectivo</th>
+              <th class="py-3 px-4 text-right">POS / Tarjeta</th>
+              <th class="py-3 px-4 text-right">Yape / Digital</th>
+              <th class="py-3 px-4 text-right">Por Cobrar</th>
+              <th class="py-3 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let row of cajaContableAdmin.comparativo; let i = index"
+                [hidden]="eliminadosKeys.has('caja-comp-' + i)"
+                (click)="periodoActivo = row.key"
+                [ngClass]="periodoActivo === row.key ? 'bg-blue-50/50 font-semibold' : 'hover:bg-slate-50'"
+                class="cursor-pointer">
+              <td class="py-3 px-4 font-bold text-slate-900">{{ row.titulo }}</td>
+              <td class="py-3 px-4 text-right font-mono font-bold text-[#0F9EDA]">S/ {{ row.ingresos | number:'1.2-2' }}</td>
+              <td class="py-3 px-4 text-right font-mono text-rose-600">S/ {{ row.egresos | number:'1.2-2' }}</td>
+              <td class="py-3 px-4 text-right font-mono font-extrabold text-emerald-700">S/ {{ row.neto | number:'1.2-2' }}</td>
+              <td class="py-3 px-4 text-right font-mono">S/ {{ row.efectivo | number:'1.2-2' }}</td>
+              <td class="py-3 px-4 text-right font-mono">S/ {{ row.tarjeta | number:'1.2-2' }}</td>
+              <td class="py-3 px-4 text-right font-mono">S/ {{ row.digital | number:'1.2-2' }}</td>
+              <td class="py-3 px-4 text-right font-mono font-bold text-amber-700">S/ {{ row.porCobrar | number:'1.2-2' }}</td>
+              <td class="py-3 px-4 text-center relative" (click)="$event.stopPropagation()">
+                <button type="button" (click)="toggleAdminFilaMenu('caja-comp-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'caja-comp-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin('Cuadre: ' + row.titulo, [{label:'Ingresos', value:'S/ ' + row.ingresos}, {label:'Egresos', value:'S/ ' + row.egresos}, {label:'Neto', value:'S/ ' + row.neto}, {label:'Efectivo', value:'S/ ' + row.efectivo}, {label:'POS / Tarjeta', value:'S/ ' + row.tarjeta}, {label:'Yape / Digital', value:'S/ ' + row.digital}, {label:'Por Cobrar', value:'S/ ' + row.porCobrar}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('cuadre_' + row.titulo, [{label:'Periodo', value:row.titulo}, {label:'Ingresos', value:'S/ ' + row.ingresos}, {label:'Egresos', value:'S/ ' + row.egresos}, {label:'Neto', value:'S/ ' + row.neto}, {label:'Por Cobrar', value:'S/ ' + row.porCobrar}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('caja-comp-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+      <div class="px-5 py-4 border-b border-slate-100">
+        <h3 class="text-sm font-extrabold text-slate-900">Libro de Movimientos Contables</h3>
+      </div>
+      <div class="overflow-x-auto overflow-y-visible">
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-2.5 px-4">Hora</th>
+              <th class="py-2.5 px-4">Tipo</th>
+              <th class="py-2.5 px-4">Motivo</th>
+              <th class="py-2.5 px-4">Canal</th>
+              <th class="py-2.5 px-4">Responsable</th>
+              <th class="py-2.5 px-4 text-right">Monto</th>
+              <th class="py-2.5 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let m of counterState.movimientosCaja; let i = index" [hidden]="eliminadosKeys.has('caja-mov-' + i)" class="hover:bg-slate-50">
+              <td class="py-2.5 px-4 font-mono text-slate-500">{{ m.hora }}</td>
+              <td class="py-2.5 px-4">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                      [ngClass]="m.tipo === 'INGRESO' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'">
+                  {{ m.tipo }}
+                </span>
+              </td>
+              <td class="py-2.5 px-4 font-semibold text-slate-800">{{ m.motivo }}</td>
+              <td class="py-2.5 px-4 text-slate-600">{{ m.canal }}</td>
+              <td class="py-2.5 px-4 text-slate-500">{{ m.usuario }}</td>
+              <td class="py-2.5 px-4 text-right font-mono font-bold"
+                  [ngClass]="m.tipo === 'INGRESO' ? 'text-emerald-700' : 'text-rose-600'">
+                {{ m.tipo === 'INGRESO' ? '+' : '-' }} S/ {{ m.monto | number:'1.2-2' }}
+              </td>
+              <td class="py-2.5 px-4 text-center relative">
+                <button type="button" (click)="toggleAdminFilaMenu('caja-mov-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'caja-mov-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin(m.motivo, [{label:'Hora', value:m.hora}, {label:'Tipo', value:m.tipo}, {label:'Canal', value:m.canal}, {label:'Responsable', value:m.usuario}, {label:'Monto', value:'S/ ' + m.monto}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('movimiento_' + i, [{label:'Hora', value:m.hora}, {label:'Tipo', value:m.tipo}, {label:'Motivo', value:m.motivo}, {label:'Canal', value:m.canal}, {label:'Responsable', value:m.usuario}, {label:'Monto', value:'S/ ' + m.monto}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('caja-mov-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 6: SERVICIOS (MÁS GENERAN, MENOS GENERAN, SUGERENCIAS)           -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'SERVICIOS'">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-4 border-b border-slate-100">
+          <h3 class="text-sm font-extrabold text-slate-900">Servicios que Más Generan Ingresos</h3>
+        </div>
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-2.5 px-4">Servicio</th>
+              <th class="py-2.5 px-4 text-center">Atenciones</th>
+              <th class="py-2.5 px-4 text-right">Ingresos</th>
+              <th class="py-2.5 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let s of serviciosAnalytics.topIngresos; let i = index" [hidden]="eliminadosKeys.has('srv-top-' + i)" class="hover:bg-cyan-50/70/30">
+              <td class="py-2.5 px-4 font-bold text-slate-900">{{ s.nombre }}</td>
+              <td class="py-2.5 px-4 text-center font-semibold text-[#0F9EDA]">{{ s.demanda }}</td>
+              <td class="py-2.5 px-4 text-right font-mono font-extrabold text-emerald-700">S/ {{ s.ingresos | number:'1.2-2' }}</td>
+              <td class="py-2.5 px-4 text-center relative">
+                <button type="button" (click)="toggleAdminFilaMenu('srv-top-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'srv-top-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin(s.nombre, [{label:'Atenciones', value:''+s.demanda}, {label:'Ingresos', value:'S/ ' + s.ingresos}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('servicio_' + s.nombre, [{label:'Servicio', value:s.nombre}, {label:'Atenciones', value:''+s.demanda}, {label:'Ingresos', value:'S/ ' + s.ingresos}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('srv-top-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-4 border-b border-slate-100">
+          <h3 class="text-sm font-extrabold text-rose-800">Servicios con Menor Generación de Ingresos</h3>
+        </div>
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-2.5 px-4">Servicio</th>
+              <th class="py-2.5 px-4 text-center">Atenciones</th>
+              <th class="py-2.5 px-4 text-right">Ingresos</th>
+              <th class="py-2.5 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let s of serviciosAnalytics.menorIngreso; let i = index" [hidden]="eliminadosKeys.has('srv-low-' + i)" class="hover:bg-rose-50/30">
+              <td class="py-2.5 px-4 font-bold text-slate-900">{{ s.nombre }}</td>
+              <td class="py-2.5 px-4 text-center font-semibold text-slate-600">{{ s.demanda }}</td>
+              <td class="py-2.5 px-4 text-right font-mono font-bold text-rose-600">S/ {{ s.ingresos | number:'1.2-2' }}</td>
+              <td class="py-2.5 px-4 text-center relative">
+                <button type="button" (click)="toggleAdminFilaMenu('srv-low-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'srv-low-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin(s.nombre, [{label:'Atenciones', value:''+s.demanda}, {label:'Ingresos', value:'S/ ' + s.ingresos}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('servicio_bajo_' + s.nombre, [{label:'Servicio', value:s.nombre}, {label:'Atenciones', value:''+s.demanda}, {label:'Ingresos', value:'S/ ' + s.ingresos}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('srv-low-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-blue-200/80 shadow-xs p-5 space-y-3">
+      <h3 class="text-sm font-extrabold text-[#0F9EDA]">Sugerencias de Servicios Necesarios (Personal Médico y Counter)</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div *ngFor="let sug of serviciosAnalytics.sugerencias" class="p-4 rounded-xl bg-blue-50/50 border border-blue-100 space-y-1.5">
+          <span class="px-2 py-0.5 rounded-full bg-[#0F9EDA] text-white text-[10px] font-bold">{{ sug.area }}</span>
+          <p class="text-xs font-extrabold text-slate-900 pt-1">{{ sug.titulo }}</p>
+          <p class="text-xs text-slate-600">{{ sug.detalle }}</p>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 7: PRODUCTOS (MÁS RENTABLES, MENOR ROTACIÓN, SUGERENCIAS)        -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'PRODUCTOS'">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-4 border-b border-slate-100">
+          <h3 class="text-sm font-extrabold text-slate-900">Productos que Más Ingresos Generan</h3>
+        </div>
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-2.5 px-4">Producto</th>
+              <th class="py-2.5 px-4 text-center">Unidades</th>
+              <th class="py-2.5 px-4 text-right">Ingresos</th>
+              <th class="py-2.5 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let p of productosAnalytics.topProductos; let i = index" [hidden]="eliminadosKeys.has('prd-top-' + i)" class="hover:bg-cyan-50/70/30">
+              <td class="py-2.5 px-4 font-bold text-slate-900">{{ p.nombre }}</td>
+              <td class="py-2.5 px-4 text-center font-semibold text-[#0F9EDA]">{{ p.unidades }}</td>
+              <td class="py-2.5 px-4 text-right font-mono font-extrabold text-emerald-700">S/ {{ p.ingresos | number:'1.2-2' }}</td>
+              <td class="py-2.5 px-4 text-center relative">
+                <button type="button" (click)="toggleAdminFilaMenu('prd-top-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'prd-top-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin(p.nombre, [{label:'Categoría', value:p.categoria}, {label:'Stock', value:''+p.stock}, {label:'Unidades', value:''+p.unidades}, {label:'Ingresos', value:'S/ ' + p.ingresos}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('producto_' + p.nombre, [{label:'Producto', value:p.nombre}, {label:'Categoria', value:p.categoria}, {label:'Stock', value:''+p.stock}, {label:'Unidades', value:''+p.unidades}, {label:'Ingresos', value:'S/ ' + p.ingresos}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('prd-top-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-4 border-b border-slate-100">
+          <h3 class="text-sm font-extrabold text-rose-800">Productos con Menor Rotación / Bajo Ingreso</h3>
+        </div>
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-2.5 px-4">Producto</th>
+              <th class="py-2.5 px-4 text-center">Unidades</th>
+              <th class="py-2.5 px-4 text-right">Ingresos</th>
+              <th class="py-2.5 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let p of productosAnalytics.menorRotacion; let i = index" [hidden]="eliminadosKeys.has('prd-low-' + i)" class="hover:bg-rose-50/30">
+              <td class="py-2.5 px-4 font-bold text-slate-900">{{ p.nombre }}</td>
+              <td class="py-2.5 px-4 text-center font-semibold text-slate-600">{{ p.unidades }}</td>
+              <td class="py-2.5 px-4 text-right font-mono font-bold text-rose-600">S/ {{ p.ingresos | number:'1.2-2' }}</td>
+              <td class="py-2.5 px-4 text-center relative">
+                <button type="button" (click)="toggleAdminFilaMenu('prd-low-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'prd-low-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin(p.nombre, [{label:'Categoría', value:p.categoria}, {label:'Stock', value:''+p.stock}, {label:'Unidades', value:''+p.unidades}, {label:'Ingresos', value:'S/ ' + p.ingresos}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('producto_bajo_' + p.nombre, [{label:'Producto', value:p.nombre}, {label:'Categoria', value:p.categoria}, {label:'Stock', value:''+p.stock}, {label:'Unidades', value:''+p.unidades}, {label:'Ingresos', value:'S/ ' + p.ingresos}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('prd-low-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-blue-200/80 shadow-xs p-5 space-y-3">
+      <h3 class="text-sm font-extrabold text-[#0F9EDA]">Sugerencias de Compra y Reposición (Personal Médico y Counter)</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div *ngFor="let sug of productosAnalytics.sugerencias" class="p-4 rounded-xl bg-blue-50/50 border border-blue-100 space-y-1.5">
+          <span class="px-2 py-0.5 rounded-full bg-[#0F9EDA] text-white text-[10px] font-bold">{{ sug.area }}</span>
+          <p class="text-xs font-extrabold text-slate-900 pt-1">{{ sug.producto }}</p>
+          <p class="text-xs text-slate-600">{{ sug.detalle }}</p>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 8: PERSONAL (MARCA ENTRADA/SALIDA, GANANCIA E INFORMACIÓN)       -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'PERSONAL'">
+
+    <!-- Sub-pestañas de Personal -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-2 inline-flex flex-wrap items-center gap-1.5">
+      <button type="button" (click)="personalSubTab = 'ASISTENCIA'"
+              [ngClass]="personalSubTab === 'ASISTENCIA' ? 'bg-[#0F9EDA] text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100 font-semibold'"
+              class="px-4 py-2 rounded-xl text-xs cursor-pointer transition">
+        Marca Entrada / Salida (Auditoría)
+      </button>
+      <button type="button" (click)="personalSubTab = 'GANANCIA'"
+              [ngClass]="personalSubTab === 'GANANCIA' ? 'bg-[#0F9EDA] text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100 font-semibold'"
+              class="px-4 py-2 rounded-xl text-xs cursor-pointer transition">
+        Ganancia por Área y Sueldos
+      </button>
+      <button type="button" (click)="personalSubTab = 'INFORMACION'"
+              [ngClass]="personalSubTab === 'INFORMACION' ? 'bg-[#0F9EDA] text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100 font-semibold'"
+              class="px-4 py-2 rounded-xl text-xs cursor-pointer transition">
+        Información del Trabajador
+      </button>
+    </div>
+
+    <!-- 8.1 MARCA ENTRADA / SALIDA (AUDITORÍA DE LOGIN, IP Y TIEMPO ACTIVO) -->
+    <div *ngIf="personalSubTab === 'ASISTENCIA'" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Auditoría de Ingresos, IP y Tiempo Activo</h3>
+        </div>
+      </div>
+      <div class="overflow-x-auto overflow-y-visible">
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-3 px-4">Trabajador</th>
+              <th class="py-3 px-4">Hora Entrada / Login</th>
+              <th class="py-3 px-4">Hora Salida</th>
+              <th class="py-3 px-4">Dirección IP</th>
+              <th class="py-3 px-4 text-center">Tiempo Activo</th>
+              <th class="py-3 px-4 text-center">Estado</th>
+              <th class="py-3 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let e of personalAnalytics.empleados; let i = index" [hidden]="eliminadosKeys.has('per-asis-' + i)" class="hover:bg-cyan-50/70/30">
+              <td class="py-3 px-4 font-bold text-slate-900">{{ e.nombre }}</td>
+              <td class="py-3 px-4 font-mono font-semibold text-[#0F9EDA]">{{ e.ultimoLogin }}</td>
+              <td class="py-3 px-4 font-mono text-slate-600">{{ e.horaSalida }}</td>
+              <td class="py-3 px-4 font-mono text-slate-700">{{ extractIp(e.donde) }}</td>
+              <td class="py-3 px-4 text-center font-mono font-extrabold text-slate-900">{{ e.tiempoActivo }}</td>
+              <td class="py-3 px-4 text-center">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold"
+                      [ngClass]="e.estado === 'Turno cerrado' ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'">
+                  {{ e.estado }}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-center relative">
+                <button type="button" (click)="toggleAdminFilaMenu('per-asis-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'per-asis-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin(e.nombre, [{label:'Cargo', value:e.cargo}, {label:'Entrada', value:e.ultimoLogin}, {label:'Salida', value:e.horaSalida}, {label:'Dirección IP', value:extractIp(e.donde)}, {label:'Tiempo Activo', value:e.tiempoActivo}, {label:'Estado', value:e.estado}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="verHistorialAdmin('PERSONAL', e.nombre, extractIp(e.donde), $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    Historial
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('asistencia_' + e.nombre, [{label:'Trabajador', value:e.nombre}, {label:'Entrada', value:e.ultimoLogin}, {label:'Salida', value:e.horaSalida}, {label:'IP', value:extractIp(e.donde)}, {label:'Tiempo Activo', value:e.tiempoActivo}, {label:'Estado', value:e.estado}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('per-asis-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 8.2 GANANCIA POR PERSONAL (EVALUACIÓN PARA AUMENTO DE SUELDO) -->
+    <div *ngIf="personalSubTab === 'GANANCIA'" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+      <div class="px-5 py-4 border-b border-slate-100">
+        <h3 class="text-sm font-extrabold text-slate-900">Ganancias Generadas por Trabajador ({{ etiquetaPeriodo }})</h3>
+      </div>
+      <div class="overflow-x-auto overflow-y-visible">
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-3 px-4">Trabajador</th>
+              <th class="py-3 px-4">Área</th>
+              <th class="py-3 px-4 text-right">Sueldo Base</th>
+              <th class="py-3 px-4 text-right">Meta Período</th>
+              <th class="py-3 px-4 text-right">Ganancia Generada</th>
+              <th class="py-3 px-4 text-center">Cumplimiento</th>
+              <th class="py-3 px-4 text-right">Evaluación Sueldo</th>
+              <th class="py-3 px-4 text-center">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let e of personalAnalytics.empleados; let i = index" [hidden]="eliminadosKeys.has('per-gan-' + i)" class="hover:bg-cyan-50/70/30">
+              <td class="py-3 px-4 font-bold text-slate-900">{{ e.nombre }}</td>
+              <td class="py-3 px-4 text-slate-600">{{ e.area }}</td>
+              <td class="py-3 px-4 text-right font-mono text-slate-700">S/ {{ e.sueldoBase | number:'1.2-2' }}</td>
+              <td class="py-3 px-4 text-right font-mono text-slate-500">S/ {{ e.metaPeriodo | number:'1.2-2' }}</td>
+              <td class="py-3 px-4 text-right font-mono font-extrabold text-[#0F9EDA]">S/ {{ e.gananciaGenerada | number:'1.2-2' }}</td>
+              <td class="py-3 px-4 text-center font-extrabold"
+                  [ngClass]="e.cumplimiento >= 105 ? 'text-emerald-700' : 'text-amber-600'">
+                {{ e.cumplimiento }}%
+              </td>
+              <td class="py-3 px-4 text-right">
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold"
+                      [ngClass]="e.cumplimiento >= 120 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (e.cumplimiento >= 105 ? 'bg-blue-50 text-[#0F9EDA] border border-blue-200' : 'bg-slate-100 text-slate-600')">
+                  {{ e.recomendacion }}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-center relative">
+                <button type="button" (click)="toggleAdminFilaMenu('per-gan-' + i, $event)"
+                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <span>•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="adminMenuFilaKey === 'per-gan-' + i" (click)="$event.stopPropagation()"
+                     class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                  <button type="button" (click)="verRegistroAdmin(e.nombre, [{label:'Área', value:e.area}, {label:'Sueldo Base', value:'S/ ' + e.sueldoBase}, {label:'Meta', value:'S/ ' + e.metaPeriodo}, {label:'Ganancia Generada', value:'S/ ' + e.gananciaGenerada}, {label:'Cumplimiento', value:e.cumplimiento + '%'}, {label:'Evaluación', value:e.recomendacion}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Ver
+                  </button>
+                  <button type="button" (click)="descargarRegistroAdmin('ganancia_' + e.nombre, [{label:'Trabajador', value:e.nombre}, {label:'Area', value:e.area}, {label:'Sueldo Base', value:'S/ ' + e.sueldoBase}, {label:'Ganancia', value:'S/ ' + e.gananciaGenerada}, {label:'Cumplimiento', value:e.cumplimiento + '%'}], $event)"
+                          class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Descargar
+                  </button>
+                  <button type="button" (click)="eliminarRegistroAdmin('per-gan-' + i, $event)"
+                          class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 8.3 INFORMACIÓN PERSONAL DEL TRABAJADOR (ESTILO CLIENTES) -->
+    <div *ngIf="personalSubTab === 'INFORMACION'" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+      <div class="px-5 py-4 border-b border-slate-100">
+        <h3 class="text-sm font-extrabold text-slate-900">Directorio e Información del Personal</h3>
+      </div>
+      <div class="overflow-visible">
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+              <th class="py-3 px-4">Nombre</th>
+              <th class="py-3 px-4">DNI</th>
+              <th class="py-3 px-4">Teléfono</th>
+              <th class="py-3 px-4">Dirección</th>
+              <th class="py-3 px-4">Ingreso</th>
+              <th class="py-3 px-4 text-right pr-5">Opciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let e of personalAnalytics.empleados; let i = index" [hidden]="eliminadosKeys.has('per-info-' + i)" class="hover:bg-cyan-50/30">
+              <td class="py-3 px-4 font-bold text-slate-900">{{ e.nombre }}</td>
+              <td class="py-3 px-4 font-mono text-slate-700">{{ e.dni }}</td>
+              <td class="py-3 px-4 font-mono text-slate-700">{{ e.telefono }}</td>
+              <td class="py-3 px-4 text-slate-600">{{ e.direccion }} ({{ e.distrito }})</td>
+              <td class="py-3 px-4 font-mono text-slate-500">{{ e.fechaIngreso }}</td>
+              <td class="py-3.5 px-3 text-right whitespace-nowrap pr-4 relative" (click)="$event.stopPropagation()">
+                <button
+                  type="button"
+                  (click)="menuOpcionesPersonalDni = menuOpcionesPersonalDni === e.dni ? null : e.dni"
+                  class="p-1 px-2 rounded-lg bg-slate-50 hover:bg-slate-200/70 text-slate-600 font-bold transition flex items-center gap-1 ml-auto cursor-pointer border border-slate-200">
+                  <span class="text-xs">•••</span>
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div *ngIf="menuOpcionesPersonalDni === e.dni"
+                     class="absolute right-3 mt-1 w-40 bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-1.5 space-y-0.5 text-xs text-left animate-in fade-in">
+                  <button
+                    type="button"
+                    (click)="trabajadorSeleccionado = e; menuOpcionesPersonalDni = null"
+                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    <span>Ver</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="menuOpcionesPersonalDni = null; verHistorialAdmin('PERSONAL', e.nombre, extractIp(e.donde), $event)"
+                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>Historial</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="menuOpcionesPersonalDni = null; descargarRegistroAdmin('personal_' + e.dni, [{label:'Nombre', value:e.nombre}, {label:'Cargo', value:e.cargo}, {label:'DNI', value:e.dni}, {label:'Telefono', value:e.telefono}, {label:'Direccion', value:e.direccion + ' (' + e.distrito + ')'}, {label:'Ingreso', value:e.fechaIngreso}], $event)"
+                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    <span>Descargar</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="menuOpcionesPersonalDni = null; eliminarRegistroAdmin('per-info-' + i, $event)"
+                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-medium">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    <span>Eliminar</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MODAL FICHA COMPLETA DEL TRABAJADOR -->
+    <div *ngIf="trabajadorSeleccionado" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+        <div class="bg-gradient-to-r from-[#0D8CC1] to-[#38BDF8] px-5 py-4 text-white flex items-center justify-between">
+          <div>
+            <h4 class="text-base font-extrabold">{{ trabajadorSeleccionado.nombre }}</h4>
+            <p class="text-xs text-blue-100">{{ trabajadorSeleccionado.cargo }} · {{ trabajadorSeleccionado.area }}</p>
+          </div>
+          <button type="button" (click)="trabajadorSeleccionado = null"
+                  class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer">
+            Cerrar
+          </button>
+        </div>
+        <div class="p-5 grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">DNI</span>
+            <strong class="text-slate-900 font-mono">{{ trabajadorSeleccionado.dni }}</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Teléfono Principal</span>
+            <strong class="text-slate-900 font-mono">{{ trabajadorSeleccionado.telefono }}</strong>
+          </div>
+          <div class="col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Teléfono de Emergencia</span>
+            <strong class="text-slate-900">{{ trabajadorSeleccionado.telefonoEmergencia }}</strong>
+          </div>
+          <div class="col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Correo Electrónico</span>
+            <strong class="text-slate-900">{{ trabajadorSeleccionado.correo }}</strong>
+          </div>
+          <div class="col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Dirección</span>
+            <strong class="text-slate-900">{{ trabajadorSeleccionado.direccion }}, {{ trabajadorSeleccionado.distrito }}</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Fecha de Ingreso</span>
+            <strong class="text-slate-900 font-mono">{{ trabajadorSeleccionado.fechaIngreso }}</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-blue-50 border border-blue-200">
+            <span class="text-[10px] font-bold uppercase text-[#0F9EDA] block">Sueldo Base Actual</span>
+            <strong class="text-[#0F9EDA] font-mono">S/ {{ trabajadorSeleccionado.sueldoBase | number:'1.2-2' }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </ng-container>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 9: GROOMING (FINANZAS Y RENDIMIENTO DEL ÁREA)                    -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'GROOMING'">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+      <h3 class="text-sm font-extrabold text-slate-900">Desglose de Ingresos Grooming ({{ etiquetaPeriodo }})</h3>
+      <div class="space-y-3">
+        <div *ngFor="let g of groomingAnalytics.desglose" class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700">{{ g.nombre }} <span class="text-slate-400 font-normal">• {{ g.servicios }} servicios</span></span>
+            <span class="font-extrabold text-[#0F9EDA]">S/ {{ g.ingresos | number:'1.2-2' }} ({{ g.pct }}%)</span>
+          </div>
+          <div class="w-full h-6 rounded-xl bg-slate-100 overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-[#0D8CC1] to-[#38BDF8] rounded-xl" [style.width.%]="g.pct"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LISTA OPERATIVA + CALENDARIO LATERAL -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div class="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">Agenda y Servicios de Grooming</h3>
+          <span class="text-xs font-bold text-slate-400">{{ registrosOperativosArea.length }} registros</span>
+        </div>
+        <div class="overflow-x-auto overflow-y-visible">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+                <th class="py-2.5 px-4">Hora</th>
+                <th class="py-2.5 px-4">Servicio / Mascota</th>
+                <th class="py-2.5 px-4">Tutor</th>
+                <th class="py-2.5 px-4">Estilista</th>
+                <th class="py-2.5 px-4">Estado</th>
+                <th class="py-2.5 px-4 text-right">Importe</th>
+                <th class="py-2.5 px-4 text-center">Opciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr *ngFor="let reg of registrosOperativosArea" class="hover:bg-slate-50/80">
+                <td class="py-2.5 px-4 font-bold text-[#0F9EDA]">{{ reg.hora }}</td>
+                <td class="py-2.5 px-4 font-bold text-slate-900">{{ reg.titulo }}</td>
+                <td class="py-2.5 px-4 text-slate-600">{{ reg.cliente }}</td>
+                <td class="py-2.5 px-4 text-slate-600">{{ reg.responsable }}</td>
+                <td class="py-2.5 px-4">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                        [ngClass]="reg.estado === 'Completado' ? 'bg-emerald-50 text-emerald-700' : reg.estado === 'En Proceso' ? 'bg-cyan-50 text-[#0F9EDA]' : 'bg-amber-50 text-amber-700'">
+                    {{ reg.estado }}
+                  </span>
+                </td>
+                <td class="py-2.5 px-4 text-right font-mono font-bold text-slate-800">{{ formatearMoneda(reg.monto) }}</td>
+                <td class="py-2.5 px-4 text-center relative">
+                  <button type="button" (click)="toggleAdminFilaMenu(reg.id, $event)"
+                          class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <span>•••</span>
+                    <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                  </button>
+                  <div *ngIf="adminMenuFilaKey === reg.id" (click)="$event.stopPropagation()"
+                       class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                    <button type="button" (click)="verRegistroAdmin(reg.titulo, [{label:'Fecha', value:reg.fecha}, {label:'Hora', value:reg.hora}, {label:'Tutor', value:reg.cliente}, {label:'Estilista', value:reg.responsable}, {label:'Estado', value:reg.estado}, {label:'Importe', value:formatearMoneda(reg.monto)}], $event)"
+                            class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                      Ver
+                    </button>
+                    <button type="button" (click)="descargarRegistroAdmin(reg.id, [{label:'Fecha', value:reg.fecha}, {label:'Hora', value:reg.hora}, {label:'Servicio', value:reg.titulo}, {label:'Tutor', value:reg.cliente}, {label:'Estilista', value:reg.responsable}, {label:'Estado', value:reg.estado}, {label:'Importe', value:formatearMoneda(reg.monto)}], $event)"
+                            class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                      Descargar
+                    </button>
+                    <button type="button" (click)="eliminarRegistroAdmin(reg.id, $event)"
+                            class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                      Eliminar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="registrosOperativosArea.length === 0">
+                <td colspan="7" class="py-8 text-center text-xs text-slate-400">No hay registros para el filtro seleccionado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CALENDARIO LATERAL Y FILTROS -->
+      <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-slate-900 capitalize">{{ nombreMesAnioAdmin }}</h4>
+          <div class="flex items-center gap-1">
+            <button type="button" (click)="cambiarMesMiniAdmin(-1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" (click)="cambiarMesMiniAdmin(1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
+          <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px]">
+          <button *ngFor="let d of diasMiniCalendarioAdmin" type="button" (click)="seleccionarDiaMiniAdmin(d.fechaISO)"
+                  class="h-7 w-7 mx-auto rounded-full flex items-center justify-center transition-colors cursor-pointer"
+                  [ngClass]="adminCalFechaFiltro === d.fechaISO ? 'bg-[#0F9EDA] text-white font-bold' : d.esHoy ? 'border border-[#0F9EDA] text-[#0F9EDA] font-bold' : d.enMes ? 'text-slate-700 hover:bg-slate-100' : 'text-slate-300'">
+            {{ d.dia }}
+          </button>
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-500 uppercase">Filtrar Estado</span>
+            <button *ngIf="adminCalFechaFiltro || adminCalFiltroEstado !== 'Todos'" type="button" (click)="limpiarFiltrosCalAdmin()"
+                    class="text-[11px] font-bold text-[#0F9EDA] hover:underline cursor-pointer">Limpiar</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button *ngFor="let est of ['Todos', 'Completado', 'En Proceso', 'Programado']" type="button"
+                    (click)="adminCalFiltroEstado = est"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer"
+                    [ngClass]="adminCalFiltroEstado === est ? 'bg-cyan-50 border-cyan-200 text-[#0F9EDA]' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'">
+              {{ est }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 10: MOVILIDAD (FINANZAS Y RENDIMIENTO DE PET TAXI)               -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'MOVILIDAD'">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+      <h3 class="text-sm font-extrabold text-slate-900">Desglose de Recaudación Movilidad ({{ etiquetaPeriodo }})</h3>
+      <div class="space-y-3">
+        <div *ngFor="let m of movilidadAnalytics.desglose" class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700">{{ m.nombre }} <span class="text-slate-400 font-normal">• {{ m.viajes }} traslados</span></span>
+            <span class="font-extrabold text-[#0F9EDA]">S/ {{ m.ingresos | number:'1.2-2' }} ({{ m.pct }}%)</span>
+          </div>
+          <div class="w-full h-6 rounded-xl bg-slate-100 overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-[#0D8CC1] to-[#38BDF8] rounded-xl" [style.width.%]="m.pct"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LISTA OPERATIVA + CALENDARIO LATERAL -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div class="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">Rutas y Traslados de Movilidad</h3>
+          <span class="text-xs font-bold text-slate-400">{{ registrosOperativosArea.length }} registros</span>
+        </div>
+        <div class="overflow-x-auto overflow-y-visible">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
+                <th class="py-2.5 px-4">Hora</th>
+                <th class="py-2.5 px-4">Ruta / Distrito</th>
+                <th class="py-2.5 px-4">Tutor</th>
+                <th class="py-2.5 px-4">Chofer</th>
+                <th class="py-2.5 px-4">Estado</th>
+                <th class="py-2.5 px-4 text-right">Importe</th>
+                <th class="py-2.5 px-4 text-center">Opciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr *ngFor="let reg of registrosOperativosArea" class="hover:bg-slate-50/80">
+                <td class="py-2.5 px-4 font-bold text-[#0F9EDA]">{{ reg.hora }}</td>
+                <td class="py-2.5 px-4 font-bold text-slate-900">{{ reg.titulo }}</td>
+                <td class="py-2.5 px-4 text-slate-600">{{ reg.cliente }}</td>
+                <td class="py-2.5 px-4 text-slate-600">{{ reg.responsable }}</td>
+                <td class="py-2.5 px-4">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                        [ngClass]="reg.estado === 'Completado' ? 'bg-emerald-50 text-emerald-700' : reg.estado === 'En Proceso' ? 'bg-cyan-50 text-[#0F9EDA]' : 'bg-amber-50 text-amber-700'">
+                    {{ reg.estado }}
+                  </span>
+                </td>
+                <td class="py-2.5 px-4 text-right font-mono font-bold text-slate-800">{{ formatearMoneda(reg.monto) }}</td>
+                <td class="py-2.5 px-4 text-center relative">
+                  <button type="button" (click)="toggleAdminFilaMenu(reg.id, $event)"
+                          class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <span>•••</span>
+                    <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                  </button>
+                  <div *ngIf="adminMenuFilaKey === reg.id" (click)="$event.stopPropagation()"
+                       class="absolute right-4 top-10 w-36 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-40 text-left">
+                    <button type="button" (click)="verRegistroAdmin(reg.titulo, [{label:'Fecha', value:reg.fecha}, {label:'Hora', value:reg.hora}, {label:'Tutor', value:reg.cliente}, {label:'Chofer', value:reg.responsable}, {label:'Estado', value:reg.estado}, {label:'Importe', value:formatearMoneda(reg.monto)}], $event)"
+                            class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                      Ver
+                    </button>
+                    <button type="button" (click)="descargarRegistroAdmin(reg.id, [{label:'Fecha', value:reg.fecha}, {label:'Hora', value:reg.hora}, {label:'Ruta', value:reg.titulo}, {label:'Tutor', value:reg.cliente}, {label:'Chofer', value:reg.responsable}, {label:'Estado', value:reg.estado}, {label:'Importe', value:formatearMoneda(reg.monto)}], $event)"
+                            class="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                      Descargar
+                    </button>
+                    <button type="button" (click)="eliminarRegistroAdmin(reg.id, $event)"
+                            class="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                      <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                      Eliminar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="registrosOperativosArea.length === 0">
+                <td colspan="7" class="py-8 text-center text-xs text-slate-400">No hay registros para el filtro seleccionado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CALENDARIO LATERAL Y FILTROS -->
+      <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-slate-900 capitalize">{{ nombreMesAnioAdmin }}</h4>
+          <div class="flex items-center gap-1">
+            <button type="button" (click)="cambiarMesMiniAdmin(-1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" (click)="cambiarMesMiniAdmin(1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
+          <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px]">
+          <button *ngFor="let d of diasMiniCalendarioAdmin" type="button" (click)="seleccionarDiaMiniAdmin(d.fechaISO)"
+                  class="h-7 w-7 mx-auto rounded-full flex items-center justify-center transition-colors cursor-pointer"
+                  [ngClass]="adminCalFechaFiltro === d.fechaISO ? 'bg-[#0F9EDA] text-white font-bold' : d.esHoy ? 'border border-[#0F9EDA] text-[#0F9EDA] font-bold' : d.enMes ? 'text-slate-700 hover:bg-slate-100' : 'text-slate-300'">
+            {{ d.dia }}
+          </button>
+        </div>
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-500 uppercase">Filtrar Estado</span>
+            <button *ngIf="adminCalFechaFiltro || adminCalFiltroEstado !== 'Todos'" type="button" (click)="limpiarFiltrosCalAdmin()"
+                    class="text-[11px] font-bold text-[#0F9EDA] hover:underline cursor-pointer">Limpiar</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button *ngFor="let est of ['Todos', 'Completado', 'En Proceso', 'Programado']" type="button"
+                    (click)="adminCalFiltroEstado = est"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer"
+                    [ngClass]="adminCalFiltroEstado === est ? 'bg-cyan-50 border-cyan-200 text-[#0F9EDA]' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'">
+              {{ est }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ====================================================================== -->
+  <!-- VISTA 11: SUGERENCIAS DE LAS 4 ÁREAS AL ADMINISTRADOR                  -->
+  <!-- ====================================================================== -->
+  <ng-container *ngIf="areaActiva === 'SUGERENCIAS'">
+    <app-panel-sugerencias [esAdmin]="true"></app-panel-sugerencias>
+  </ng-container>
+
+  <!-- MODAL GENÉRICO DE DETALLE ADMIN (BOTÓN VER) -->
+  <div *ngIf="adminDetalleModal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" (click)="adminDetalleModal = null">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full overflow-hidden" (click)="$event.stopPropagation()">
+      <div class="bg-gradient-to-r from-[#0D8CC1] to-[#38BDF8] px-5 py-3.5 text-white flex items-center justify-between">
+        <h4 class="text-sm font-extrabold truncate pr-2">{{ adminDetalleModal.titulo }}</h4>
+        <button type="button" (click)="adminDetalleModal = null" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer">Cerrar</button>
+      </div>
+      <div class="p-5 grid grid-cols-1 gap-2.5 text-xs">
+        <div *ngFor="let det of adminDetalleModal.detalles" class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3">
+          <span class="text-[11px] font-bold uppercase text-slate-400">{{ det.label }}</span>
+          <strong class="text-slate-900 text-right">{{ det.value }}</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL GENÉRICO DE HISTORIAL ADMIN -->
+  <div *ngIf="adminHistorialModal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" (click)="adminHistorialModal = null">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full overflow-hidden" (click)="$event.stopPropagation()">
+      <div class="bg-gradient-to-r from-[#0D8CC1] to-[#38BDF8] px-5 py-3.5 text-white flex items-center justify-between">
+        <h4 class="text-sm font-extrabold truncate pr-2">{{ adminHistorialModal.titulo }}</h4>
+        <button type="button" (click)="adminHistorialModal = null" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer">Cerrar</button>
+      </div>
+      <div class="p-5 space-y-2.5 text-xs max-h-96 overflow-y-auto">
+        <div *ngFor="let ev of adminHistorialModal.eventos" class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-0.5">
+          <div class="flex items-center justify-between gap-2">
+            <strong class="text-slate-900">{{ ev.accion }}</strong>
+            <span class="text-[11px] font-mono text-[#0F9EDA] font-bold">{{ ev.fecha }}</span>
+          </div>
+          <p class="text-slate-600">{{ ev.detalle }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>

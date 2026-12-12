@@ -1,0 +1,732 @@
+<div *ngIf="!mascotaSeleccionada" class="space-y-4 animate-in fade-in duration-150" (click)="closeAllDropdowns()">
+
+  <!-- ======================================================== -->
+  <!-- ENCABEZADO UNIFICADO ESTILO SALA DE ESPERA               -->
+  <!-- ======================================================== -->
+  <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+      <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{{ modoHistoriasDia ? 'Historias del Día' : 'Mascotas' }}</h1>
+      <span class="text-xs text-slate-400">• {{ modoHistoriasDia ? 'Pacientes Atendidos & Historia Clínica' : 'Registro General de Pacientes' }}</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button 
+        *ngIf="!modoGrooming"
+        type="button" 
+        (click)="modoHistoriasDia ? abrirNuevaHistoriaClinica() : abrirModalNuevaMascota()"
+        class="bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5">
+        <span class="text-sm font-extrabold">+</span>
+        <span>Nuevo</span>
+      </button>
+      <span *ngIf="modoGrooming" class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-100">
+        {{ counterState.mascotas.length + ' mascotas en sistema' }}
+      </span>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- BARRA DE ACCIONES SUPERIOR (VETPRAXIS EXACTO)            -->
+  <!-- ======================================================== -->
+  <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+    
+    <!-- Búsqueda y Filtros Izquierda -->
+    <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
+      
+      <!-- Input Buscar con Lupa -->
+      <div class="relative flex-1 sm:w-64 max-w-sm">
+        <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input 
+          type="text" 
+          [(ngModel)]="mascotasSearchQuery" 
+          (ngModelChange)="mascotasCurrentPage = 1"
+          placeholder="Buscar..."
+          class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+      </div>
+
+      <!-- Botón Más Filtros Dropdown -->
+      <div class="relative">
+        <button 
+          type="button" 
+          (click)="$event.stopPropagation(); showFiltrosDropdown = !showFiltrosDropdown; showAgruparDropdown = false; showExportarDropdown = false; showOpcionesDropdown = false"
+          [ngClass]="(filtroEspecie !== 'TODAS' || filtroGenero !== 'TODOS' || filtroEstado !== 'TODOS') ? 'bg-cyan-50 text-[#0F9EDA] border-[#0F9EDA]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+          class="px-3.5 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span>Más filtros</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <!-- Menú Flotante Filtros -->
+        <div *ngIf="showFiltrosDropdown" 
+             (click)="$event.stopPropagation()"
+             class="absolute left-0 mt-1.5 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in duration-100">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Especie</label>
+            <select [(ngModel)]="filtroEspecie" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+              <option value="TODAS">Todas las especies</option>
+              <option value="CANINO">Canino</option>
+              <option value="FELINO">Felino</option>
+              <option value="OTRO">Otro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Género</label>
+            <select [(ngModel)]="filtroGenero" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+              <option value="TODOS">Todos los géneros</option>
+              <option value="Hembra">Hembra</option>
+              <option value="Macho">Macho</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Estado</label>
+            <select [(ngModel)]="filtroEstado" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+              <option value="TODOS">Todos los estados</option>
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+          <div class="flex gap-2 pt-1 border-t border-slate-100">
+            <button (click)="limpiarFiltros()" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-lg transition">
+              Restablecer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botón Limpiar Filtros (Borrador / Eraser) -->
+      <button 
+        type="button" 
+        (click)="limpiarFiltros()"
+        title="Limpiar filtros"
+        class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      </button>
+
+      <!-- Botón Recargar Datos (Refresh) -->
+      <button 
+        type="button" 
+        (click)="recargarDatos()"
+        title="Recargar datos"
+        class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Acciones Derecha (Exportar, Opciones) -->
+    <div class="flex items-center gap-2">
+
+      <!-- Botón Exportar Dropdown (Screenshot 2) -->
+      <div class="relative">
+        <button 
+          type="button" 
+          (click)="$event.stopPropagation(); showExportarDropdown = !showExportarDropdown; showFiltrosDropdown = false; showAgruparDropdown = false; showOpcionesDropdown = false"
+          class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Exportar</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <!-- Menú Exportar (Screenshot 2) -->
+        <div *ngIf="showExportarDropdown" 
+             (click)="$event.stopPropagation()"
+             class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30 space-y-1 text-xs animate-in fade-in">
+          <button (click)="exportar('PDF')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-cyan-50 hover:text-[#0F9EDA] transition font-medium flex items-center gap-2">
+            <svg class="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+            <span>Exportar PDF</span>
+          </button>
+          <button (click)="exportar('EXCEL')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-cyan-50 hover:text-[#0F9EDA] transition font-medium flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+            <span>Exportar Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Botón Opciones Dropdown (Screenshot 3) -->
+      <div class="relative">
+        <button 
+          type="button" 
+          (click)="$event.stopPropagation(); showOpcionesDropdown = !showOpcionesDropdown; showFiltrosDropdown = false; showAgruparDropdown = false; showExportarDropdown = false"
+          class="px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+          </svg>
+          <span>Opciones</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <!-- Menú Opciones (Screenshot 3) -->
+        <div *ngIf="showOpcionesDropdown" 
+             (click)="$event.stopPropagation()"
+             class="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30 space-y-1 text-xs animate-in fade-in">
+          <button (click)="abrirOpcionesTabla('columnas')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium flex items-center gap-2">
+            <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" /></svg>
+            <span>Mostrar/Ocultar columnas</span>
+          </button>
+          <button (click)="abrirOpcionesTabla('papelera')" class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 transition font-medium flex items-center gap-2">
+            <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+            <span>Ir a la papelera</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- TABLA GENERAL DE MASCOTAS (VETPRAXIS SCREENSHOTS 1 & 3)  -->
+  <!-- ======================================================== -->
+  <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+    <div class="overflow-visible">
+      <table class="w-full text-left border-collapse text-xs">
+        
+        <!-- Header Simplificado: N° + 3 campos clave + Opciones -->
+        <thead>
+          <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-bold select-none text-[11px]">
+            <th class="py-3 px-3 whitespace-nowrap text-center w-12">N°</th>
+            <th class="py-3 px-4 whitespace-nowrap">Mascota</th>
+            <th class="py-3 px-4 whitespace-nowrap">Propietario / #HC</th>
+            <th *ngIf="!modoHistoriasDia" class="py-3 px-4 whitespace-nowrap text-center">Estado</th>
+            <th class="py-3 px-4 whitespace-nowrap text-right pr-5">Opciones</th>
+          </tr>
+        </thead>
+
+        <!-- Filas de Datos -->
+        <tbody class="divide-y divide-slate-100 text-slate-700">
+          <tr *ngFor="let m of mascotasPaginadas; let i = index"
+              (click)="modoHistoriasDia ? verHCMascota(m) : verInfoMascota(m)"
+              class="hover:bg-cyan-50/40 transition group cursor-pointer">
+
+            <!-- N° -->
+            <td class="py-3.5 px-3 text-center font-bold text-slate-500 whitespace-nowrap">
+              {{ i + 1 }}
+            </td>
+
+            <!-- 1. Mascota -->
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" [style.backgroundColor]="m.colorAsignado || '#0F9EDA'"></span>
+                <div>
+                  <span class="font-extrabold text-slate-900 uppercase block text-xs group-hover:text-[#0F9EDA] transition">{{ m.nombre }}</span>
+                  <span class="text-[10px] text-slate-500 uppercase">{{ m.especie }} · {{ m.raza }}</span>
+                </div>
+              </div>
+            </td>
+
+            <!-- 2. Propietario / #HC -->
+            <td class="py-3.5 px-4">
+              <button
+                type="button"
+                (click)="(modoMedico || modoGrooming) ? null : verClienteDeMascota(m.tutorNombre, $event)"
+                [ngClass]="(modoMedico || modoGrooming) ? 'cursor-pointer' : 'hover:text-[#0F9EDA] cursor-pointer'"
+                class="font-bold text-slate-800 uppercase block text-xs text-left transition">
+                {{ m.tutorNombre }}
+              </button>
+              <span class="text-[10px] text-slate-400 font-semibold"># HC {{ m.nroHistoria || m.hc || m.id }}</span>
+            </td>
+
+            <!-- 3. Estado -->
+            <td *ngIf="!modoHistoriasDia" class="py-3.5 px-4 text-center">
+              <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#e6f8f0] text-[#12a150]">
+                {{ m.estado || 'Activo' }}
+              </span>
+            </td>
+
+            <!-- 4. Opciones Dropdown (... ▾) -->
+            <td class="py-3.5 px-4 whitespace-nowrap text-right pr-5 relative" (click)="$event.stopPropagation()">
+              <button 
+                type="button" 
+                (click)="toggleMenuOpciones(m.id, $event)"
+                class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 font-bold text-xs transition cursor-pointer shadow-2xs">
+                <span>...</span>
+                <span class="text-[9px] ml-0.5">▾</span>
+              </button>
+
+              <!-- Menú Flotante Opciones Fila -->
+              <div *ngIf="menuOpcionesMascotaId === m.id" 
+                   (click)="$event.stopPropagation()"
+                   class="absolute right-5 mt-1 w-60 bg-white border border-slate-200 rounded-xl shadow-2xl p-1.5 z-40 text-left space-y-0.5 animate-in fade-in duration-100 text-xs">
+                
+                <button 
+                  *ngIf="modoGrooming"
+                  (click)="verInfoMascota(m)" 
+                  class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-cyan-50 hover:text-[#0F9EDA] transition font-medium flex items-center gap-2 cursor-pointer">
+                  <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                  <span>Ver Órdenes de Peluquería</span>
+                </button>
+
+                <ng-container *ngIf="modoMedico">
+                  <button
+                    type="button"
+                    (click)="modoHistoriasDia ? verHCMascota(m) : verInfoMascota(m)"
+                    class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-cyan-50 hover:text-[#0F9EDA] transition font-medium flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                    <span>Ver</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="modoHistoriasDia ? verHCMascota(m) : abrirEditarMascota(m)"
+                    class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                    <span>Editar</span>
+                  </button>
+                  <div class="border-t border-slate-100 my-1"></div>
+                  <button
+                    type="button"
+                    (click)="confirmarEliminarMascota(m)"
+                    class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 transition font-bold flex items-center gap-2 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    <span>Eliminar</span>
+                  </button>
+                </ng-container>
+
+                <button 
+                  *ngIf="!modoGrooming && !modoMedico"
+                  (click)="verInfoMascota(m)" 
+                  class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-cyan-50 hover:text-[#0F9EDA] transition font-medium flex items-center gap-2 cursor-pointer">
+                  <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                  <span>Ir a la información de la mascota</span>
+                </button>
+
+                <button 
+                  *ngIf="!modoGrooming && !modoMedico"
+                  (click)="verHCMascota(m)" 
+                  class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-cyan-50 hover:text-[#0F9EDA] transition font-medium flex items-center gap-2 cursor-pointer">
+                  <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                  <span>Ir a HC de la mascota</span>
+                </button>
+
+                <button 
+                  *ngIf="!modoGrooming && !modoMedico"
+                  (click)="abrirEditarMascota(m)" 
+                  class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium flex items-center gap-2 cursor-pointer">
+                  <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                  <span>Editar datos</span>
+                </button>
+
+                <div *ngIf="!modoGrooming && !modoMedico" class="border-t border-slate-100 my-1"></div>
+
+                <button 
+                  *ngIf="!modoGrooming && !modoMedico"
+                  (click)="confirmarEliminarMascota(m)" 
+                  class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 transition font-bold flex items-center gap-2 cursor-pointer">
+                  <svg class="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                  <span>Eliminar</span>
+                </button>
+              </div>
+            </td>
+
+          </tr>
+
+          <!-- Estado Vacío -->
+          <tr *ngIf="mascotasFiltradas.length === 0">
+            <td colspan="5" class="py-12 text-center text-slate-400">
+              <p class="font-bold text-slate-700 text-sm">No se encontraron mascotas registradas</p>
+              <p class="text-xs text-slate-400 mt-1">Prueba cambiando los términos de búsqueda o filtros.</p>
+            </td>
+          </tr>
+
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Paginador Footer -->
+    <div class="p-3 bg-slate-50/70 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div>
+        Mostrando {{ (mascotasCurrentPage - 1) * mascotasPageSize + 1 }} a {{ ((mascotasCurrentPage * mascotasPageSize) > mascotasFiltradas.length) ? mascotasFiltradas.length : (mascotasCurrentPage * mascotasPageSize) }} de {{ mascotasFiltradas.length }} mascotas
+      </div>
+      <div class="flex items-center gap-1">
+        <button 
+          type="button" 
+          [disabled]="mascotasCurrentPage === 1" 
+          (click)="setMascotasPage(mascotasCurrentPage - 1)"
+          class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer">
+          Anterior
+        </button>
+        <span class="px-3 py-1 font-bold text-slate-800">
+          Página {{ mascotasCurrentPage }} de {{ mascotasTotalPages }}
+        </span>
+        <button 
+          type="button" 
+          [disabled]="mascotasCurrentPage === mascotasTotalPages" 
+          (click)="setMascotasPage(mascotasCurrentPage + 1)"
+          class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer">
+          Siguiente
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL CREACIÓN / EDICIÓN MASCOTA (PLANTILLA 3 SUBPESTAÑAS) -->
+  <!-- ======================================================== -->
+  <div *ngIf="showModalMascota"
+       (click)="$event.stopPropagation()"
+       class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+    <div class="bg-white rounded-3xl max-w-4xl w-full p-6 shadow-2xl border border-slate-200 space-y-6 max-h-[92vh] overflow-y-auto">
+
+      <!-- Título Principal del Modal -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="font-extrabold text-slate-900 text-lg flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-cyan-50 text-[#0F9EDA] flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+            </svg>
+          </div>
+          <span>{{ isEditingMascota ? 'Editar Mascota #' + mascotaForm.nroHistoria : 'Mascotas' }}</span>
+        </h3>
+        <button
+          type="button"
+          (click)="showModalMascota = false"
+          class="text-slate-400 hover:text-slate-700 font-bold p-1 cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Layout Grid: Subpestañas Izquierda (3 opciones) y Formulario Derecha -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+
+        <!-- Subpestañas Verticales Izquierda -->
+        <div class="space-y-1.5 text-xs font-bold text-slate-600 md:border-r md:border-slate-100 md:pr-4">
+          <button
+            type="button"
+            (click)="modalTab = 'datos'"
+            [ngClass]="modalTab === 'datos' ? 'bg-cyan-50/80 text-[#0F9EDA]' : 'hover:bg-slate-50 text-slate-700'"
+            class="w-full text-left px-3 py-2.5 rounded-xl transition flex items-center gap-2.5 cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Datos de la mascota</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="modalTab = 'configuracion'"
+            [ngClass]="modalTab === 'configuracion' ? 'bg-cyan-50/80 text-[#0F9EDA]' : 'hover:bg-slate-50 text-slate-700'"
+            class="w-full text-left px-3 py-2.5 rounded-xl transition flex items-center gap-2.5 cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Estado y configuración</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="modalTab = 'grooming'"
+            [ngClass]="modalTab === 'grooming' ? 'bg-cyan-50/80 text-[#0F9EDA]' : 'hover:bg-slate-50 text-slate-700'"
+            class="w-full text-left px-3 py-2.5 rounded-xl transition flex items-center gap-2.5 cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+            </svg>
+            <span>Opciones para órdenes de grooming</span>
+          </button>
+        </div>
+
+        <!-- Formularios Derecha -->
+        <div class="md:col-span-3 space-y-5 text-xs">
+
+          <!-- SUBTAB 1: DATOS DE LA MASCOTA -->
+          <div *ngIf="modalTab === 'datos'" class="space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h4 class="text-sm font-extrabold text-slate-900">Datos de la mascota</h4>
+              <p class="text-xs text-slate-500">Información básica de identificación, especie, raza y propietario</p>
+            </div>
+
+            <!-- Cliente / Tutor -->
+            <div class="relative">
+              <label class="block font-bold text-slate-700 mb-1">Propietario *</label>
+              <input
+                type="text"
+                [(ngModel)]="clienteSearchText"
+                (focus)="showClientSuggestions = true"
+                placeholder="Buscar cliente por DNI o Nombres..."
+                class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+
+              <div *ngIf="showClientSuggestions" class="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-20 max-h-48 overflow-y-auto p-1">
+                <div *ngFor="let cl of clientesSugeridos"
+                     (click)="seleccionarClienteParaMascota(cl)"
+                     class="p-2 hover:bg-cyan-50 rounded-lg cursor-pointer flex justify-between items-center">
+                  <div>
+                    <span class="font-bold text-slate-800">{{ cl.nombres }} {{ cl.apellidos }}</span>
+                    <span class="text-[10px] text-slate-400 block">DNI: {{ cl.nroDoc }} · Telf: {{ cl.telefono }}</span>
+                  </div>
+                  <span class="text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-600">{{ cl.distrito }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Nombre *</label>
+                <input type="text" [(ngModel)]="mascotaForm.nombre" placeholder="Ej: Kally, Toby..." class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#0F9EDA]" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">N° de historia <span class="italic font-normal text-slate-400">(opcional)</span></label>
+                <input type="text" [(ngModel)]="mascotaForm.nroHistoria" placeholder="4052" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-extrabold text-[#0F9EDA] focus:outline-none focus:border-[#0F9EDA]" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Especie *</label>
+                <select [(ngModel)]="mascotaForm.especie" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#0F9EDA]">
+                  <option value="CANINO">CANINO</option>
+                  <option value="FELINO">FELINO</option>
+                  <option value="OTRO">OTRO</option>
+                </select>
+              </div>
+              <div class="relative">
+                <label class="block font-bold text-slate-700 mb-1">Raza *</label>
+                <input
+                  type="text"
+                  [(ngModel)]="razaSearchText"
+                  (focus)="showRazaDropdown = true"
+                  placeholder="Buscar raza..."
+                  class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#0F9EDA]" />
+                <div *ngIf="showRazaDropdown" class="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-20 max-h-44 overflow-y-auto p-1">
+                  <div *ngFor="let r of razasDisponibles" (click)="seleccionarRaza(r)" class="px-3 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer">
+                    {{ r }}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Género *</label>
+                <select [(ngModel)]="mascotaForm.sexo" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#0F9EDA]">
+                  <option value="Hembra">Hembra</option>
+                  <option value="Macho">Macho</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Fecha de nacimiento <span class="italic font-normal text-slate-400">(opcional)</span></label>
+                <input type="date" [(ngModel)]="mascotaForm.fechaNacimiento" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#0F9EDA]" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Edad aproximada <span class="italic font-normal text-slate-400">(opcional)</span></label>
+                <input type="text" [(ngModel)]="mascotaForm.edadAprox" placeholder="Ej: 3 años y 2 meses" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#0F9EDA]" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Peso inicial (kg) <span class="italic font-normal text-slate-400">(opcional)</span></label>
+                <input type="number" [(ngModel)]="mascotaForm.pesoKg" step="0.1" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#0F9EDA]" />
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 2: ESTADO Y CONFIGURACIÓN -->
+          <div *ngIf="modalTab === 'configuracion'" class="space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h4 class="text-sm font-extrabold text-slate-900">Estado y configuración</h4>
+              <p class="text-xs text-slate-500">Estado clínico, esterilización, microchip y etiquetas identificativas</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Estado</label>
+                <select [(ngModel)]="mascotaForm.estado" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#0F9EDA]">
+                  <option value="Activo">Activo</option>
+                  <option value="Inactivo">Inactivo</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">N° de Microchip <span class="italic font-normal text-slate-400">(opcional)</span></label>
+                <input type="text" [(ngModel)]="mascotaForm.microchip" placeholder="981098123456789" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono focus:outline-none focus:border-[#0F9EDA]" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Color / Pelaje <span class="italic font-normal text-slate-400">(opcional)</span></label>
+                <input type="text" [(ngModel)]="mascotaForm.color" placeholder="Ej: Dorado, Negro con fuego" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0F9EDA]" />
+              </div>
+              <div class="flex items-center gap-2 pt-6">
+                <input type="checkbox" [(ngModel)]="mascotaForm.esterilizado" id="estMascota" class="rounded text-[#0F9EDA]" />
+                <label for="estMascota" class="font-bold text-slate-700 cursor-pointer">Paciente esterilizado / castrado</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 3: OPCIONES PARA ÓRDENES DE GROOMING -->
+          <div *ngIf="modalTab === 'grooming'" class="space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h4 class="text-sm font-extrabold text-slate-900">Opciones para órdenes de grooming</h4>
+              <p class="text-xs text-slate-500">Automatización de citas recurrentes de baño y peluquería</p>
+            </div>
+
+            <div class="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
+              <input type="checkbox" [(ngModel)]="mascotaForm.autoGrooming" id="agMascota" class="rounded text-[#0F9EDA]" />
+              <label for="agMascota" class="font-bold text-slate-700 cursor-pointer">Crear evento en calendario automáticamente para próximas citas de grooming</label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Frecuencia</label>
+                <select [(ngModel)]="mascotaForm.frecuenciaGrooming" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#0F9EDA]">
+                  <option value="Semanal">Semanal</option>
+                  <option value="Quincenalmente">Quincenalmente</option>
+                  <option value="Mensual">Mensual</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Día habitual</label>
+                <select [(ngModel)]="mascotaForm.diaGrooming" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#0F9EDA]">
+                  <option value="Lunes">Lunes</option>
+                  <option value="Martes">Martes</option>
+                  <option value="Miércoles">Miércoles</option>
+                  <option value="Jueves">Jueves</option>
+                  <option value="Viernes">Viernes</option>
+                  <option value="Sábado">Sábado</option>
+                  <option value="Domingo">Domingo</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Footer Modal -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-100">
+        <span class="text-[11px] text-slate-400 font-medium">Los campos marcados con * son obligatorios</span>
+        <div class="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+          <button
+            type="button"
+            (click)="showModalMascota = false"
+            class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer transition inline-flex items-center gap-1.5">
+            <span>⟲</span>
+            <span>Cancelar</span>
+          </button>
+          <button
+            type="button"
+            (click)="guardarMascota()"
+            class="px-5 py-2 bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs transition">
+            {{ isEditingMascota ? '✓ Guardar cambios' : '+ Crear nueva mascota' }}
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL CONFIRMAR ELIMINACIÓN                             -->
+  <!-- ======================================================== -->
+  <div *ngIf="showDeleteMascotaModal && mascotaToDelete" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-center">
+      <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="font-bold text-slate-900 text-base">¿Eliminar mascota?</h3>
+        <p class="text-xs text-slate-500 mt-1">Estás a punto de eliminar a <strong>{{ mascotaToDelete.nombre }}</strong> (#HC {{ mascotaToDelete.nroHistoria }}).</p>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button (click)="showDeleteMascotaModal = false" class="flex-1 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancelar</button>
+        <button (click)="eliminarMascota()" class="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold cursor-pointer">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR HISTORIA CLÍNICA EN SITIO -->
+  <div *ngIf="showModalEditarHistoria && historiaMascotaEditando as hm"
+       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
+       (click)="showModalEditarHistoria = false">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto"
+         (click)="$event.stopPropagation()">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-sm">Editar Historia Clínica — {{ hm.nombre }}</h3>
+          <p class="text-[11px] text-slate-500">Tutor: {{ hm.tutorNombre }} · #HC {{ hm.nroHistoria || hm.hc || hm.id }}</p>
+        </div>
+        <button type="button" (click)="showModalEditarHistoria = false" class="text-slate-400 hover:text-slate-700 text-sm font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-5 space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Peso actual</label>
+            <input type="text" [(ngModel)]="historiaEditForm.peso" placeholder="Ej. 14.5 kg"
+                   class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0F9EDA] outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Diagnóstico presuntivo</label>
+            <input type="text" [(ngModel)]="historiaEditForm.diagnosticoPresuntivo" placeholder="Sospecha clínica..."
+                   class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0F9EDA] outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Anamnesis / Motivo de consulta</label>
+          <textarea rows="2" [(ngModel)]="historiaEditForm.anamnesis" placeholder="Antecedentes y síntomas reportados..."
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0F9EDA] outline-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Examen físico</label>
+          <textarea rows="2" [(ngModel)]="historiaEditForm.examenFisico" placeholder="Hallazgos clínicos..."
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0F9EDA] outline-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Diagnóstico definitivo</label>
+          <input type="text" [(ngModel)]="historiaEditForm.diagnosticoDefinitivo" placeholder="Diagnóstico confirmado..."
+                 class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0F9EDA] outline-none" />
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Tratamiento / Evolución</label>
+          <textarea rows="3" [(ngModel)]="historiaEditForm.tratamiento" placeholder="Indicaciones, fármacos y evolución..."
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0F9EDA] outline-none"></textarea>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" (click)="showModalEditarHistoria = false; verHCMascota(hm)"
+                class="text-xs font-bold text-[#0F9EDA] hover:underline cursor-pointer">
+          Abrir ficha completa HCE →
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" (click)="showModalEditarHistoria = false"
+                  class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+            Cancelar
+          </button>
+          <button type="button" (click)="guardarEdicionHistoriaModal()"
+                  class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white text-xs font-bold cursor-pointer shadow-xs">
+            Guardar cambios
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ======================================================== -->
+<!-- FICHA DETALLE DE MASCOTA REUTILIZABLE                    -->
+<!-- ======================================================== -->
+<app-panel-mascota-detalle
+  *ngIf="mascotaSeleccionada"
+  [mascota]="mascotaSeleccionada"
+  [backLabel]="'Volver al listado de mascotas'"
+  [initialTab]="modoGrooming ? 'peluqueria' : detalleTabInicial"
+  [modoGrooming]="modoGrooming"
+  [modoMedico]="modoMedico"
+  (onVolver)="cerrarDetalleMascota()"
+  (onNotificar)="onNotificar.emit($event)">
+</app-panel-mascota-detalle>

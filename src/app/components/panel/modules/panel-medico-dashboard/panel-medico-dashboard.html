@@ -1,0 +1,450 @@
+<div class="space-y-6 animate-in fade-in duration-150">
+
+  <!-- CABECERA UNIFICADA ESTILO SALA DE ESPERA -->
+  <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Dashboard Médico Veterinario</h1>
+      <p class="text-xs text-slate-500 font-semibold mt-0.5">Resumen de pacientes citados, en espera y atenciones del día</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="px-3 py-1 rounded-full bg-cyan-50 border border-cyan-100 text-[#0F9EDA] text-xs font-bold">
+        {{ citasMedicasDelDia.length }} atenciones registradas
+      </span>
+    </div>
+  </div>
+
+  <!-- 3 ESTADOS PRINCIPALES: EN ESPERA, EN CONSULTORIO, CONSULTA TERMINADA -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    
+    <!-- EN ESPERA -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+      <div>
+        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider geom-bold">En Espera</span>
+        <h3 class="text-3xl font-extrabold text-amber-600 geom-bold mt-1">{{ countEnEspera }}</h3>
+        <p class="text-[11px] text-slate-500 mt-1">
+          En Sala: <strong class="text-slate-800">{{ countEnSala }}</strong> • Programadas: <strong class="text-slate-800">{{ countProgramadas }}</strong>
+        </p>
+      </div>
+      <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- EN CONSULTORIO -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+      <div>
+        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider geom-bold">En Consultorio</span>
+        <h3 class="text-3xl font-extrabold text-[#0F9EDA] geom-bold mt-1">{{ countEnConsultorio }}</h3>
+        <p class="text-[11px] text-slate-500 mt-1">
+          En Atención: <strong class="text-slate-800">{{ countEnConsultorio }}</strong> • HCE Abiertas: <strong class="text-slate-800">{{ atencionesActivasCount }}</strong>
+        </p>
+      </div>
+      <div class="w-12 h-12 rounded-2xl bg-cyan-50 text-[#0F9EDA] flex items-center justify-center shrink-0">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- CONSULTA TERMINADA -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+      <div>
+        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider geom-bold">Consulta Terminada</span>
+        <h3 class="text-3xl font-extrabold text-emerald-600 geom-bold mt-1">{{ countTerminadas }}</h3>
+        <p class="text-[11px] text-slate-500 mt-1">
+          Finalizadas: <strong class="text-slate-800">{{ countTerminadas }}</strong> • Recetas Emitidas: <strong class="text-slate-800">{{ recetasEmitidasHoy }}</strong>
+        </p>
+      </div>
+      <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- BARRA DE BÚSQUEDA, FILTROS Y EXPORTAR ESTILO CLIENTES -->
+  <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+      <div class="relative flex-1 min-w-[180px] max-w-sm">
+        <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          placeholder="Buscar por ID, paciente o motivo..."
+          class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
+      </div>
+
+      <!-- Más filtros -->
+      <div class="relative">
+        <button
+          type="button"
+          (click)="$event.stopPropagation(); showFiltrosDropdown = !showFiltrosDropdown; showExportarDropdown = false; showOpcionesDropdown = false"
+          [ngClass]="filtroEstado !== 'TODOS' || filtroFecha ? 'bg-cyan-50 text-[#0F9EDA] border-[#0F9EDA]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+          class="px-3.5 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span>Más filtros</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <div *ngIf="showFiltrosDropdown"
+             (click)="$event.stopPropagation()"
+             class="absolute left-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 z-30 space-y-3 animate-in fade-in duration-100">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Estado</label>
+            <select [(ngModel)]="filtroEstado" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+              <option value="TODOS">Todos los estados</option>
+              <option value="ESPERA">En Espera</option>
+              <option value="EN_ATENCION">En Consultorio</option>
+              <option value="FINALIZADA">Consulta Terminada</option>
+              <option value="CANCELADA">Cancelada</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Fecha</label>
+            <input type="date" [(ngModel)]="filtroFecha" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium" />
+          </div>
+          <div class="flex gap-2 pt-1 border-t border-slate-100">
+            <button type="button" (click)="limpiarFiltros()" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-lg transition cursor-pointer">
+              Restablecer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Papelera / Limpiar -->
+      <button
+        type="button"
+        (click)="limpiarFiltros(); onNotificar.emit('Filtros limpiados')"
+        title="Limpiar filtros"
+        class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      </button>
+
+      <!-- Refrescar -->
+      <button
+        type="button"
+        (click)="limpiarFiltros(); onNotificar.emit('Lista actualizada')"
+        title="Refrescar"
+        class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Exportar -->
+      <div class="relative">
+        <button
+          type="button"
+          (click)="$event.stopPropagation(); showExportarDropdown = !showExportarDropdown; showFiltrosDropdown = false; showOpcionesDropdown = false"
+          class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Exportar</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <div *ngIf="showExportarDropdown"
+             (click)="$event.stopPropagation()"
+             class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-30 text-xs font-medium">
+          <button type="button" (click)="showExportarDropdown = false; exportarCitasCSV()" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 cursor-pointer">
+            Exportar Excel (CSV)
+          </button>
+        </div>
+      </div>
+
+      <!-- Opciones -->
+      <div class="relative">
+        <button
+          type="button"
+          (click)="$event.stopPropagation(); showOpcionesDropdown = !showOpcionesDropdown; showFiltrosDropdown = false; showExportarDropdown = false"
+          class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+          </svg>
+          <span>Opciones</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <div *ngIf="showOpcionesDropdown"
+             (click)="$event.stopPropagation()"
+             class="absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30 space-y-1 text-xs animate-in fade-in">
+          <button type="button" (click)="showOpcionesDropdown = false; onNavegar.emit('medico_atencion')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium cursor-pointer">
+            + Triaje / Nueva Atención
+          </button>
+          <button type="button" (click)="showOpcionesDropdown = false; onNavegar.emit('medico_agenda_hoy')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 transition font-medium cursor-pointer">
+            Ver Agenda Completa
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PACIENTES CITADOS + CALENDARIO LATERAL -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+  <div class="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-visible">
+
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h3 class="text-sm font-extrabold text-slate-900 uppercase tracking-wider">
+        Pacientes Citados Hoy
+      </h3>
+      <button
+        type="button"
+        (click)="onNavegar.emit('medico_agenda_hoy')"
+        class="text-xs text-[#0F9EDA] hover:text-[#0D8CC1] font-bold transition cursor-pointer">
+        Ver Agenda Completa →
+      </button>
+    </div>
+
+    <div class="overflow-x-visible">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-bold select-none text-[11px]">
+            <th class="py-3 px-3 text-center w-12">ID</th>
+            <th class="py-3 px-3 whitespace-nowrap">Fecha / Hora</th>
+            <th class="py-3 px-3 whitespace-nowrap">Paciente</th>
+            <th class="py-3 px-3 whitespace-nowrap">Motivo</th>
+            <th class="py-3 px-3 text-right pr-4 whitespace-nowrap">Opciones</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 text-slate-700">
+          <tr
+            *ngFor="let c of citasMedicasDelDia"
+            (click)="abrirModalVer(c)"
+            class="hover:bg-cyan-50/40 transition cursor-pointer group">
+            <td class="py-3 px-3 text-center font-mono font-bold text-slate-500">#{{ c.id }}</td>
+            <td class="py-3 px-3 whitespace-nowrap font-mono">
+              <span class="font-bold text-[#0F9EDA] block">{{ c.hora.substring(0, 5) }}</span>
+              <span class="text-[10px] text-slate-400">{{ c.fecha }}</span>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0F9EDA] shrink-0"></span>
+                <span class="font-bold text-slate-900 group-hover:text-[#0F9EDA] transition uppercase block">{{ c.paciente }}</span>
+              </div>
+            </td>
+            <td class="py-3 px-3">
+              <span class="font-semibold text-slate-700 block">{{ c.servicio }}</span>
+              <span *ngIf="c.observacion" class="text-[10px] text-slate-400 block truncate max-w-xs">{{ c.observacion }}</span>
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap pr-4 relative" (click)="$event.stopPropagation()">
+              <button
+                type="button"
+                (click)="toggleMenuOpcionesCita(c.id, $event)"
+                class="p-1 px-2 rounded-lg bg-slate-50 hover:bg-slate-200/70 text-slate-600 font-bold transition flex items-center gap-1 ml-auto cursor-pointer border border-slate-200">
+                <span class="text-xs">...</span>
+                <span class="text-[9px] ml-0.5">▾</span>
+              </button>
+
+              <div *ngIf="menuOpcionesCitaId === c.id"
+                   class="absolute right-3 mt-1 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-1.5 space-y-0.5 text-xs text-left animate-in fade-in">
+                <button
+                  type="button"
+                  (click)="abrirModalVer(c)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                  <span>Ver</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="iniciarTriajeParaCita(c)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                  <span>Atender</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="verHistoriaClinica(c)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                  <span>Historia Clínica</span>
+                </button>
+                <button
+                  *ngIf="c.estado !== 'FINALIZADA' && c.estado !== 'CANCELADA'"
+                  type="button"
+                  (click)="finalizarCita(c)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-emerald-700 flex items-center gap-2 cursor-pointer font-medium">
+                  <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                  <span>Finalizar Consulta</span>
+                </button>
+                <div class="border-t border-slate-100 my-1"></div>
+                <button
+                  *ngIf="c.estado !== 'CANCELADA'"
+                  type="button"
+                  (click)="cancelarCita(c)"
+                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-bold">
+                  <svg class="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                  <span>Cancelar</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <tr *ngIf="citasMedicasDelDia.length === 0">
+            <td colspan="5" class="py-10 text-center text-slate-400 text-xs">
+              No hay pacientes citados con los filtros aplicados.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- CALENDARIO LATERAL -->
+  <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-3">
+    <div class="flex items-center justify-between">
+      <h4 class="text-xs font-bold text-slate-900 capitalize">{{ nombreMesAnio }}</h4>
+      <div class="flex items-center gap-1">
+        <button type="button" (click)="cambiarMesMini(-1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button type="button" (click)="cambiarMesMini(1)" class="w-6 h-6 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
+      <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+    </div>
+    <div class="grid grid-cols-7 gap-1 text-center text-[11px]">
+      <button *ngFor="let d of diasMiniCalendario" type="button" (click)="seleccionarDiaMini(d.fecha)"
+              class="h-7 w-7 mx-auto rounded-full flex items-center justify-center transition-colors cursor-pointer relative"
+              [ngClass]="filtroFecha === d.fecha ? 'bg-[#0F9EDA] text-white font-bold' : d.esHoy ? 'border border-[#0F9EDA] text-[#0F9EDA] font-bold' : d.esMesActual ? 'text-slate-700 hover:bg-slate-100' : 'text-slate-300'">
+        {{ d.dia }}
+        <span *ngIf="d.tieneCitas && filtroFecha !== d.fecha" class="w-1 h-1 rounded-full bg-[#0F9EDA] absolute bottom-0.5"></span>
+      </button>
+    </div>
+  </div>
+  </div>
+
+  <!-- MODAL: VER DETALLE COMPLETO DE LA CITA -->
+  <div *ngIf="citaSeleccionadaVer"
+       (click)="cerrarModalVer()"
+       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+    <div (click)="$event.stopPropagation()"
+         class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+
+      <!-- Cabecera -->
+      <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-black text-slate-900">
+            Detalle de Cita #{{ citaSeleccionadaVer.id }}
+          </h3>
+          <span
+            [ngClass]="getEstadoClase(citaSeleccionadaVer.estado)"
+            class="px-2.5 py-0.5 rounded-full text-[10px] font-bold">
+            {{ getEstadoLabel(citaSeleccionadaVer.estado) }}
+          </span>
+        </div>
+        <button
+          type="button"
+          (click)="cerrarModalVer()"
+          class="w-8 h-8 rounded-lg hover:bg-slate-200/60 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer transition shrink-0">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Cuerpo con todos los datos -->
+      <div class="p-5 space-y-4 text-xs">
+
+        <!-- Ficha de la cita -->
+        <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Paciente</span>
+            <span class="font-extrabold text-slate-900 uppercase text-sm">{{ citaSeleccionadaVer.paciente }}</span>
+            <span class="text-[11px] text-slate-500 block">{{ citaSeleccionadaVer.especie }} · {{ citaSeleccionadaVer.raza }}</span>
+          </div>
+
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Fecha y Hora</span>
+            <span class="font-bold text-[#0F9EDA] block">{{ citaSeleccionadaVer.hora }}</span>
+            <span class="text-[11px] text-slate-600 block">{{ citaSeleccionadaVer.fecha }}</span>
+          </div>
+
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Propietario / Tutor</span>
+            <span class="font-bold text-slate-800 block">{{ citaSeleccionadaVer.tutor }}</span>
+            <span *ngIf="getTutorDni(citaSeleccionadaVer)" class="text-[10px] font-mono text-slate-500 block">
+              DNI: {{ getTutorDni(citaSeleccionadaVer) }}
+            </span>
+          </div>
+
+          <div>
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Teléfono</span>
+            <span class="font-mono font-bold text-slate-800 block">{{ getTutorTelefono(citaSeleccionadaVer) }}</span>
+          </div>
+        </div>
+
+        <!-- Motivo y Servicio -->
+        <div class="space-y-1 bg-white p-3.5 rounded-xl border border-slate-200">
+          <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Motivo / Servicio</span>
+          <p class="font-bold text-slate-900 text-xs">{{ citaSeleccionadaVer.servicio }}</p>
+          <p *ngIf="citaSeleccionadaVer.observacion" class="text-xs text-slate-600 mt-1 whitespace-pre-line">
+            {{ citaSeleccionadaVer.observacion }}
+          </p>
+        </div>
+
+        <!-- Estado y Responsable -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white p-3 rounded-xl border border-slate-200">
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Estado Actual</span>
+            <span class="font-bold text-slate-800">{{ getEstadoLabel(citaSeleccionadaVer.estado) }}</span>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200">
+            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Responsable</span>
+            <span class="font-bold text-slate-800">{{ citaSeleccionadaVer.responsable || 'Dr. Carlos Mendoza' }}</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Pie del Modal con acciones -->
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          (click)="verHistoriaClinica(citaSeleccionadaVer)"
+          class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold inline-flex items-center gap-1.5 cursor-pointer text-xs">
+          <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>Historia Clínica</span>
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            (click)="cerrarModalVer()"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer text-xs">
+            Cerrar
+          </button>
+          <button
+            type="button"
+            (click)="iniciarTriajeParaCita(citaSeleccionadaVer); cerrarModalVer()"
+            class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold cursor-pointer text-xs flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Atender</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
