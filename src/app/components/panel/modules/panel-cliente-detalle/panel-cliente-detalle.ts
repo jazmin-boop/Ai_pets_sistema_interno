@@ -869,7 +869,7 @@ export class PanelClienteDetalleComponent implements OnInit {
   <meta charset="UTF-8" />
   <title>${con.titulo}</title>
   <style>
-    body { font-family: Arial, sans-serif; color: #1e293b; max-width: 720px; margin: 40px auto; padding: 24px; line-height: 1.6; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; max-width: 720px; margin: 40px auto; padding: 24px; line-height: 1.6; }
     h1 { font-size: 18px; color: #0F9EDA; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; }
     .meta { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin: 16px 0; font-size: 13px; }
     .detalle { margin: 20px 0; font-size: 14px; white-space: pre-line; }

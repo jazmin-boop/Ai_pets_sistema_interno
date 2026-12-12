@@ -1,41 +1,72 @@
 /* You can add global styles to this file, and also import other style files */
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
 html {
-  font-size: 16.5px;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 html, body {
-  font-family: "Geom", sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+input, select, textarea, button, table, th, td {
+  font-family: inherit;
+}
+
+.font-sans,
+.font-serif {
+  font-family: var(--font-sans);
+}
+
+.font-mono {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Clases tipográficas unificadas para mantener compatibilidad en todos los módulos */
 .geom-regular {
-  font-family: "Geom", sans-serif;
-  font-optical-sizing: auto;
+  font-family: var(--font-sans);
   font-weight: 400;
   font-style: normal;
 }
 
 .geom-bold {
-  font-family: "Geom", sans-serif;
-  font-optical-sizing: auto;
+  font-family: var(--font-display);
   font-weight: 700;
   font-style: normal;
+  letter-spacing: -0.01em;
 }
 
 .geom-ultraBold {
-  font-family: "Geom", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 800;
   font-style: normal;
+  letter-spacing: -0.02em;
 }
 
 /* alias with lowercase name used across components */
 .geom-ultrabold {
-  font-family: "Geom", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 800;
   font-style: normal;
+  letter-spacing: -0.02em;
 }
 
 /* Ocultar barra de scroll para carruseles horizontales */

@@ -349,7 +349,7 @@ export class PanelRecepcionEventosComponent implements OnInit {
     const thHtml = headers.map(h => `<th>${h}</th>`).join('');
     const trHtml = rows.map(r => `<tr>${r.map(c => `<td>${String(c || '').replace(/</g, '&lt;')}</td>`).join('')}</tr>`).join('');
     win.document.write(`<!DOCTYPE html><html><head><title>${titulo}</title>
-      <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}h1{font-size:18px;margin:0 0 6px}p{font-size:12px;color:#64748b;margin:0 0 16px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left}th{background:#f8fafc;font-weight:700}</style>
+      <style>body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:24px;color:#0f172a}h1{font-size:18px;margin:0 0 6px}p{font-size:12px;color:#64748b;margin:0 0 16px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left}th{background:#f8fafc;font-weight:700}</style>
       </head><body><h1>${titulo}</h1><p>Generado el ${new Date().toLocaleString('es-PE')}</p>
       <table><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table></body></html>`);
     win.document.close();
