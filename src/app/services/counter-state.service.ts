@@ -497,6 +497,7 @@ export class CounterStateService {
   async syncEliminarAtencionMedica(idAtencion: number): Promise<boolean> {
     try {
       await this.supabaseInternal.eliminarAtencionMedica(idAtencion);
+      this.atencionesMedicasHCE = this.atencionesMedicasHCE.filter(a => a.id_atencion !== idAtencion);
       this.stateUpdated$.next();
       return true;
     } catch (e) {

@@ -1655,8 +1655,15 @@ export class SupabaseInternalService implements OnDestroy {
   }
 
   async eliminarAtencionMedica(idAtencion: number): Promise<void> {
-    const { error } = await supabase.from('atencion_medica').delete().eq('id_atencion', idAtencion);
+    const { data, error } = await supabase
+      .from('atencion_medica')
+      .delete()
+      .eq('id_atencion', idAtencion)
+      .select('id_atencion');
     if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new Error('No se pudo eliminar el registro clínico (sin permisos o no encontrado).');
+    }
     this.notifyChange('atencion_medica');
   }
 
