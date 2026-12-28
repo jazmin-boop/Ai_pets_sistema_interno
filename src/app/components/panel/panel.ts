@@ -2261,27 +2261,7 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
   iniciarAtencionMedico(pacienteOrCita: any): void {
     if (!pacienteOrCita) return;
     const nombre = pacienteOrCita.nombre || pacienteOrCita.paciente;
-    const mascota: MascotaRegistro = this.counterState.mascotas.find(m => m.nombre.toLowerCase() === (nombre || '').toLowerCase()) || {
-      id: Date.now(),
-      nombre: nombre || 'Paciente',
-      especie: pacienteOrCita.especie || 'Perro',
-      raza: pacienteOrCita.raza || 'Mestizo',
-      sexo: 'M',
-      edadAprox: '2 años',
-      pesoKg: 10,
-      color: 'Marrón / Blanco',
-      esterilizado: false,
-      tutorNombre: pacienteOrCita.tutor || pacienteOrCita.tutorNombre || 'Tutor Responsable',
-      tutorDni: '48920193',
-      tutorTelefono: pacienteOrCita.telefono || pacienteOrCita.tutorTelefono || '',
-      direccion: 'Sede La Perla',
-      distrito: 'La Perla',
-      ultimaVisita: '12/11/2026',
-      estado: 'ACTIVA'
-    };
-    this.pacienteSeleccionadoAtencion = mascota;
-    this.activePanelTab = 'medico_atencion';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.verHistoriaClinicaDirecta(nombre);
   }
 
   verHCEMedico(m: any): void {
@@ -2289,8 +2269,7 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
   }
 
   abrirTriajeVacio(): void {
-    this.pacienteSeleccionadoAtencion = null;
-    this.activePanelTab = 'medico_atencion';
+    this.activePanelTab = 'medico_pacientes';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

@@ -225,18 +225,11 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
           </button>
-          <button (click)="setPanelTab('medico_pacientes')" title="Mascotas"
+          <button (click)="setPanelTab('medico_pacientes')" title="Paciente"
             [ngClass]="activePanelTab === 'medico_pacientes' ? 'bg-cyan-50 text-[#0F9EDA]' : 'text-[#0F9EDA] hover:bg-cyan-50'"
             class="w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer">
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-            </svg>
-          </button>
-          <button (click)="abrirTriajeVacio()" title="Triaje"
-            [ngClass]="activePanelTab === 'medico_atencion' ? 'bg-cyan-50 text-[#0F9EDA]' : 'text-[#0F9EDA] hover:bg-cyan-50'"
-            class="w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
             </svg>
           </button>
           <button (click)="setPanelTab('medico_lab_ordenes')" title="Laboratorio"
