@@ -1261,7 +1261,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
     // Enviar conceptos cobrables a Cuenta Activa en Counter
     const itemsCobro = this.tratamientosSeleccionados
       .filter(t => t.cobrar)
-      .map(t => ({ concepto: t.concepto, precio: Number(t.precio) || 0, cantidad: Number(t.cantidad) || 1 }));
+      .map(t => ({ item: t.concepto, tipo: 'servicio', precio: Number(t.precio) || 0, cantidad: Number(t.cantidad) || 1 }));
     if (itemsCobro.length > 0 && this.mascota?.nombre) {
       const totalCobro = itemsCobro.reduce((s, it) => s + it.precio * it.cantidad, 0);
       const existente = this.counterState.cuentasActivas.find(
