@@ -277,6 +277,14 @@ export class PanelSalaEsperaComponent implements OnInit {
     });
   }
 
+  get pacientesActivosEnSala(): PacienteSalaEspera[] {
+    return this.pacientesFiltrados.filter(p => p.estado !== 'Atendido' && p.estado !== 'Cancelado');
+  }
+
+  get pacientesAtendidosEnSala(): PacienteSalaEspera[] {
+    return this.pacientesFiltrados.filter(p => p.estado === 'Atendido');
+  }
+
   limpiarFiltros(): void {
     this.searchQuery = '';
     this.filtroArea = 'TODOS';
@@ -911,11 +919,16 @@ export class PanelSalaEsperaComponent implements OnInit {
     this.onIrACuentaActiva.emit(cuenta.id_orden);
   }
 
-  eliminarDeSala(p: PacienteSalaEspera): void {
-    this.counterState.salaEspera = this.counterState.salaEspera.filter(item => item.id !== p.id);
-    this.counterState.syncEliminarSalaEspera(p.id);
+  async eliminarDeSala(p: PacienteSalaEspera): Promise<void> {
     this.menuOpcionesId = null;
-    this.onNotificar.emit(`Paciente "${p.paciente}" retirado de la Sala de Espera.`);
+    const prev = this.counterState.salaEspera;
+    this.counterState.salaEspera = this.counterState.salaEspera.filter(item => item.id !== p.id);
+    const ok = await this.counterState.syncEliminarSalaEspera(p.id);
+    if (!ok) {
+      this.counterState.salaEspera = prev;
+      return;
+    }
+    this.onNotificar.emit(`Paciente "${p.paciente}" eliminado de la Sala de Espera y la base de datos.`);
   }
 
   abrirDetalleSala(p: PacienteSalaEspera): void {

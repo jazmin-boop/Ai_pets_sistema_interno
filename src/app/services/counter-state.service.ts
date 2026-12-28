@@ -298,6 +298,16 @@ export class CounterStateService {
     }
   }
 
+  async syncEliminarCita(id: number): Promise<boolean> {
+    try {
+      await this.supabaseInternal.eliminarCita(id);
+      this.stateUpdated$.next();
+      return true;
+    } catch (e) {
+      return this.reportSyncError('cita', e);
+    }
+  }
+
   async syncGuardarSalaEspera(item: PacienteSalaEspera): Promise<boolean> {
     try {
       const saved = await this.supabaseInternal.registrarSalaEspera(item);
@@ -319,10 +329,14 @@ export class CounterStateService {
     }
   }
 
-  async syncEliminarSalaEspera(id: number): Promise<void> {
+  async syncEliminarSalaEspera(id: number): Promise<boolean> {
     try {
       await this.supabaseInternal.eliminarSalaEspera(id);
-    } catch (e) { console.warn('Sync delete sala_espera error:', e); }
+      this.stateUpdated$.next();
+      return true;
+    } catch (e) {
+      return this.reportSyncError('sala de espera', e);
+    }
   }
 
   async syncGuardarCuentaActiva(cuenta: CuentaActivaCobro): Promise<void> {

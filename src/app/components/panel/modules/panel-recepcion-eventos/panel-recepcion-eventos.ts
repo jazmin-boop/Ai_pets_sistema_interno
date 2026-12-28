@@ -401,11 +401,16 @@ export class PanelRecepcionEventosComponent implements OnInit {
     this.eventoSeleccionadoVer = c;
   }
 
-  eliminarEvento(c: CitaAgendaCounter): void {
+  async eliminarEvento(c: CitaAgendaCounter): Promise<void> {
     this.showMenuEventoId = null;
+    const prev = this.counterState.citas;
     this.counterState.citas = this.counterState.citas.filter(item => item.id !== c.id);
-    this.counterState.syncActualizarCita(c.id, { estado: 'CANCELADA' });
-    this.onNotificar.emit(`Evento de ${c.paciente} eliminado`);
+    const ok = await this.counterState.syncEliminarCita(c.id);
+    if (!ok) {
+      this.counterState.citas = prev;
+      return;
+    }
+    this.onNotificar.emit(`Evento de ${c.paciente} eliminado de la base de datos.`);
   }
 
   // ========================================================

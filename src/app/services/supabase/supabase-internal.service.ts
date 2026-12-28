@@ -1169,6 +1169,12 @@ export class SupabaseInternalService implements OnDestroy {
     this.notifyChange('cita');
   }
 
+  async eliminarCita(id: number): Promise<void> {
+    const { error } = await supabase.from('cita').delete().eq('id_cita', id);
+    if (error) throw error;
+    this.notifyChange('cita');
+  }
+
   // 4. SALA DE ESPERA
   async registrarSalaEspera(item: Partial<PacienteSalaEspera>): Promise<any> {
     const id_sede = await this.getDefaultSedeId();
