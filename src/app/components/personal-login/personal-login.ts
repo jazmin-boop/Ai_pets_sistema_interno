@@ -197,9 +197,31 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     return `${min}:${sec < 10 ? '0' : ''}${sec}`;
   }
 
+  trackByIndex(index: number): number {
+    return index;
+  }
+
   onOtpDigitInput(index: number, event: Event): void {
     const input = event.target as HTMLInputElement;
     const val = input.value.replace(/\D/g, '');
+
+    if (val.length > 1) {
+      const chars = val.slice(0, 6).split('');
+      const inputs = this.otpInputs?.toArray() || [];
+      chars.forEach((ch, offset) => {
+        const targetIdx = index + offset;
+        if (targetIdx < 6) {
+          this.otpDigits[targetIdx] = ch;
+          if (inputs[targetIdx]) {
+            inputs[targetIdx].nativeElement.value = ch;
+          }
+        }
+      });
+      const focusIdx = Math.min(index + chars.length, 5);
+      inputs[focusIdx]?.nativeElement.focus();
+      return;
+    }
+
     this.otpDigits[index] = val ? val.slice(-1) : '';
     input.value = this.otpDigits[index];
 
@@ -222,8 +244,12 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     event.preventDefault();
     const pasted = event.clipboardData?.getData('text')?.replace(/\D/g, '').slice(0, 6) || '';
     if (!pasted) return;
+    const inputs = this.otpInputs?.toArray() || [];
     for (let i = 0; i < 6; i++) {
       this.otpDigits[i] = pasted[i] || '';
+      if (inputs[i]) {
+        inputs[i].nativeElement.value = this.otpDigits[i];
+      }
     }
     const lastFilled = Math.min(pasted.length, 6) - 1;
     if (lastFilled >= 0) {
@@ -239,6 +265,13 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     if (this.otpTimeLeftSeconds <= 0) {
       this.errorMessage = 'El código ha expirado. Haz clic en "Reenviar código".';
       return;
+    }
+
+    // Sincronizar con el valor real del DOM por si hubo autofill o pegado rápido
+    if (this.otpInputs && this.otpInputs.length === 6) {
+      this.otpDigits = this.otpInputs.toArray().map(
+        (ref, idx) => ref.nativeElement.value.replace(/\D/g, '').slice(-1) || this.otpDigits[idx] || ''
+      );
     }
 
     const enteredCode = this.otpDigits.join('').trim();

@@ -164,12 +164,12 @@
             </label>
             <div class="grid grid-cols-6 gap-2">
               <input
-                *ngFor="let digit of otpDigits; let i = index"
+                *ngFor="let digit of otpDigits; let i = index; trackBy: trackByIndex"
                 #otpInput
                 id="personal-otp-{{ i }}"
                 type="text"
                 inputmode="numeric"
-                maxlength="1"
+                [attr.autocomplete]="i === 0 ? 'one-time-code' : 'off'"
                 [value]="otpDigits[i]"
                 (input)="onOtpDigitInput(i, $event)"
                 (keydown)="onOtpKeyDown(i, $event)"
