@@ -494,6 +494,16 @@ export class CounterStateService {
     }
   }
 
+  async syncEliminarAtencionMedica(idAtencion: number): Promise<boolean> {
+    try {
+      await this.supabaseInternal.eliminarAtencionMedica(idAtencion);
+      this.stateUpdated$.next();
+      return true;
+    } catch (e) {
+      return this.reportSyncError('historia clínica', e);
+    }
+  }
+
   async syncGuardarReceta(r: RecetaMedicaHCE): Promise<void> {
     try {
       const saved = await this.supabaseInternal.guardarRecetaMedica(r);

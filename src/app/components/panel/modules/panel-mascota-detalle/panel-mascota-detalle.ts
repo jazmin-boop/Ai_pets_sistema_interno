@@ -75,21 +75,10 @@ export class PanelMascotaDetalleComponent implements OnInit {
       fr?: number | null;
       condicion?: string;
     };
-  }> = [
-    {
-      id: 1,
-      tipo: 'Control',
-      fecha: '21-02-2025 11:58 AM',
-      motivo: 'Control',
-      anamnesis: 'Ecografía y toma de muestra. Ya no ha tenido incontinencia desde la medicación de ayer.',
-      examenClinico: 'Ecografía: Vejiga con paredes levemente engrosadas, no había sedimento. Bazo un poco grande y granular, no llega a estar apolillado. Corteza renal levemente incrementada de tamaño en ambos riñones. Gastritis leve, enteritis leve.',
-      veterinario: 'Dr. Roberto Gómez',
-      triaje: {
-        peso: 32.1,
-        temperatura: 38.5
-      }
-    }
-  ];
+  }> = [];
+
+  editandoHistoriaId: number | null = null;
+  private stateSyncSub?: any;
 
   diasMesNoviembre = Array.from({ length: 30 }, (_, i) => i + 1);
 
@@ -232,6 +221,12 @@ export class PanelMascotaDetalleComponent implements OnInit {
           }));
         this.galeriaArchivos = [...nuevosGal, ...this.galeriaArchivos];
       }
+
+      // Hidratar Historia Clínica real desde Supabase (atencion_medica)
+      this.cargarHistorialDesdeSupabase();
+      this.stateSyncSub = this.counterState.stateUpdated$.subscribe(() => {
+        this.cargarHistorialDesdeSupabase();
+      });
 
       // Sincronizar resultados canalizados desde Laboratorio -> Historia Clínica de la mascota
       const hcExtra = this.counterState.historialClinicoExtra.filter(
@@ -963,18 +958,65 @@ export class PanelMascotaDetalleComponent implements OnInit {
     return this.catalogoProductos.filter(p => p.concepto.toLowerCase().includes(q));
   }
 
+  cargarHistorialDesdeSupabase(): void {
+    if (!this.mascota?.nombre) return;
+    const petName = this.mascota.nombre.trim().toLowerCase();
+    const desdeDb = (this.counterState.atencionesMedicasHCE || [])
+      .filter(a => (a.paciente || '').trim().toLowerCase() === petName)
+      .map(a => {
+        const meta: any = a.triaje || {};
+        const diags = Array.isArray(meta.diagnosticos)
+          ? meta.diagnosticos
+          : (a.diagnostico_presuntivo ? a.diagnostico_presuntivo.split(',').map(s => s.trim()).filter(Boolean) : []);
+        const pesoVal = meta.peso_kg ?? meta.peso ?? null;
+        const tempVal = meta.temperatura_c ?? meta.temperatura ?? null;
+        return {
+          id: a.id_atencion,
+          tipo: meta.tipo || 'Consulta',
+          fecha: a.inicio || '',
+          motivo: meta.tipo || 'Consulta',
+          anamnesis: a.anamnesis || '',
+          examenClinico: a.examen_fisico || '',
+          veterinario: a.veterinarioNombre || 'Médico Veterinario',
+          diagnosticos: diags,
+          examenes: Array.isArray(meta.examenes) ? meta.examenes : [],
+          tratamientos: Array.isArray(meta.tratamientos) ? meta.tratamientos : [],
+          recetas: Array.isArray(meta.recetas) ? meta.recetas : [],
+          insumos: Array.isArray(meta.insumos) ? meta.insumos : [],
+          comentarios: meta.comentarios || '',
+          triaje: (pesoVal || tempVal) ? { peso: pesoVal, temperatura: tempVal } : undefined
+        };
+      });
+
+    const hcExtra = (this.counterState.historialClinicoExtra || [])
+      .filter(h => (h.paciente || '').trim().toLowerCase() === petName)
+      .map(h => ({
+        id: h.id,
+        tipo: h.tipo,
+        fecha: h.fecha,
+        motivo: h.motivo,
+        anamnesis: h.anamnesis,
+        examenClinico: h.examenClinico,
+        veterinario: h.veterinario,
+        triaje: h.triaje
+      }));
+
+    this.historialClinicoMascota = [...desdeDb, ...hcExtra];
+  }
+
   abrirRegistroConsulta(tipo: string): void {
     if (!this.modoMedico) return;
+    this.editandoHistoriaId = null;
     this.showNuevoHistoriaDropdown = false;
     this.consultaForm = {
       fechaHora: new Date().toLocaleDateString('es-PE') + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       motivo: tipo || 'Consulta',
       anamnesis: '',
       examenClinico: '',
-      pesoKg: this.mascota?.ultimoTriaje?.peso || this.mascota?.pesoKg || 32.1,
-      temperatura: this.mascota?.ultimoTriaje?.temperatura || 38.5,
-      fc: this.mascota?.ultimoTriaje?.frecuenciaCardiaca || 110,
-      fr: this.mascota?.ultimoTriaje?.frecuenciaRespiratoria || 24,
+      pesoKg: this.mascota?.ultimoTriaje?.peso || this.mascota?.pesoKg || 0,
+      temperatura: this.mascota?.ultimoTriaje?.temperatura || 0,
+      fc: 0,
+      fr: 0,
       comentarios: ''
     };
     this.diagnosticosSeleccionados = [];
@@ -986,7 +1028,56 @@ export class PanelMascotaDetalleComponent implements OnInit {
     this.registrandoConsulta = true;
   }
 
+  editarHistoriaClinica(h: any): void {
+    if (!this.modoMedico) return;
+    this.editandoHistoriaId = h.id;
+    this.consultaForm = {
+      fechaHora: h.fecha || (new Date().toLocaleDateString('es-PE') + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })),
+      motivo: h.tipo || h.motivo || 'Consulta',
+      anamnesis: h.anamnesis || '',
+      examenClinico: h.examenClinico || '',
+      pesoKg: h.triaje?.peso ?? 0,
+      temperatura: h.triaje?.temperatura ?? 0,
+      fc: 0,
+      fr: 0,
+      comentarios: h.comentarios || ''
+    };
+    this.diagnosticosSeleccionados = Array.isArray(h.diagnosticos) ? [...h.diagnosticos] : [];
+    this.examenesAuxSeleccionados = Array.isArray(h.examenes)
+      ? h.examenes.map((ex: any) => ({ concepto: ex.concepto, especificaciones: ex.especificaciones || '', precio: Number(ex.precio) || 0, cobrar: true }))
+      : [];
+    this.tratamientosSeleccionados = Array.isArray(h.tratamientos)
+      ? h.tratamientos.map((t: any) => ({ concepto: t.concepto, cantidad: Number(t.cantidad) || 1, precio: Number(t.precio) || 0, cobrar: true }))
+      : [];
+    this.recetaItems = Array.isArray(h.recetas)
+      ? h.recetas.map((r: any) => ({ medicamento: r.medicamento, cantidadToma: '', unidad: '', via: '', frecuencia: r.indicacion || '', duracion: '', cantidadRecetada: '', indicaciones: '' }))
+      : [];
+    this.insumosSeleccionados = Array.isArray(h.insumos)
+      ? h.insumos.map((ins: any) => ({ concepto: ins.concepto, cantidad: Number(ins.cantidad) || 1, precio: Number(ins.precio) || 0, cobrar: true }))
+      : [];
+    this.registrandoConsulta = true;
+  }
+
+  async eliminarHistoriaClinica(h: any): Promise<void> {
+    if (!this.modoMedico) return;
+    if (!confirm(`¿Eliminar el registro clínico "${h.tipo}" de ${this.mascota.nombre}?`)) return;
+
+    const prevList = [...this.historialClinicoMascota];
+    this.historialClinicoMascota = this.historialClinicoMascota.filter(x => x.id !== h.id);
+
+    if (h.id && h.id > 0 && h.id < 1000000000) {
+      const ok = await this.counterState.syncEliminarAtencionMedica(h.id);
+      if (!ok) {
+        this.historialClinicoMascota = prevList;
+        return;
+      }
+      this.counterState.atencionesMedicasHCE = this.counterState.atencionesMedicasHCE.filter(a => a.id_atencion !== h.id);
+    }
+    this.onNotificar.emit(`Registro clínico "${h.tipo}" eliminado.`);
+  }
+
   cerrarRegistroConsulta(): void {
+    this.editandoHistoriaId = null;
     this.registrandoConsulta = false;
   }
 
@@ -1180,95 +1271,37 @@ export class PanelMascotaDetalleComponent implements OnInit {
     this.showInsumoDropdown = false;
   }
 
-  guardarRegistroConsulta(): void {
+  async guardarRegistroConsulta(): Promise<void> {
     const anamnesisLimpia = (this.consultaForm.anamnesis || '').trim();
     const examenLimpio = (this.consultaForm.examenClinico || '').trim();
     const comentariosLimpios = (this.consultaForm.comentarios || '').trim();
-    const tieneTriaje = !!(this.consultaForm.pesoKg || this.consultaForm.temperatura);
+    const pesoNum = Number(this.consultaForm.pesoKg) || 0;
+    const tempNum = Number(this.consultaForm.temperatura) || 0;
+    const tieneTriaje = pesoNum > 0 || tempNum > 0;
 
-    this.historialClinicoMascota.unshift({
-      id: Date.now(),
-      tipo: this.consultaForm.motivo || 'Consulta',
-      fecha: this.consultaForm.fechaHora,
-      motivo: this.consultaForm.motivo,
-      anamnesis: anamnesisLimpia,
-      examenClinico: examenLimpio,
-      veterinario: 'Dr. Carlos Mendoza',
-      diagnosticos: [...this.diagnosticosSeleccionados],
-      examenes: this.examenesAuxSeleccionados.map(ex => ({
-        concepto: ex.concepto,
-        especificaciones: ex.especificaciones,
-        precio: Number(ex.precio) || 0
-      })),
-      tratamientos: this.tratamientosSeleccionados.map(t => ({
-        concepto: t.concepto,
-        cantidad: Number(t.cantidad) || 1,
-        precio: Number(t.precio) || 0
-      })),
-      recetas: this.recetaItems.map(r => ({
-        medicamento: r.medicamento,
-        indicacion: [r.cantidadToma, r.unidad, r.via, r.frecuencia, r.duracion].filter(Boolean).join(' · ')
-      })),
-      insumos: this.insumosSeleccionados.map(ins => ({
-        concepto: ins.concepto,
-        cantidad: Number(ins.cantidad) || 1,
-        precio: Number(ins.precio) || 0
-      })),
-      comentarios: comentariosLimpios,
-      triaje: tieneTriaje
-        ? {
-            peso: this.consultaForm.pesoKg,
-            temperatura: this.consultaForm.temperatura
-          }
-        : undefined
-    });
+    const examenesMeta = this.examenesAuxSeleccionados.map(ex => ({
+      concepto: ex.concepto,
+      especificaciones: ex.especificaciones,
+      precio: Number(ex.precio) || 0
+    }));
+    const tratamientosMeta = this.tratamientosSeleccionados.map(t => ({
+      concepto: t.concepto,
+      cantidad: Number(t.cantidad) || 1,
+      precio: Number(t.precio) || 0
+    }));
+    const recetasMeta = this.recetaItems.map(r => ({
+      medicamento: r.medicamento,
+      indicacion: [r.cantidadToma, r.unidad, r.via, r.frecuencia, r.duracion].filter(Boolean).join(' · ')
+    }));
+    const insumosMeta = this.insumosSeleccionados.map(ins => ({
+      concepto: ins.concepto,
+      cantidad: Number(ins.cantidad) || 1,
+      precio: Number(ins.precio) || 0
+    }));
 
-    // Sincronizar Exámenes Auxiliares con Laboratorio (Órdenes y Resultados)
-    const inferirCategoria = (nombre: string): 'HEMATOLOGÍA' | 'BIOQUÍMICA' | 'IMÁGENES (RX/ECO)' | 'COPROLOGÍA' | 'CITOLOGÍA' => {
-      const n = nombre.toUpperCase();
-      if (n.includes('FROTIS') || n.includes('FRÓTIS') || n.includes('CITOLOG')) return 'CITOLOGÍA';
-      if (n.includes('ECO') || n.includes('RX') || n.includes('RADIO')) return 'IMÁGENES (RX/ECO)';
-      if (n.includes('COPRO') || n.includes('HECES') || n.includes('PARASIT')) return 'COPROLOGÍA';
-      if (n.includes('BIOQU') || n.includes('RENAL') || n.includes('HEP') || n.includes('URO')) return 'BIOQUÍMICA';
-      return 'HEMATOLOGÍA';
-    };
-
-    let nextLabId = this.counterState.examenesLaboratorioHCE.reduce((acc, e) => Math.max(acc, e.id_examen), 0) + 1;
-    for (const ex of this.examenesAuxSeleccionados) {
-      const nuevoEx = {
-        id_examen: nextLabId++,
-        id_atencion: 1,
-        paciente: this.mascota?.nombre || 'Paciente',
-        tutor: this.mascota?.tutorNombre || 'Tutor asignado',
-        tipo_examen: ex.concepto,
-        categoria: inferirCategoria(ex.concepto),
-        institucion_derivada: ex.especificaciones || 'Historia Clínica',
-        ordenado_por: 'Dr. Carlos Mendoza',
-        fecha_solicitud: this.consultaForm.fechaHora,
-        estado: 'SOLICITADO' as const
-      };
-      this.counterState.examenesLaboratorioHCE.unshift(nuevoEx);
-      this.counterState.syncGuardarExamenLab(nuevoEx);
-    }
-
-    if (this.consultaForm.motivo === 'Orden de exámenes' && this.examenesAuxSeleccionados.length === 0 && this.consultaForm.examenClinico.trim()) {
-      const nuevoEx = {
-        id_examen: nextLabId++,
-        id_atencion: 1,
-        paciente: this.mascota?.nombre || 'Paciente',
-        tutor: this.mascota?.tutorNombre || 'Tutor asignado',
-        tipo_examen: this.consultaForm.examenClinico.trim(),
-        categoria: inferirCategoria(this.consultaForm.examenClinico),
-        institucion_derivada: 'Historia Clínica',
-        fecha_solicitud: this.consultaForm.fechaHora,
-        estado: 'SOLICITADO' as const
-      };
-      this.counterState.examenesLaboratorioHCE.unshift(nuevoEx);
-      this.counterState.syncGuardarExamenLab(nuevoEx);
-    }
-
-    this.counterState.syncGuardarAtencionMedica({
-      id_atencion: Date.now(),
+    const isEditing = this.editandoHistoriaId !== null && this.editandoHistoriaId > 0 && this.editandoHistoriaId < 1000000000;
+    const recordObj: any = {
+      id_atencion: isEditing ? this.editandoHistoriaId! : Date.now(),
       id_cita: 0,
       id_veterinario: 3,
       veterinarioNombre: 'Dr. Carlos Mendoza',
@@ -1278,13 +1311,107 @@ export class PanelMascotaDetalleComponent implements OnInit {
       raza: this.mascota?.raza || '',
       tutor: this.mascota?.tutorNombre || 'Tutor',
       telefono: this.mascota?.tutorTelefono || '',
-      anamnesis: this.consultaForm.anamnesis,
-      examen_fisico: this.consultaForm.examenClinico,
+      anamnesis: anamnesisLimpia,
+      examen_fisico: examenLimpio,
       diagnostico_presuntivo: this.diagnosticosSeleccionados.join(', '),
       tratamiento_evolucion: this.tratamientosSeleccionados.map(t => t.concepto).join(', '),
       inicio: this.consultaForm.fechaHora,
-      estado: 'CERRADA'
-    });
+      estado: 'CERRADA',
+      triaje: {
+        tipo: this.consultaForm.motivo || 'Consulta',
+        peso_kg: pesoNum || null,
+        temperatura_c: tempNum || null,
+        diagnosticos: [...this.diagnosticosSeleccionados],
+        examenes: examenesMeta,
+        tratamientos: tratamientosMeta,
+        recetas: recetasMeta,
+        insumos: insumosMeta,
+        comentarios: comentariosLimpios
+      }
+    };
+
+    const ok = await this.counterState.syncGuardarAtencionMedica(recordObj);
+    if (!ok) {
+      return;
+    }
+
+    // Actualizar cache local en counterState con el id_atencion real de Supabase
+    const idxGlobal = this.counterState.atencionesMedicasHCE.findIndex(a => a.id_atencion === recordObj.id_atencion);
+    if (idxGlobal !== -1) {
+      this.counterState.atencionesMedicasHCE[idxGlobal] = recordObj;
+    } else {
+      this.counterState.atencionesMedicasHCE.unshift(recordObj);
+    }
+
+    this.cargarHistorialDesdeSupabase();
+
+    // Sincronizar Exámenes Auxiliares con Laboratorio (Órdenes y Resultados) solo al crear
+    const inferirCategoria = (nombre: string): 'HEMATOLOGÍA' | 'BIOQUÍMICA' | 'IMÁGENES (RX/ECO)' | 'COPROLOGÍA' | 'CITOLOGÍA' => {
+      const n = nombre.toUpperCase();
+      if (n.includes('FROTIS') || n.includes('FRÓTIS') || n.includes('CITOLOG')) return 'CITOLOGÍA';
+      if (n.includes('ECO') || n.includes('RX') || n.includes('RADIO')) return 'IMÁGENES (RX/ECO)';
+      if (n.includes('COPRO') || n.includes('HECES') || n.includes('PARASIT')) return 'COPROLOGÍA';
+      if (n.includes('BIOQU') || n.includes('RENAL') || n.includes('HEP') || n.includes('URO')) return 'BIOQUÍMICA';
+      return 'HEMATOLOGÍA';
+    };
+
+    if (!isEditing) {
+      let nextLabId = this.counterState.examenesLaboratorioHCE.reduce((acc, e) => Math.max(acc, e.id_examen), 0) + 1;
+      for (const ex of this.examenesAuxSeleccionados) {
+        const nuevoEx = {
+          id_examen: nextLabId++,
+          id_atencion: recordObj.id_atencion,
+          paciente: this.mascota?.nombre || 'Paciente',
+          tutor: this.mascota?.tutorNombre || 'Tutor asignado',
+          tipo_examen: ex.concepto,
+          categoria: inferirCategoria(ex.concepto),
+          institucion_derivada: ex.especificaciones || 'Historia Clínica',
+          ordenado_por: 'Dr. Carlos Mendoza',
+          fecha_solicitud: this.consultaForm.fechaHora,
+          estado: 'SOLICITADO' as const
+        };
+        this.counterState.examenesLaboratorioHCE.unshift(nuevoEx);
+        this.counterState.syncGuardarExamenLab(nuevoEx);
+      }
+
+      if (this.consultaForm.motivo === 'Orden de exámenes' && this.examenesAuxSeleccionados.length === 0 && examenLimpio) {
+        const nuevoEx = {
+          id_examen: nextLabId++,
+          id_atencion: recordObj.id_atencion,
+          paciente: this.mascota?.nombre || 'Paciente',
+          tutor: this.mascota?.tutorNombre || 'Tutor asignado',
+          tipo_examen: examenLimpio,
+          categoria: inferirCategoria(examenLimpio),
+          institucion_derivada: 'Historia Clínica',
+          fecha_solicitud: this.consultaForm.fechaHora,
+          estado: 'SOLICITADO' as const
+        };
+        this.counterState.examenesLaboratorioHCE.unshift(nuevoEx);
+        this.counterState.syncGuardarExamenLab(nuevoEx);
+      }
+
+      if (this.recetaItems.length > 0) {
+        const nuevaReceta = {
+          id_receta: Date.now(),
+          id_atencion: recordObj.id_atencion,
+          paciente: this.mascota?.nombre || 'Paciente',
+          tutor: this.mascota?.tutorNombre || 'Tutor',
+          veterinario: 'Dr. Carlos Mendoza',
+          colegiaturaCMVP: 'CMVP',
+          fecha: this.consultaForm.fechaHora,
+          indicaciones_generales: comentariosLimpios,
+          detalles: this.recetaItems.map(r => ({
+            producto: r.medicamento,
+            dosis: r.cantidadToma || '1',
+            frecuencia: r.frecuencia || 'Según indicación',
+            duracion_dias: parseInt(r.duracion, 10) || 7,
+            via: (r.via || 'ORAL') as any
+          }))
+        };
+        this.counterState.recetasMedicasHCE.unshift(nuevaReceta);
+        this.counterState.syncGuardarReceta(nuevaReceta);
+      }
+    }
 
     // Pasar la cita a FINALIZADA y sala de espera a Atendido para cobro en Counter
     const nombrePac = (this.mascota?.nombre || '').trim().toLowerCase();
@@ -1315,7 +1442,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
         .filter(ins => ins.cobrar)
         .map(ins => ({ item: ins.concepto, tipo: 'producto', precio: Number(ins.precio) || 0, cantidad: Number(ins.cantidad) || 1 }))
     ];
-    if (itemsCobro.length > 0 && this.mascota?.nombre) {
+    if (itemsCobro.length > 0 && this.mascota?.nombre && !isEditing) {
       const totalCobro = itemsCobro.reduce((s, it) => s + it.precio * it.cantidad, 0);
       const existente = this.counterState.cuentasActivas.find(
         ct => ct.estado === 'PRECARGADA' && (ct.paciente || '').trim().toLowerCase() === nombrePac
@@ -1341,30 +1468,12 @@ export class PanelMascotaDetalleComponent implements OnInit {
       }
     }
 
-    if (this.recetaItems.length > 0) {
-      const nuevaReceta = {
-        id_receta: Date.now(),
-        id_atencion: 0,
-        paciente: this.mascota?.nombre || 'Paciente',
-        tutor: this.mascota?.tutorNombre || 'Tutor',
-        veterinario: 'Dr. Carlos Mendoza',
-        colegiaturaCMVP: 'CMVP',
-        fecha: this.consultaForm.fechaHora,
-        indicaciones_generales: this.consultaForm.comentarios || '',
-        detalles: this.recetaItems.map(r => ({
-          producto: r.medicamento,
-          dosis: r.cantidadToma || '1',
-          frecuencia: r.frecuencia || 'Según indicación',
-          duracion_dias: parseInt(r.duracion, 10) || 7,
-          via: (r.via || 'ORAL') as any
-        }))
-      };
-      this.counterState.recetasMedicasHCE.unshift(nuevaReceta);
-      this.counterState.syncGuardarReceta(nuevaReceta);
-    }
-
+    const msg = isEditing
+      ? 'Historia clínica actualizada en Supabase para ' + this.mascota.nombre
+      : 'Historia clínica guardada en Supabase para ' + this.mascota.nombre;
+    this.editandoHistoriaId = null;
     this.registrandoConsulta = false;
-    this.onNotificar.emit('Registro clínico guardado en la Historia Clínica de ' + this.mascota.nombre);
+    this.onNotificar.emit(msg);
   }
 
   guardarNotaMascota(): void {

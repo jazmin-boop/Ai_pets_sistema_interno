@@ -1600,12 +1600,10 @@ export class SupabaseInternalService implements OnDestroy {
 
   // 9. MÉDICO HCE & LABORATORIO & INSTITUCIONES
   async guardarAtencionMedica(a: Partial<AtencionMedicaHCE>): Promise<any> {
-    const id_cita = await this.resolveCitaId(a.id_cita, a.paciente, a.tutor, 'Consulta Médica', 'MEDICA');
     const id_veterinario = await this.resolveUsuarioId(a.veterinarioNombre || 'medico');
+    const isExistingById = !!(a.id_atencion && a.id_atencion > 0 && a.id_atencion < 1000000000);
 
-    const { data: existing } = await supabase.from('atencion_medica').select('id_atencion').eq('id_cita', id_cita).maybeSingle();
-    const payload = {
-      id_cita,
+    const payloadBase: any = {
       id_veterinario,
       peso_kg: a.triaje?.peso_kg ?? null,
       temperatura_c: a.triaje?.temperatura_c ?? null,
@@ -1626,17 +1624,40 @@ export class SupabaseInternalService implements OnDestroy {
       diagnostico_definitivo: a.diagnostico_definitivo || ''
     };
 
-    if (existing?.id_atencion) {
-      const { data, error } = await supabase.from('atencion_medica').update(payload).eq('id_atencion', existing.id_atencion).select().single();
+    if (isExistingById) {
+      const { data, error } = await supabase
+        .from('atencion_medica')
+        .update(payloadBase)
+        .eq('id_atencion', a.id_atencion!)
+        .select()
+        .single();
       if (error) throw error;
       this.notifyChange('atencion_medica');
       return data;
     }
 
-    const { data, error } = await supabase.from('atencion_medica').insert([payload]).select().single();
+    const id_cita = await this.resolveCitaId(a.id_cita, a.paciente, a.tutor, 'Consulta Médica', 'MEDICA');
+    const { data: existingByCita } = await supabase.from('atencion_medica').select('id_atencion').eq('id_cita', id_cita).maybeSingle();
+
+    if (existingByCita?.id_atencion) {
+      // Crear una nueva cita para permitir múltiples entradas en la historia clínica del mismo paciente
+      const id_cita_nueva = await this.resolveCitaId(null, a.paciente, a.tutor, (a as any).tipo || 'Consulta Médica', 'MEDICA');
+      const { data, error } = await supabase.from('atencion_medica').insert([{ ...payloadBase, id_cita: id_cita_nueva }]).select().single();
+      if (error) throw error;
+      this.notifyChange('atencion_medica');
+      return data;
+    }
+
+    const { data, error } = await supabase.from('atencion_medica').insert([{ ...payloadBase, id_cita }]).select().single();
     if (error) throw error;
     this.notifyChange('atencion_medica');
     return data;
+  }
+
+  async eliminarAtencionMedica(idAtencion: number): Promise<void> {
+    const { error } = await supabase.from('atencion_medica').delete().eq('id_atencion', idAtencion);
+    if (error) throw error;
+    this.notifyChange('atencion_medica');
   }
 
   async guardarRecetaMedica(r: Partial<RecetaMedicaHCE>): Promise<any> {

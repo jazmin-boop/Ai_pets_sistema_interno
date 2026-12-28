@@ -323,6 +323,19 @@ export class PanelMedicoAgendaComponent {
     this.onNotificar.emit(` ${c.paciente} ingresó a sala de espera/triaje.`);
   }
 
+  async eliminarCita(c: CitaAgendaCounter): Promise<void> {
+    this.menuOpcionesCitaId = null;
+    if (!confirm(`¿Eliminar la cita de ${c.paciente}?`)) return;
+    const prev = this.counterState.citas;
+    this.counterState.citas = this.counterState.citas.filter(item => item.id !== c.id);
+    const ok = await this.counterState.syncEliminarCita(c.id);
+    if (!ok) {
+      this.counterState.citas = prev;
+      return;
+    }
+    this.onNotificar.emit(`Cita de ${c.paciente} eliminada de la base de datos.`);
+  }
+
   abrirModalNueva(): void {
     this.citaForm = {
       id: Date.now(),
