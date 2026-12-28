@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { supabase } from './supabase.config';
 
+export type StaffRole = 'cliente' | 'counter' | 'vendedor' | 'admin' | 'grooming' | 'medico' | 'chofer';
+
 export interface Perfil {
   id: string;
   email: string;
@@ -9,7 +11,7 @@ export interface Perfil {
   telefono?: string;
   direccion?: string;
   distrito?: string;
-  rol: 'cliente' | 'counter' | 'vendedor' | 'admin' | 'grooming' | 'medico' | 'chofer';
+  rol: StaffRole;
   created_at?: string;
   updated_at?: string;
 }
@@ -21,11 +23,14 @@ export interface UserSession {
   phone?: string;
   address?: string;
   district?: string;
-  rol: 'cliente' | 'counter' | 'vendedor' | 'admin' | 'grooming' | 'medico' | 'chofer';
+  rol: StaffRole;
+  realRol: StaffRole;
   createdAt?: string;
 }
 
 const STORAGE_SESSION_KEY = 'aipets_supabase_session';
+const STORAGE_VIEW_ROLE_KEY = 'aipets_admin_view_role';
+const STAFF_ROLES: StaffRole[] = ['counter', 'vendedor', 'admin', 'grooming', 'medico', 'chofer'];
 
 @Injectable({
   providedIn: 'root'
@@ -52,15 +57,17 @@ export class SupabaseAuthService {
       const { data, error } = await supabase.auth.getSession();
       if (error) {
         console.error('Error al recuperar sesión:', error.message);
+        this.clearSession();
       } else if (data.session?.user) {
         await this.syncProfile(data.session.user.id, data.session.user.email || '');
+      } else {
+        this.clearSession();
       }
     } catch (err) {
       console.warn('Fallo al obtener sesión inicial:', err);
     }
 
     supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log('Supabase Auth Event:', event, session?.user?.email);
       if (session?.user) {
         await this.syncProfile(session.user.id, session.user.email || '');
       } else if (event === 'SIGNED_OUT') {
@@ -69,9 +76,6 @@ export class SupabaseAuthService {
     });
   }
 
-  /**
-   * Sincroniza o consulta la tabla 'perfiles' de Supabase
-   */
   async getProfile(userId: string): Promise<Perfil | null> {
     try {
       const { data, error } = await supabase
@@ -91,71 +95,67 @@ export class SupabaseAuthService {
     }
   }
 
-  /**
-   * Sincroniza o crea el perfil de usuario a partir del id de Supabase Auth
-   */
   async syncProfile(userId: string, email: string): Promise<UserSession> {
     const cleanEmail = email.toLowerCase().trim();
-    const isVendorEmail = cleanEmail === 'jazminsoledad444@gmail.com' || cleanEmail === 'jazmincuentascodigo@gmail.com';
-
-    // 1. Crear sesión de inmediato en memoria para no congelar la UI
     const defaultName = cleanEmail.split('@')[0];
-    const initialSession: UserSession = {
-      uid: userId,
-      name: defaultName,
-      email: cleanEmail,
-      phone: '',
-      address: '',
-      district: '',
-      rol: isVendorEmail ? 'counter' : 'cliente',
-      createdAt: new Date().toISOString()
-    };
 
-    localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(initialSession));
-    this.currentUserSubject.next(initialSession);
+    const profile = await this.getProfile(userId);
+    const realRol: StaffRole = profile?.rol || 'cliente';
 
-    // 2. En segundo plano consultar y actualizar con los datos reales de la tabla 'perfiles'
-    try {
-      const profile = await this.getProfile(userId);
-      if (profile) {
-        const fullSession: UserSession = {
-          uid: userId,
-          name: profile.nombre || defaultName,
-          email: cleanEmail,
-          phone: profile.telefono || '',
-          address: profile.direccion || '',
-          district: profile.distrito || '',
-          rol: profile.rol || (isVendorEmail ? 'counter' : 'cliente'),
-          createdAt: profile.created_at || initialSession.createdAt
-        };
-        localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(fullSession));
-        this.currentUserSubject.next(fullSession);
-        return fullSession;
-      } else {
-        // Intentar autogenerar registro en 'perfiles' sin bloquear
-        supabase.from('perfiles').upsert({
-          id: userId,
-          email: cleanEmail,
-          nombre: defaultName,
-          rol: isVendorEmail ? 'counter' : 'cliente'
-        }).then(() => {}, () => {});
+    // Si es admin real, permitir conservar una vista de rol seleccionada
+    let activeRol: StaffRole = realRol;
+    if (realRol === 'admin') {
+      const savedView = localStorage.getItem(STORAGE_VIEW_ROLE_KEY) as StaffRole | null;
+      if (savedView && ['admin', 'counter', 'medico', 'grooming', 'chofer'].includes(savedView)) {
+        activeRol = savedView;
       }
-    } catch (e) {
-      console.warn('Sync de perfil en segundo plano omitido:', e);
+    } else {
+      localStorage.removeItem(STORAGE_VIEW_ROLE_KEY);
     }
 
-    return initialSession;
+    const session: UserSession = {
+      uid: userId,
+      name: profile?.nombre || defaultName,
+      email: cleanEmail,
+      phone: profile?.telefono || '',
+      address: profile?.direccion || '',
+      district: profile?.distrito || '',
+      rol: activeRol,
+      realRol,
+      createdAt: profile?.created_at || new Date().toISOString()
+    };
+
+    localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(session));
+    this.currentUserSubject.next(session);
+    return session;
+  }
+
+  /**
+   * Permite al Administrador / Desarrollador alternar la vista entre todos los roles
+   * manteniendo su sesión real verificada en Supabase Auth.
+   */
+  setAdminViewRole(nuevoRol: 'admin' | 'counter' | 'medico' | 'grooming' | 'chofer'): UserSession | null {
+    const current = this.getCurrentUser();
+    if (!current || current.realRol !== 'admin') {
+      return current;
+    }
+
+    localStorage.setItem(STORAGE_VIEW_ROLE_KEY, nuevoRol);
+    const updated: UserSession = { ...current, rol: nuevoRol };
+    localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(updated));
+    this.currentUserSubject.next(updated);
+    return updated;
   }
 
   /**
    * Enviar código OTP numérico de 6 dígitos por correo usando Supabase Auth
    */
-  async sendOtp(email: string): Promise<void> {
+  async sendOtp(email: string, shouldCreateUser = true): Promise<void> {
     const cleanEmail = email.trim().toLowerCase();
     const { error } = await supabase.auth.signInWithOtp({
       email: cleanEmail,
       options: {
-        shouldCreateUser: false
+        shouldCreateUser
       }
     });
 
@@ -165,7 +165,7 @@ export class SupabaseAuthService {
   }
 
   /**
-   * Verificar el código OTP ingresado por el usuario con Supabase Auth
+   * Verificar el código OTP de 6 dígitos con Supabase Auth
    */
   async verifyOtp(email: string, token: string): Promise<UserSession> {
     const cleanEmail = email.trim().toLowerCase();
@@ -185,11 +185,13 @@ export class SupabaseAuthService {
       throw new Error('No se pudo validar el código OTP.');
     }
 
-    return await this.syncProfile(data.user.id, data.user.email || cleanEmail);
+    const session = await this.syncProfile(data.user.id, data.user.email || cleanEmail);
+    await this.registrarSesionPersonal(session);
+    return session;
   }
 
   /**
-   * Iniciar sesión con Supabase Auth (signInWithPassword)
+   * Iniciar sesión con Supabase Auth (correo y contraseña)
    */
   async login(email: string, pass: string): Promise<UserSession> {
     const cleanEmail = email.trim().toLowerCase();
@@ -211,77 +213,21 @@ export class SupabaseAuthService {
   }
 
   /**
-   * Registro con Supabase Auth
+   * Registra la sesión activa en public.sesion_personal (no bloquea el login si falla)
    */
-  async register(
-    name: string,
-    email: string,
-    pass: string,
-    phone: string,
-    address: string,
-    district: string,
-    rol: 'cliente' | 'counter' | 'vendedor' | 'admin' = 'cliente'
-  ): Promise<UserSession> {
-    const cleanEmail = email.trim().toLowerCase();
-
-    const { data, error } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password: pass,
-      options: {
-        data: {
-          nombre: name.trim(),
-          telefono: phone.trim(),
-          direccion: address.trim(),
-          distrito: district.trim(),
-          rol: cleanEmail === 'jazminsoledad444@gmail.com' ? 'counter' : rol
-        }
-      }
-    });
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    if (!data.user) {
-      throw new Error('Error al registrar usuario en Supabase Auth');
-    }
-
-    // Intentar crear fila directa en 'perfiles' si el trigger no estuviera activo
+  async registrarSesionPersonal(session: UserSession): Promise<void> {
+    if (!STAFF_ROLES.includes(session.realRol)) return;
     try {
-      await supabase.from('perfiles').upsert({
-        id: data.user.id,
-        email: cleanEmail,
-        nombre: name.trim(),
-        telefono: phone.trim(),
-        direccion: address.trim(),
-        distrito: district.trim(),
-        rol: cleanEmail === 'jazminsoledad444@gmail.com' ? 'counter' : rol
-      });
+      await supabase.from('sesion_personal').insert([{
+        id_auth: session.uid,
+        email: session.email,
+        rol: session.realRol.toUpperCase(),
+        ip_origen: 'web-client',
+        dispositivo: navigator.userAgent.slice(0, 150),
+        activa: true
+      }]);
     } catch (e) {
-      console.warn('Inserción manual en perfiles omitida:', e);
-    }
-
-    return await this.syncProfile(data.user.id, cleanEmail);
-  }
-
-  /**
-   * Iniciar sesión con Google OAuth mediante Supabase
-   */
-  async loginWithGoogle(): Promise<void> {
-    const redirectUrl = `${window.location.origin}/login`;
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: redirectUrl,
-        queryParams: {
-          access_type: 'offline',
-          prompt: 'select_account'
-        }
-      }
-    });
-
-    if (error) {
-      throw new Error(error.message);
+      console.warn('No se pudo registrar log de sesión:', e);
     }
   }
 
@@ -309,6 +255,7 @@ export class SupabaseAuthService {
 
   private clearSession(): void {
     localStorage.removeItem(STORAGE_SESSION_KEY);
+    localStorage.removeItem(STORAGE_VIEW_ROLE_KEY);
     localStorage.removeItem('aipets_current_user');
     localStorage.removeItem('aipets_otp_verified');
     localStorage.removeItem('panel_auth_v1');
@@ -333,60 +280,18 @@ export class SupabaseAuthService {
     return this.isCounterOrAdmin();
   }
 
-  async isCounterOrAdmin(): Promise<boolean> {
-    const current = this.getCurrentUser();
-    const allowed = ['counter', 'vendedor', 'admin', 'grooming', 'medico', 'chofer'];
-    if (!current) {
-      // Verificar si hay sesión activa en Supabase
-      const { data } = await supabase.auth.getSession();
-      if (!data.session?.user) return false;
-      const profile = await this.getProfile(data.session.user.id);
-      return allowed.includes(profile?.rol as string);
-    }
-
-    // Si ya tiene sesión en memoria
-    if (allowed.includes(current.rol)) return true;
-
-    // Confirmar en tiempo real con la tabla perfiles
-    const profile = await this.getProfile(current.uid);
-    return allowed.includes(profile?.rol as string);
-  }
-
   /**
-   * Inicio de sesión rápido para pruebas con los roles del modelo SQL
+   * Verifica SIEMPRE la sesión real de Supabase Auth y el rol en public.perfiles
    */
-  loginAsDemoStaff(rol: 'grooming' | 'counter' | 'medico' | 'chofer' | 'admin'): UserSession {
-    let name = 'Carlos Ramos (Grooming / Estilista)';
-    let email = 'grooming@aipets.pe';
-    if (rol === 'counter') {
-      name = 'Lucía Paredes (Counter / Recepción)';
-      email = 'counter@aipets.pe';
-    } else if (rol === 'medico') {
-      name = 'Dr. Carlos Mendoza';
-      email = 'medico@aipets.pe';
-    } else if (rol === 'chofer') {
-      name = 'Jorge Huamán (Chofer Pet Taxi)';
-      email = 'movilidad@aipets.pe';
-    } else if (rol === 'admin') {
-      name = 'Administrador General';
-      email = 'admin@aipets.pe';
+  async isCounterOrAdmin(): Promise<boolean> {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.user) {
+      this.clearSession();
+      return false;
     }
 
-    const session: UserSession = {
-      uid: `demo_${rol}_${Date.now()}`,
-      name,
-      email,
-      phone: '987 654 321',
-      address: 'Sede La Perla',
-      district: 'La Perla',
-      rol,
-      createdAt: new Date().toISOString()
-    };
-
-    localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(session));
-    localStorage.setItem('aipets_otp_verified', 'true');
-    this.currentUserSubject.next(session);
-    return session;
+    const session = await this.syncProfile(data.session.user.id, data.session.user.email || '');
+    return STAFF_ROLES.includes(session.realRol);
   }
 }
 

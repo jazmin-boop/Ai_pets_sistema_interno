@@ -55,7 +55,7 @@
             {{ step === 'login' ? 'Portal Personal' : 'Código OTP' }}
           </h1>
           <p *ngIf="step === 'otp'" class="text-xs text-slate-500 geom-regular mt-1">
-            Ingresa el código de 8 dígitos para <span class="font-semibold text-slate-700">{{ pendingVendorUser?.email || email }}</span>
+            Ingresa el código de 6 dígitos enviado a <span class="font-semibold text-slate-700">{{ pendingVendorUser?.email || email }}</span>
           </p>
         </div>
 
@@ -75,20 +75,38 @@
         <!-- ============================================== -->
         <form *ngIf="step === 'login'" (ngSubmit)="submit()" class="space-y-4">
 
+          <!-- Selector de método de acceso real con Supabase Auth -->
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+            <button
+              type="button"
+              (click)="authMode = 'otp'; errorMessage = null"
+              [ngClass]="authMode === 'otp' ? 'bg-white text-[#0F9EDA] shadow-xs' : 'text-slate-500 hover:text-slate-700'"
+              class="py-2 rounded-lg text-[11px] font-bold geom-bold transition cursor-pointer">
+              Código OTP (6 dígitos)
+            </button>
+            <button
+              type="button"
+              (click)="authMode = 'password'; errorMessage = null"
+              [ngClass]="authMode === 'password' ? 'bg-white text-[#0F9EDA] shadow-xs' : 'text-slate-500 hover:text-slate-700'"
+              class="py-2 rounded-lg text-[11px] font-bold geom-bold transition cursor-pointer">
+              Correo + Contraseña
+            </button>
+          </div>
+
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 mb-1.5 geom-regular">
-              Usuario o correo corporativo
+              Correo corporativo
             </label>
             <input
-              type="text"
+              type="email"
               [(ngModel)]="email"
               name="email"
-              placeholder="Ej: admin, counter, medico, groomer..."
+              placeholder="Ej: usuario@aipets.pe"
               required
               class="w-full bg-slate-50 hover:bg-white focus:bg-white text-slate-800 border border-slate-200 focus:border-[#0F9EDA] rounded-xl py-2.5 px-3.5 text-sm font-medium geom-regular outline-none focus:ring-3 focus:ring-[#0F9EDA]/15 transition">
           </div>
 
-          <div>
+          <div *ngIf="authMode === 'password'">
             <label class="block text-[11px] font-semibold text-slate-500 mb-1.5 geom-regular">
               Contraseña
             </label>
@@ -126,66 +144,25 @@
             [disabled]="isLoading"
             class="w-full bg-[#0F9EDA] hover:bg-[#0D8CC1] active:scale-[0.99] disabled:opacity-70 text-white py-3 px-6 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-md shadow-sky-500/20 cursor-pointer geom-bold flex items-center justify-center gap-2">
             <i *ngIf="isLoading" class="fa-solid fa-circle-notch fa-spin text-xs"></i>
-            <span>{{ isLoading ? 'Validando...' : 'Iniciar Sesión' }}</span>
+            <span>{{ isLoading ? 'Validando...' : (authMode === 'otp' ? 'Enviar Código OTP' : 'Iniciar Sesión') }}</span>
             <i *ngIf="!isLoading" class="fa-solid fa-arrow-right text-[11px]"></i>
           </button>
 
-          <!-- Accesos rápidos por rol -->
-          <div class="pt-3 border-t border-slate-100">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center mb-2.5 geom-bold">
-              Accesos rápidos
-            </p>
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" (click)="accesoRapido('admin')"
-                class="py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-[#0F9EDA] text-[#0F9EDA] hover:text-white border border-sky-200 text-[11px] font-bold geom-bold transition cursor-pointer flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-crown text-[10px]"></i>
-                <span>Admin</span>
-              </button>
-              <button type="button" (click)="accesoRapido('counter')"
-                class="py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-[#0F9EDA] text-[#0F9EDA] hover:text-white border border-sky-200 text-[11px] font-bold geom-bold transition cursor-pointer flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-cash-register text-[10px]"></i>
-                <span>Counter</span>
-              </button>
-              <button type="button" (click)="accesoRapido('medico')"
-                class="py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-[#0F9EDA] text-[#0F9EDA] hover:text-white border border-sky-200 text-[11px] font-bold geom-bold transition cursor-pointer flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-user-doctor text-[10px]"></i>
-                <span>Médico</span>
-              </button>
-              <button type="button" (click)="accesoRapido('grooming')"
-                class="py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-[#0F9EDA] text-[#0F9EDA] hover:text-white border border-sky-200 text-[11px] font-bold geom-bold transition cursor-pointer flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-scissors text-[10px]"></i>
-                <span>Groomer</span>
-              </button>
-              <button type="button" (click)="accesoRapido('chofer')"
-                class="col-span-2 py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-[#0F9EDA] text-[#0F9EDA] hover:text-white border border-sky-200 text-[11px] font-bold geom-bold transition cursor-pointer flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-truck-medical text-[10px]"></i>
-                <span>Movilidad / Chofer</span>
-              </button>
-            </div>
-          </div>
+          <p class="text-[11px] text-slate-400 text-center geom-regular pt-1">
+            Autenticación protegida por <strong class="text-slate-600">Supabase Auth + 2FA OTP</strong>
+          </p>
         </form>
 
         <!-- ============================================== -->
-        <!-- PASO 2: VERIFICACIÓN OTP (SISTEMA INTERNO)     -->
+        <!-- PASO 2: VERIFICACIÓN OTP (6 DÍGITOS)           -->
         <!-- ============================================== -->
         <div *ngIf="step === 'otp'" class="space-y-4">
 
-          <!-- Aviso con código generado cuando es acceso local de personal -->
-          <div *ngIf="pendingDemoStaffRol && generatedOtpCode" class="p-3 rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-between gap-3">
-            <div>
-              <p class="text-[10px] font-bold uppercase tracking-wider text-sky-700 geom-bold">Código de Seguridad</p>
-              <p class="text-[11px] text-sky-600 geom-regular">Ingresa los 8 dígitos para iniciar tu turno</p>
-            </div>
-            <span class="px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-sm font-extrabold tracking-[0.18em] text-[#0F9EDA] geom-bold select-all">
-              {{ generatedOtpCode }}
-            </span>
-          </div>
-
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 mb-2 geom-regular">
-              Código de verificación (8 dígitos)
+              Código de verificación (6 dígitos)
             </label>
-            <div class="grid grid-cols-8 gap-1.5">
+            <div class="grid grid-cols-6 gap-2">
               <input
                 *ngFor="let digit of otpDigits; let i = index"
                 #otpInput
@@ -197,7 +174,7 @@
                 (input)="onOtpDigitInput(i, $event)"
                 (keydown)="onOtpKeyDown(i, $event)"
                 (paste)="onOtpPaste($event)"
-                class="w-full h-11 text-center text-base font-extrabold geom-bold text-slate-800 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] focus:ring-3 focus:ring-[#0F9EDA]/15 rounded-xl outline-none transition">
+                class="w-full h-12 text-center text-lg font-extrabold geom-bold text-slate-800 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] focus:ring-3 focus:ring-[#0F9EDA]/15 rounded-xl outline-none transition">
             </div>
           </div>
 

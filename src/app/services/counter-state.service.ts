@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { SupabaseInternalService } from './supabase/supabase-internal.service';
 import { 
   MascotaRegistro, 
   ClienteTutor, 
@@ -27,6 +28,9 @@ import {
   providedIn: 'root'
 })
 export class CounterStateService {
+  public supabaseInternal = inject(SupabaseInternalService);
+  public cajaSesionIdActual: number | null = null;
+  public sincronizadoConSupabase = false;
 
   // ========================================================
   // 0. CONTROL DIARIO DE APERTURA Y CIERRE DE CAJA (09:00 - 18:00)
@@ -42,6 +46,41 @@ export class CounterStateService {
   constructor() {
     this.evaluarHorarioAutomaticoCaja();
     setInterval(() => this.evaluarHorarioAutomaticoCaja(), 30000);
+  }
+
+  /**
+   * Hidrata los módulos operativos con los datos reales de Supabase (PostgreSQL).
+   * Los arreglos locales solo se reemplazan cuando la consulta responde sin error.
+   */
+  async hidratarDesdeSupabase(): Promise<void> {
+    try {
+      const snap = await this.supabaseInternal.cargarTodo();
+      if (snap.clientes) this.clientes = snap.clientes;
+      if (snap.mascotas) this.mascotas = snap.mascotas;
+      if (snap.citas) this.citas = snap.citas;
+      if (snap.salaEspera) this.salaEspera = snap.salaEspera;
+      if (snap.cuentasActivas) this.cuentasActivas = snap.cuentasActivas;
+      if (snap.comprobantes) this.comprobantes = snap.comprobantes;
+      if (snap.movimientosCaja) this.movimientosCaja = snap.movimientosCaja;
+      if (snap.proveedores) this.proveedores = snap.proveedores;
+      if (snap.ordenesCompra) this.ordenesCompra = snap.ordenesCompra;
+      if (snap.fichasGrooming) this.fichasGrooming = snap.fichasGrooming;
+      if (snap.incidenciasGrooming) this.incidenciasGrooming = snap.incidenciasGrooming;
+      if (snap.atencionesMedicasHCE) this.atencionesMedicasHCE = snap.atencionesMedicasHCE;
+      if (snap.examenesLaboratorioHCE) this.examenesLaboratorioHCE = snap.examenesLaboratorioHCE;
+      if (snap.institucionesReferencia) this.institucionesReferencia = snap.institucionesReferencia;
+      if (snap.presupuestos) this.presupuestos = snap.presupuestos;
+      if (snap.hojaRutaChofer) this.hojaRutaChofer = snap.hojaRutaChofer;
+      if (snap.sugerenciasPersonal) this.sugerenciasPersonal = snap.sugerenciasPersonal;
+      if (snap.cajaSesionActiva) {
+        this.cajaSesionIdActual = snap.cajaSesionActiva.id_caja_sesion;
+        this.cajaEstado = snap.cajaSesionActiva.estado;
+        this.cajaMontoApertura = snap.cajaSesionActiva.monto_apertura;
+      }
+      this.sincronizadoConSupabase = true;
+    } catch (e) {
+      console.warn('Error al hidratar estado desde Supabase:', e);
+    }
   }
 
   getFechaHoyISO(): string {
