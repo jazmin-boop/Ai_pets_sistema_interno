@@ -1,7 +1,6 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { SupabaseInternalService } from './supabase/supabase-internal.service';
-import { supabase } from './supabase/supabase.config';
 import { 
   MascotaRegistro, 
   ClienteTutor, 
@@ -36,6 +35,7 @@ export class CounterStateService {
   public sincronizadoConSupabase = false;
   public isSyncing = false;
   private pendingResync = false;
+  private lastSnapDigest = '';
   public readonly stateUpdated$ = new Subject<void>();
   public readonly syncError$ = new Subject<string>();
 
@@ -52,11 +52,22 @@ export class CounterStateService {
 
   constructor() {
     this.evaluarHorarioAutomaticoCaja();
-    setInterval(() => this.evaluarHorarioAutomaticoCaja(), 30000);
-    this.supabaseInternal.onSyncNeeded$.subscribe((ent) => {
-      if (ent === 'poll' && (!this.sincronizadoConSupabase || this.isSyncing)) return;
-      this.hidratarDesdeSupabase();
+    this.ngZone.runOutsideAngular(() => {
+      setInterval(() => this.evaluarHorarioAutomaticoCaja(), 30000);
     });
+    this.supabaseInternal.onSyncNeeded$.subscribe((ent) => {
+      if (!this.hasActiveStaffSession()) return;
+      if (ent === 'poll' && (!this.sincronizadoConSupabase || this.isSyncing)) return;
+      this.hidratarDesdeSupabase(ent === 'poll');
+    });
+  }
+
+  private hasActiveStaffSession(): boolean {
+    try {
+      return !!localStorage.getItem('aipets_supabase_session');
+    } catch {
+      return false;
+    }
   }
 
   private reportSyncError(contexto: string, e: any): false {
@@ -75,7 +86,8 @@ export class CounterStateService {
   /**
    * Hidrata TODOS los módulos operativos con los datos reales de Supabase (PostgreSQL).
    */
-  async hidratarDesdeSupabase(): Promise<void> {
+  async hidratarDesdeSupabase(silentIfUnchanged = false): Promise<void> {
+    if (!this.hasActiveStaffSession()) return;
     if (this.isSyncing) {
       this.pendingResync = true;
       return;
@@ -83,10 +95,22 @@ export class CounterStateService {
     this.isSyncing = true;
     this.pendingResync = false;
     try {
-      const { data: sessData } = await supabase.auth.getSession();
-      if (!sessData?.session) return;
-
       const snap = await this.supabaseInternal.cargarTodo();
+      const digest = JSON.stringify([
+        snap.citas?.length, snap.citas?.[0]?.id, snap.citas?.[0]?.estado,
+        snap.salaEspera?.length, snap.salaEspera?.[0]?.id, snap.salaEspera?.[0]?.estado,
+        snap.clientes?.length, snap.mascotas?.length,
+        snap.cuentasActivas?.length, snap.comprobantes?.length, snap.movimientosCaja?.length,
+        snap.fichasGrooming?.length, snap.fichasGrooming?.[0]?.estado,
+        snap.atencionesMedicasHCE?.length, snap.recetasMedicasHCE?.length,
+        snap.examenesLaboratorioHCE?.length, snap.hojaRutaChofer?.length,
+        snap.sugerenciasPersonal?.length
+      ]);
+      if (silentIfUnchanged && this.sincronizadoConSupabase && digest === this.lastSnapDigest) {
+        return;
+      }
+      this.lastSnapDigest = digest;
+
       this.ngZone.run(() => {
         if (snap.clientes) this.clientes = snap.clientes;
         if (snap.mascotas) this.mascotas = snap.mascotas;

@@ -67,11 +67,18 @@ export class SupabaseAuthService {
       console.warn('Fallo al obtener sesión inicial:', err);
     }
 
-    supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user) {
-        await this.syncProfile(session.user.id, session.user.email || '');
-      } else if (event === 'SIGNED_OUT') {
-        this.clearSession();
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        setTimeout(() => this.clearSession(), 0);
+        return;
+      }
+      if (session?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+        const cur = this.getCurrentUser();
+        if (!cur || cur.uid !== session.user.id) {
+          setTimeout(() => {
+            this.syncProfile(session.user.id, session.user.email || '');
+          }, 0);
+        }
       }
     });
   }

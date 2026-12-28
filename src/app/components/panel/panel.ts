@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild, NgZone, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -85,6 +85,8 @@ import { PanelSugerenciasComponent } from './modules/panel-sugerencias/panel-sug
 export class Panel implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild(PanelPosComponent) posComp?: PanelPosComponent;
   private modalObserver?: MutationObserver;
+  private modalCheckRaf: number | null = null;
+  private ngZone = inject(NgZone);
   products: Producto[] = [];
   currentUser: UserSession | null = null;
   isLoading = true;
@@ -620,13 +622,21 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this.actualizarEstadoModalGlobal();
-    this.modalObserver = new MutationObserver(() => this.actualizarEstadoModalGlobal());
-    this.modalObserver.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['class', 'style']
-    });
+    if (typeof MutationObserver !== 'undefined') {
+      this.ngZone.runOutsideAngular(() => {
+        this.modalObserver = new MutationObserver(() => {
+          if (this.modalCheckRaf !== null) cancelAnimationFrame(this.modalCheckRaf);
+          this.modalCheckRaf = requestAnimationFrame(() => {
+            this.modalCheckRaf = null;
+            this.actualizarEstadoModalGlobal();
+          });
+        });
+        this.modalObserver.observe(document.body, {
+          childList: true,
+          subtree: true
+        });
+      });
+    }
   }
 
   ngOnDestroy(): void {
@@ -634,6 +644,7 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
     this.serviciosSub?.unsubscribe();
     this.syncErrorSub?.unsubscribe();
     this.modalObserver?.disconnect();
+    if (this.modalCheckRaf !== null) cancelAnimationFrame(this.modalCheckRaf);
     document.body.classList.remove('aipets-modal-open');
   }
 
@@ -648,7 +659,10 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
       const style = window.getComputedStyle(el);
       return style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null;
     });
-    document.body.classList.toggle('aipets-modal-open', hasVisibleModal);
+    const hasClass = document.body.classList.contains('aipets-modal-open');
+    if (hasVisibleModal !== hasClass) {
+      document.body.classList.toggle('aipets-modal-open', hasVisibleModal);
+    }
   }
 
   // Filtrado de productos en tiempo real

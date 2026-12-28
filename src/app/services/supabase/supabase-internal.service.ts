@@ -68,9 +68,7 @@ export class SupabaseInternalService implements OnDestroy {
   private broadcastChannel: BroadcastChannel | null = null;
   private syncTimer: any = null;
   private pollInterval: any = null;
-  private authSubscription: { unsubscribe: () => void } | null = null;
   private visibilityHandler: (() => void) | null = null;
-  private focusHandler: (() => void) | null = null;
 
   public readonly onSyncNeeded$ = new Subject<string>();
 
@@ -91,35 +89,29 @@ export class SupabaseInternalService implements OnDestroy {
       clearInterval(this.pollInterval);
       this.pollInterval = null;
     }
-    if (this.authSubscription) {
-      this.authSubscription.unsubscribe();
-      this.authSubscription = null;
-    }
     if (typeof document !== 'undefined' && this.visibilityHandler) {
       document.removeEventListener('visibilitychange', this.visibilityHandler);
-    }
-    if (typeof window !== 'undefined' && this.focusHandler) {
-      window.removeEventListener('focus', this.focusHandler);
     }
   }
 
   private subscribeRealtimeChannel(): void {
     if (this.realtimeChannel) {
-      supabase.removeChannel(this.realtimeChannel);
-      this.realtimeChannel = null;
+      return;
     }
     try {
-      this.realtimeChannel = supabase
-        .channel('aipets-realtime-global', {
-          config: { broadcast: { self: false } }
-        })
-        .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
-          this.scheduleSyncEmit(payload.table || 'all');
-        })
-        .on('broadcast', { event: 'db_changed' }, (payload) => {
-          this.scheduleSyncEmit(payload?.['payload']?.entidad || 'all');
-        })
-        .subscribe();
+      this.ngZone.runOutsideAngular(() => {
+        this.realtimeChannel = supabase
+          .channel('aipets-realtime-global', {
+            config: { broadcast: { self: false } }
+          })
+          .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
+            this.scheduleSyncEmit(payload.table || 'all');
+          })
+          .on('broadcast', { event: 'db_changed' }, (payload) => {
+            this.scheduleSyncEmit(payload?.['payload']?.entidad || 'all');
+          })
+          .subscribe();
+      });
     } catch (e) {
       console.warn('No se pudo inicializar canal Realtime de Supabase:', e);
     }
@@ -136,41 +128,23 @@ export class SupabaseInternalService implements OnDestroy {
       }
     } catch {}
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.access_token) {
-        supabase.realtime.setAuth(data.session.access_token);
-      }
-      this.subscribeRealtimeChannel();
-    });
+    this.subscribeRealtimeChannel();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session?.access_token) {
-        supabase.realtime.setAuth(session.access_token);
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          this.usuariosCache = [];
-          this.subscribeRealtimeChannel();
-          this.scheduleSyncEmit('auth');
-        }
-      }
-    });
-    this.authSubscription = authListener.subscription;
-
-    // Respaldo rápido en tiempo real (4s) + al volver a enfocar pestaña para garantizar visibilidad inmediata entre roles
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-      this.visibilityHandler = () => {
-        if (document.visibilityState === 'visible') {
-          this.scheduleSyncEmit('focus');
-        }
-      };
-      this.focusHandler = () => this.scheduleSyncEmit('focus');
-      document.addEventListener('visibilitychange', this.visibilityHandler);
-      window.addEventListener('focus', this.focusHandler);
+      this.ngZone.runOutsideAngular(() => {
+        this.visibilityHandler = () => {
+          if (document.visibilityState === 'visible') {
+            this.scheduleSyncEmit('visibility');
+          }
+        };
+        document.addEventListener('visibilitychange', this.visibilityHandler);
 
-      this.pollInterval = setInterval(() => {
-        if (document.visibilityState === 'visible') {
-          this.ngZone.run(() => this.onSyncNeeded$.next('poll'));
-        }
-      }, 4000);
+        this.pollInterval = setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            this.onSyncNeeded$.next('poll');
+          }
+        }, 10000);
+      });
     }
   }
 
@@ -178,7 +152,7 @@ export class SupabaseInternalService implements OnDestroy {
     if (this.syncTimer) clearTimeout(this.syncTimer);
     this.syncTimer = setTimeout(() => {
       this.ngZone.run(() => this.onSyncNeeded$.next(entidad));
-    }, 120);
+    }, 180);
   }
 
   notifyChange(entidad: string): void {
@@ -251,8 +225,11 @@ export class SupabaseInternalService implements OnDestroy {
 
   private async resolveUsuarioId(emailOrNameHint?: string): Promise<number> {
     await this.ensureMasterCaches();
-    const { data: sessData } = await supabase.auth.getSession();
-    const uid = sessData?.session?.user?.id;
+    let uid: string | undefined;
+    try {
+      const raw = localStorage.getItem('aipets_supabase_session');
+      if (raw) uid = JSON.parse(raw)?.uid;
+    } catch {}
 
     if (emailOrNameHint) {
       const q = emailOrNameHint.toLowerCase();
