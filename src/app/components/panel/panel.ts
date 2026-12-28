@@ -277,7 +277,8 @@ export class Panel implements OnInit, OnDestroy {
       this.products = list;
     });
     this.cargarServiciosCatalogo();
-    this.showToast('Datos sincronizados correctamente');
+    this.counterState.hidratarDesdeSupabase();
+    this.showToast('Datos sincronizados con Supabase');
   }
 
   toggleSidebarCollapsed(): void {
@@ -541,7 +542,7 @@ export class Panel implements OnInit, OnDestroy {
   adminSeccionActiva: 'DASHBOARD' | 'RECEPCION' | 'CLIENTES' | 'MASCOTAS' | 'CAJA' | 'SERVICIOS' | 'PRODUCTOS' | 'GROOMING' | 'MOVILIDAD' | 'PERSONAL' | 'SUGERENCIAS' = 'DASHBOARD';
 
   get esRolEjecutivo(): boolean {
-    const rol = (this.currentUser?.rol || '').toLowerCase();
+    const rol = (this.currentUser?.realRol || this.currentUser?.rol || '').toLowerCase();
     return rol === 'admin';
   }
 
@@ -558,12 +559,12 @@ export class Panel implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.currentUser = this.authService.getCurrentUser() || {
-      uid: 'counter_jazmin',
-      name: 'Jazmín (Counter)',
-      email: 'jazminsoledad444@gmail.com',
-      rol: 'counter'
-    };
+    const user = this.authService.getCurrentUser();
+    if (!user || user.realRol === 'cliente') {
+      this.router.navigate(['/login']);
+      return;
+    }
+    this.currentUser = user;
 
     if (this.currentUser.rol === 'admin') {
       this.activePanelTab = 'admin_dashboard';
@@ -574,6 +575,9 @@ export class Panel implements OnInit, OnDestroy {
     } else if (this.currentUser.rol === 'grooming') {
       this.activePanelTab = 'grooming_banos';
     }
+
+    // Sincronizar módulos operativos con PostgreSQL (Supabase)
+    this.counterState.hidratarDesdeSupabase();
 
     // Cargar productos de Supabase directamente
     this.productsService.refresh().then(list => {
@@ -1906,18 +1910,32 @@ export class Panel implements OnInit, OnDestroy {
       else this.cajaIngresosDigital -= monto;
     }
 
+    const usuarioNombre = this.currentUser?.name || this.currentUser?.email || 'Personal';
+    const movTipo = this.movimientoForm.tipo as 'INGRESO' | 'EGRESO';
+    const movCanal = this.movimientoForm.canal as 'EFECTIVO' | 'YAPE' | 'PLIN' | 'POS' | 'TRANSFERENCIA';
+    const movMotivo = this.movimientoForm.motivo;
+
     this.counterState.movimientosCaja.unshift({
       id: Date.now(),
-      tipo: this.movimientoForm.tipo as any,
-      canal: this.movimientoForm.canal as any,
-      motivo: this.movimientoForm.motivo,
+      tipo: movTipo,
+      canal: movCanal,
+      motivo: movMotivo,
       monto,
       hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      usuario: 'Lucía Paredes (Counter)'
+      usuario: usuarioNombre
     });
 
+    this.counterState.supabaseInternal.registrarMovimientoCaja({
+      id_caja_sesion: this.counterState.cajaSesionIdActual,
+      tipo: movTipo,
+      canal: movCanal,
+      motivo: movMotivo,
+      monto,
+      usuario_nombre: usuarioNombre
+    }).catch(err => console.warn('No se pudo persistir movimiento de caja en Supabase:', err));
+
     this.showModalNuevoMovimiento = false;
-    this.showToast(`Movimiento de ${this.movimientoForm.tipo} registrado (S/ ${monto.toFixed(2)}).`);
+    this.showToast(`Movimiento de ${movTipo} registrado (S/ ${monto.toFixed(2)}).`);
   }
 
   imprimirComprobante(c: ComprobanteEmitido): void {
@@ -2137,29 +2155,36 @@ export class Panel implements OnInit, OnDestroy {
   }
 
   cambiarRol(nuevoRol: 'counter' | 'grooming' | 'medico' | 'chofer' | 'admin'): void {
-    const session = this.authService.loginAsDemoStaff(nuevoRol);
-    this.currentUser = session;
+    const updated = this.authService.setAdminViewRole(nuevoRol);
+    if (!updated) {
+      this.showToast('Solo el rol Administrador puede alternar entre vistas.', true);
+      return;
+    }
+    this.currentUser = updated;
     if (nuevoRol === 'admin') {
       this.adminSeccionActiva = 'DASHBOARD';
       this.activePanelTab = 'admin_dashboard';
-      this.showToast('Sesión como Rol: Administrador General');
+      this.showToast('Vista activa: Administrador General');
     } else if (nuevoRol === 'chofer') {
       this.activePanelTab = 'chofer_dashboard';
-      this.showToast('Sesión como Rol: Chofer Pet Taxi (Jorge Huamán)');
+      this.showToast('Vista activa: Chofer Pet Taxi');
     } else if (nuevoRol === 'medico') {
       this.activePanelTab = 'medico_dashboard';
-      this.showToast('Sesión como Rol: Médico Veterinario (Dr. Carlos Mendoza)');
+      this.showToast('Vista activa: Médico Veterinario');
     } else if (nuevoRol === 'grooming') {
       this.activePanelTab = 'grooming_banos';
-      this.showToast('Sesión como Rol: Groomer / Estética Canina (Sede La Perla)');
+      this.showToast('Vista activa: Grooming / Estética Canina');
     } else {
       this.activePanelTab = 'caja_pos';
-      this.showToast('Sesión como Rol: Counter / Recepción y Caja (Sede La Perla)');
+      this.showToast('Vista activa: Counter / Recepción y Caja');
     }
   }
 
   irATienda(): void {
-    window.open('http://localhost:4200/', '_blank', 'noopener,noreferrer');
+    const storeUrl = window.location.hostname === 'localhost'
+      ? 'http://localhost:4200/'
+      : 'https://aipets.pe/';
+    window.open(storeUrl, '_blank', 'noopener,noreferrer');
   }
 
   showToast(msg: string, isError = false): void {

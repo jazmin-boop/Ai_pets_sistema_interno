@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { supabase } from '../supabase/supabase.config';
 
 export interface VentaItem {
   id?: string | number;
@@ -32,10 +33,53 @@ export class VentasService {
 
   constructor() {
     this.cargarDatos();
+    this.sincronizarDesdeSupabase();
   }
 
   getSalesStream(): Observable<Record<string, number>> {
     return this.salesSubject.asObservable();
+  }
+
+  async sincronizarDesdeSupabase(): Promise<void> {
+    try {
+      const { data, error } = await supabase
+        .from('ventas_registro')
+        .select('*')
+        .order('fecha', { ascending: false })
+        .limit(500);
+
+      if (error || !data) return;
+
+      this.historial = data.map((row: any) => ({
+        id: row.id_venta,
+        fecha: row.fecha,
+        items: Array.isArray(row.items) ? row.items : [],
+        total: Number(row.total) || 0,
+        cliente: row.cliente || undefined,
+        origen: row.origen || 'panel_vendedor'
+      }));
+
+      const nuevoMapa: Record<string, number> = {};
+      for (const venta of this.historial) {
+        for (const item of venta.items) {
+          const cant = Number(item.cantidad) || 1;
+          if (item.id !== undefined && item.id !== null) {
+            const idKey = `id_${String(item.id).trim()}`;
+            nuevoMapa[idKey] = (nuevoMapa[idKey] || 0) + cant;
+          }
+          if (item.nombre) {
+            const nomKey = item.nombre.toLowerCase().trim();
+            nuevoMapa[nomKey] = (nuevoMapa[nomKey] || 0) + cant;
+          }
+        }
+      }
+
+      this.salesMap = nuevoMapa;
+      this.guardarRanking();
+      this.guardarHistorial();
+    } catch (e) {
+      console.warn('No se pudo sincronizar ventas desde Supabase:', e);
+    }
   }
 
   private cargarDatos(): void {
@@ -193,6 +237,18 @@ export class VentasService {
     this.historial.unshift(nuevaVenta);
     this.guardarRanking();
     this.guardarHistorial();
+
+    // Persistir en Supabase (public.ventas_registro)
+    supabase.from('ventas_registro').insert([{
+      id_venta: nuevaVenta.id,
+      fecha: nuevaVenta.fecha,
+      items: nuevaVenta.items,
+      total: nuevaVenta.total,
+      cliente: nuevaVenta.cliente || null,
+      origen: nuevaVenta.origen
+    }]).then(({ error }) => {
+      if (error) console.warn('No se pudo guardar venta en Supabase:', error.message);
+    });
   }
 
   getHistorial(): RegistroVenta[] {
