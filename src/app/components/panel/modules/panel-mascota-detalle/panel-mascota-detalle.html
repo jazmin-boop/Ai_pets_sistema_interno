@@ -37,7 +37,7 @@
             </span>
           </div>
 
-          <!-- Línea 1: Especie · Raza · Sexo · Esterilizado · Edad -->
+          <!-- Línea 1: Especie · Raza · Sexo · Esterilizado -->
           <p class="text-xs font-medium text-slate-600 flex flex-wrap items-center gap-1.5">
             <span>{{ mascota.especie }}</span>
             <span>·</span>
@@ -46,8 +46,10 @@
             <span>{{ mascota.sexo || 'Hembra' }}</span>
             <span>·</span>
             <span>{{ mascota.esterilizado ? 'Esterilizado' : 'No esterilizado' }}</span>
-            <span>·</span>
-            <span class="font-bold text-slate-800">{{ mascota.edadAprox }}</span>
+            <ng-container *ngIf="mascota.edadAprox && mascota.edadAprox.toLowerCase() !== 'por calcular'">
+              <span>·</span>
+              <span class="font-bold text-slate-800">{{ mascota.edadAprox }}</span>
+            </ng-container>
           </p>
 
           <!-- Línea 2: #HC · Fecha nacimiento · Propietario · WhatsApp -->
@@ -77,86 +79,6 @@
                 </svg>
               </button>
             </span>
-          </div>
-
-          <!-- Agregar notas -->
-          <div class="pt-2">
-            <div *ngIf="!mostrarInputNotaMascota"
-                 (click)="mostrarInputNotaMascota = true; notaMascotaTexto = mascota.notas || ''"
-                 class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-500 flex items-center gap-2 cursor-pointer transition">
-              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
-              </svg>
-              <span class="truncate">{{ mascota.notas || 'Agregar notas' }}</span>
-            </div>
-
-            <div *ngIf="mostrarInputNotaMascota" class="flex items-center gap-2">
-              <input
-                type="text"
-                [(ngModel)]="notaMascotaTexto"
-                placeholder="Escribe una nota clínica o de atención..."
-                class="flex-1 bg-white border border-[#0F9EDA] rounded-xl px-3 py-1.5 text-xs text-slate-800 outline-none" />
-              <button
-                type="button"
-                (click)="guardarNotaMascota()"
-                class="px-3 py-1.5 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white text-xs font-bold cursor-pointer">
-                Guardar
-              </button>
-              <button
-                type="button"
-                (click)="mostrarInputNotaMascota = false"
-                class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-500 hover:bg-slate-50 cursor-pointer">
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Derecha: Tarjeta PESO & Último Triaje -->
-      <div class="w-full lg:w-72 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs shrink-0 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">PESO · ÚLTIMO TRIAJE</span>
-          <span *ngIf="mascota.ultimoTriaje?.fecha" class="text-[10px] font-semibold text-slate-400">
-            {{ mascota.ultimoTriaje?.fecha }}
-          </span>
-        </div>
-
-        <div class="flex items-baseline justify-between gap-2">
-          <div>
-            <span class="text-2xl font-black text-slate-900">
-              {{ mascota.ultimoTriaje?.peso || mascota.pesoKg || '32.1' }}
-            </span>
-            <span class="text-xs font-bold text-slate-500 ml-0.5">kg</span>
-          </div>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#e6f8f0] text-[#12a150]">
-            {{ mascota.ultimoTriaje?.variacion || '-0.1 kg' }}
-          </span>
-        </div>
-
-        <!-- Mini gráfico SVG de tendencia de peso -->
-        <svg class="w-full h-9 text-[#2563eb]" viewBox="0 0 200 36" fill="none">
-          <polyline
-            points="0,30 35,12 100,15 160,15 200,15"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round" />
-        </svg>
-
-        <!-- Signos vitales del último triaje -->
-        <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-100 text-[10px]">
-          <div class="bg-slate-50 rounded-lg px-2 py-1">
-            <span class="text-slate-400 block">Temp.</span>
-            <span class="font-bold text-slate-800">{{ mascota.ultimoTriaje?.temperatura || 38.5 }} °C</span>
-          </div>
-          <div class="bg-slate-50 rounded-lg px-2 py-1">
-            <span class="text-slate-400 block">FC / FR</span>
-            <span class="font-bold text-slate-800">{{ mascota.ultimoTriaje?.frecuenciaCardiaca || 110 }} / {{ mascota.ultimoTriaje?.frecuenciaRespiratoria || 24 }}</span>
-          </div>
-          <div class="bg-slate-50 rounded-lg px-2 py-1 col-span-2 flex items-center justify-between">
-            <span class="text-slate-400">Condición:</span>
-            <span class="font-bold text-slate-800">{{ mascota.ultimoTriaje?.condicionCorporal || 'Óptima (3/5)' }}</span>
           </div>
         </div>
       </div>

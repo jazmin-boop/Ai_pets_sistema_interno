@@ -915,7 +915,7 @@
         <button type="button" (click)="cerrarDetalleCitaHoy()" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-100 cursor-pointer text-xs">
           Cerrar
         </button>
-        <button type="button" (click)="atenderCita(citaDetalleSala); cerrarDetalleCitaHoy()" class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold cursor-pointer text-xs">
+        <button *ngIf="citaDetalleSala.estado !== 'FINALIZADA'" type="button" (click)="atenderCita(citaDetalleSala); cerrarDetalleCitaHoy()" class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold cursor-pointer text-xs">
           Atender / Ir a Triaje
         </button>
       </div>
