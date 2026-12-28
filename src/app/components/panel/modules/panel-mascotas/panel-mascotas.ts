@@ -174,6 +174,7 @@ export class PanelMascotasComponent implements OnInit, OnChanges {
       const q = this.mascotasSearchQuery.toLowerCase().trim();
       const matchSearch = !q || 
         (m.nombre && m.nombre.toLowerCase().includes(q)) ||
+        (m.tutorDni && m.tutorDni.toLowerCase().includes(q)) ||
         (m.nroHistoria && m.nroHistoria.toLowerCase().includes(q)) ||
         (m.raza && m.raza.toLowerCase().includes(q)) ||
         (m.tutorNombre && m.tutorNombre.toLowerCase().includes(q)) ||
@@ -225,7 +226,8 @@ export class PanelMascotasComponent implements OnInit, OnChanges {
 
   recargarDatos(): void {
     this.closeAllDropdowns();
-    this.onNotificar.emit('Listado de mascotas actualizado correctamente');
+    this.counterState.hidratarDesdeSupabase();
+    this.onNotificar.emit('Listado de mascotas actualizado desde Supabase');
   }
 
   toggleMenuOpciones(id: number, event: MouseEvent): void {

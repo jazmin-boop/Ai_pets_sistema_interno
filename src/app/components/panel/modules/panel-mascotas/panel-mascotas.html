@@ -5,8 +5,8 @@
   <!-- ======================================================== -->
   <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-2">
-      <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{{ modoHistoriasDia ? 'Historias del Día' : 'Mascotas' }}</h1>
-      <span class="text-xs text-slate-400">• {{ modoHistoriasDia ? 'Pacientes Atendidos & Historia Clínica' : 'Registro General de Pacientes' }}</span>
+      <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">{{ modoHistoriasDia ? 'Historias del Día' : (modoMedico ? 'Registro General de Mascotas' : 'Mascotas') }}</h1>
+      <span class="text-xs text-slate-400">• {{ modoHistoriasDia ? 'Pacientes Atendidos & Historia Clínica' : (modoMedico ? 'Pacientes Registrados' : 'Registro General de Pacientes') }}</span>
     </div>
     <div class="flex items-center gap-2">
       <button 
@@ -40,7 +40,7 @@
           type="text" 
           [(ngModel)]="mascotasSearchQuery" 
           (ngModelChange)="mascotasCurrentPage = 1"
-          placeholder="Buscar..."
+          placeholder="Buscar por nombre de mascota o DNI del dueño..."
           class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0F9EDA] transition" />
       </div>
 
@@ -216,7 +216,10 @@
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" [style.backgroundColor]="m.colorAsignado || '#0F9EDA'"></span>
                 <div>
                   <span class="font-extrabold text-slate-900 uppercase block text-xs group-hover:text-[#0F9EDA] transition">{{ m.nombre }}</span>
-                  <span class="text-[10px] text-slate-500 uppercase">{{ m.especie }} · {{ m.raza }}</span>
+                  <span class="text-[10px] text-slate-500 uppercase block">{{ m.especie }} · {{ m.raza }}</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">
+                    <span class="font-mono font-bold text-slate-700">DNI: {{ m.tutorDni || '—' }}</span> · {{ m.tutorNombre }}
+                  </span>
                 </div>
               </div>
             </td>
@@ -230,7 +233,7 @@
                 class="font-bold text-slate-800 uppercase block text-xs text-left transition">
                 {{ m.tutorNombre }}
               </button>
-              <span class="text-[10px] text-slate-400 font-semibold"># HC {{ m.nroHistoria || m.hc || m.id }}</span>
+              <span class="text-[10px] text-slate-400 font-semibold block">DNI: {{ m.tutorDni || '—' }} · # HC {{ m.nroHistoria || m.hc || m.id }}</span>
             </td>
 
             <!-- 3. Estado -->
