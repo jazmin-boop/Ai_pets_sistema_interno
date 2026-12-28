@@ -32,12 +32,16 @@ export class PanelRecepcionEventosComponent implements OnInit {
   @Output() onNotificar = new EventEmitter<string>();
   @Output() onCambiarSubTab = new EventEmitter<'calendario' | 'listado' | 'recordatorios'>();
 
+  private getHoyISO(): string {
+    return this.counterState.getFechaHoyISO();
+  }
+
   // ========================================================
   // CALENDARIO DE EVENTOS
   // ========================================================
   vistaCalendario: 'mes' | 'semana' | 'dia' | 'lista' = 'dia';
-  fechaSeleccionada = '2026-11-12';
-  mesCalendarioCursor = new Date(2026, 10, 1); // Noviembre 2026
+  fechaSeleccionada = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+  mesCalendarioCursor = new Date();
   showOpcionesCalendario = false;
   showMasFiltrosCalendario = false;
 
@@ -106,7 +110,7 @@ export class PanelRecepcionEventosComponent implements OnInit {
     estado: CitaAgendaCounter['estado'];
     observacion: string;
   } = {
-    fecha: '2026-11-12',
+    fecha: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`,
     horaInicio: '10:00',
     horaFin: '10:30',
     responsable: 'Dr. Carlos Mendoza',
@@ -172,7 +176,11 @@ export class PanelRecepcionEventosComponent implements OnInit {
 
   getEventosPorFechaYHora(fecha: string, horaSlot: string): CitaAgendaCounter[] {
     const slotHour = horaSlot.slice(0, 2);
-    return this.eventosFiltradosCalendario.filter(c => c.fecha === fecha && c.hora.startsWith(slotHour));
+    return this.eventosFiltradosCalendario.filter(c => {
+      if (c.fecha !== fecha) return false;
+      const rawH = (c.hora || '').split('-')[0].trim().split(':')[0].padStart(2, '0');
+      return rawH === slotHour;
+    });
   }
 
   getEventosPorFecha(fecha: string): CitaAgendaCounter[] {
@@ -264,8 +272,8 @@ export class PanelRecepcionEventosComponent implements OnInit {
   }
 
   irAHoy(): void {
-    this.fechaSeleccionada = '2026-11-12';
-    this.mesCalendarioCursor = new Date(2026, 10, 1);
+    this.fechaSeleccionada = this.getHoyISO();
+    this.mesCalendarioCursor = new Date();
   }
 
   cambiarMesMini(delta: number): void {
@@ -478,7 +486,7 @@ export class PanelRecepcionEventosComponent implements OnInit {
     const endHour = `${String(Math.min(20, (hh || 10) + 1)).padStart(2, '0')}:${String(mm || 0).padStart(2, '0')}`;
 
     this.formEvento = {
-      fecha: fecha || this.fechaSeleccionada || '2026-11-12',
+      fecha: fecha || this.fechaSeleccionada || this.getHoyISO(),
       horaInicio: horaStart,
       horaFin: endHour,
       responsable: 'Dr. Carlos Mendoza',
@@ -573,7 +581,7 @@ export class PanelRecepcionEventosComponent implements OnInit {
     this.serviciosSeleccionados = this.serviciosSeleccionados.filter(s => s !== nombre);
   }
 
-  guardarEvento(): void {
+  async guardarEvento(): Promise<void> {
     const clienteFinal = (this.formEvento.cliente || this.clienteSearchText).trim();
     if (!clienteFinal || !this.formEvento.mascota.trim()) {
       this.onNotificar.emit('Selecciona un cliente y una mascota para el evento');
@@ -599,8 +607,9 @@ export class PanelRecepcionEventosComponent implements OnInit {
     if (this.editandoEventoId !== null) {
       const idx = this.counterState.citas.findIndex(c => c.id === this.editandoEventoId);
       if (idx !== -1) {
+        const prev = this.counterState.citas[idx];
         const actualizada: CitaAgendaCounter = {
-          ...this.counterState.citas[idx],
+          ...prev,
           tipo: this.formEvento.tipo,
           fecha: this.formEvento.fecha,
           hora: horaRango,
@@ -617,9 +626,13 @@ export class PanelRecepcionEventosComponent implements OnInit {
           observacion: this.formEvento.observacion
         };
         this.counterState.citas[idx] = actualizada;
-        this.counterState.syncActualizarCita(actualizada.id, actualizada);
+        const ok = await this.counterState.syncActualizarCita(actualizada.id, actualizada);
+        if (!ok) {
+          this.counterState.citas[idx] = prev;
+          return;
+        }
       }
-      this.onNotificar.emit(`Evento de ${this.formEvento.mascota} actualizado`);
+      this.onNotificar.emit(`Evento de ${this.formEvento.mascota} actualizado en Supabase`);
     } else {
       const nuevaCita: CitaAgendaCounter = {
         id: Date.now(),
@@ -639,8 +652,80 @@ export class PanelRecepcionEventosComponent implements OnInit {
         observacion: this.formEvento.observacion
       };
       this.counterState.citas.unshift(nuevaCita);
-      this.counterState.syncGuardarCita(nuevaCita);
-      this.onNotificar.emit(`Nuevo evento agendado para ${this.formEvento.mascota}`);
+      const ok = await this.counterState.syncGuardarCita(nuevaCita);
+      if (!ok) {
+        this.counterState.citas = this.counterState.citas.filter(c => c !== nuevaCita);
+        return;
+      }
+
+      if (nuevaCita.tipo === 'GROOMING') {
+        const ficha = {
+          id_ficha: Date.now(),
+          id_cita: nuevaCita.id,
+          id_groomer: 0,
+          groomerNombre: nuevaCita.responsable || 'Groomer AI Pets',
+          paciente: nuevaCita.paciente,
+          especie: nuevaCita.especie,
+          raza: nuevaCita.raza,
+          tutor: nuevaCita.tutor,
+          telefono: nuevaCita.telefono,
+          especificacion_corte: nuevaCita.servicio,
+          indicaciones_recepcion: nuevaCita.observacion || '',
+          estado: 'EN_ESPERA' as const,
+          estacion: 'En Canil',
+          horaCita: nuevaCita.hora,
+          horaLlegada: ''
+        };
+        this.counterState.fichasGrooming.unshift(ficha);
+        await this.counterState.syncGuardarFichaGrooming(ficha);
+      }
+
+      if (nuevaCita.tipo === 'MOVILIDAD' || nuevaCita.requiereMovilidad) {
+        const parada = {
+          id_parada: Date.now(),
+          id_cita: nuevaCita.id,
+          orden: this.counterState.hojaRutaChofer.length + 1,
+          tipo: 'RECOJO' as const,
+          paciente: nuevaCita.paciente,
+          especie: nuevaCita.especie,
+          raza: nuevaCita.raza,
+          tutor: nuevaCita.tutor,
+          telefono: nuevaCita.telefono,
+          direccion: this.clienteSeleccionado?.direccion || 'Por confirmar',
+          distrito: this.clienteSeleccionado?.distrito || 'La Perla',
+          referencia: this.clienteSeleccionado?.referenciaDireccion || '',
+          hora_estimada: this.formEvento.horaInicio,
+          estado: 'PENDIENTE' as const,
+          servicio_origen: nuevaCita.servicio,
+          monto_cobro: nuevaCita.precio,
+          estado_pago: 'PENDIENTE_COBRO' as const,
+          indicaciones_counter: nuevaCita.observacion || ''
+        };
+        this.counterState.hojaRutaChofer.push(parada);
+        await this.counterState.syncGuardarParadaRuta(parada);
+      }
+
+      if (nuevaCita.estado === 'LLEGO') {
+        const salaItem = {
+          id: Date.now(),
+          ordenLlegada: this.counterState.salaEspera.length + 1,
+          fechaRegistro: `${nuevaCita.fecha} ${this.formEvento.horaInicio}`,
+          paciente: nuevaCita.paciente,
+          especie: nuevaCita.especie === 'Gato' ? 'FELINO' : 'CANINO',
+          raza: nuevaCita.raza,
+          propietario: nuevaCita.tutor,
+          telefono: nuevaCita.telefono,
+          medicoAsignado: nuevaCita.responsable,
+          estado: 'En espera' as const,
+          tipoAtencion: nuevaCita.servicio,
+          salaAsignada: nuevaCita.tipo === 'GROOMING' ? 'Área de Baño' : (nuevaCita.tipo === 'MOVILIDAD' ? 'Movilidad' : 'Área Médica'),
+          notas: nuevaCita.observacion || ''
+        };
+        this.counterState.salaEspera.unshift(salaItem);
+        await this.counterState.syncGuardarSalaEspera(salaItem);
+      }
+
+      this.onNotificar.emit(`Cita guardada en tiempo real para ${this.formEvento.mascota}`);
     }
 
     this.showModalEvento = false;

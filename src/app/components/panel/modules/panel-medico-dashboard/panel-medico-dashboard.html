@@ -133,7 +133,7 @@
       <!-- Refrescar -->
       <button
         type="button"
-        (click)="limpiarFiltros(); onNotificar.emit('Lista actualizada')"
+        (click)="counterState.hidratarDesdeSupabase(); limpiarFiltros(); onNotificar.emit('Lista sincronizada con Supabase')"
         title="Refrescar"
         class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 transition cursor-pointer">
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

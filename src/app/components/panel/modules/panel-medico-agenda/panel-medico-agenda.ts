@@ -14,7 +14,7 @@ export class PanelMedicoAgendaComponent {
   @Input() subTab: 'hoy' | 'programadas' = 'hoy';
   @Output() onAtenderPaciente = new EventEmitter<CitaAgendaCounter>();
   @Output() onNotificar = new EventEmitter<string>();
-  agendaSelectedFecha = '2026-11-12';
+  agendaSelectedFecha = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
   searchQuery = '';
   filtroEstado: 'TODOS' | 'LLEGO' | 'PROGRAMADA' | 'EN_ATENCION' = 'TODOS';
 
@@ -40,7 +40,7 @@ export class PanelMedicoAgendaComponent {
   citaForm: CitaAgendaCounter = {
     id: 0,
     tipo: 'MEDICA',
-    fecha: '2026-11-12',
+    fecha: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`,
     hora: '11:00 - 11:30',
     paciente: '',
     especie: 'Perro',
@@ -218,16 +218,45 @@ export class PanelMedicoAgendaComponent {
 
   get citasMedicas(): CitaAgendaCounter[] {
     const q = this.searchQuery.toLowerCase().trim();
-    return this.counterState.citas.filter(c => {
-      const matchTipo = c.tipo === 'MEDICA';
+    const baseCitas = this.counterState.citas.filter(c => c.tipo === 'MEDICA');
+
+    // Respaldo: incluir pacientes de Sala de Espera (Área Médica) si aún no tienen cita creada
+    const existingKeys = new Set(baseCitas.map(c => `${(c.paciente || '').toLowerCase()}|${c.fecha}`));
+    const extraSala: CitaAgendaCounter[] = [];
+    for (const s of this.counterState.salaEspera) {
+      const area = (s.salaAsignada || '').toLowerCase();
+      if (area.includes('baño') || area.includes('movil') || s.estado === 'Cancelado') continue;
+      const key = `${(s.paciente || '').toLowerCase()}|${this.hoyISO}`;
+      if (!existingKeys.has(key)) {
+        extraSala.push({
+          id: s.id,
+          tipo: 'MEDICA',
+          fecha: this.hoyISO,
+          hora: (s.fechaRegistro || '').split(' ').slice(1).join(' ') || '09:00',
+          paciente: s.paciente,
+          especie: (s.especie || '').toLowerCase().includes('fel') || (s.especie || '').toLowerCase().includes('gat') ? 'Gato' : 'Perro',
+          raza: s.raza || '-',
+          tutor: s.propietario,
+          telefono: s.telefono || '',
+          servicio: s.tipoAtencion || 'Consulta General',
+          responsable: s.medicoAsignado || 'Médico Veterinario',
+          estado: s.estado === 'En atención' ? 'EN_ATENCION' : (s.estado === 'Atendido' ? 'FINALIZADA' : 'LLEGO'),
+          precio: 35,
+          requiereMovilidad: false,
+          observacion: s.notas || ''
+        });
+      }
+    }
+
+    return [...baseCitas, ...extraSala].filter(c => {
       const matchQ = !q || c.paciente.toLowerCase().includes(q) || c.tutor.toLowerCase().includes(q) || c.servicio.toLowerCase().includes(q);
       const matchEstado = this.filtroEstado === 'TODOS' || c.estado === this.filtroEstado;
-      return matchTipo && matchQ && matchEstado;
+      return matchQ && matchEstado;
     });
   }
 
   get citasHoy(): CitaAgendaCounter[] {
-    return this.citasMedicas.filter(c => c.fecha === '2026-11-12');
+    return this.citasMedicas.filter(c => c.fecha === this.hoyISO);
   }
 
   get citasProgramadas(): CitaAgendaCounter[] {
@@ -284,7 +313,7 @@ export class PanelMedicoAgendaComponent {
     this.citaForm = {
       id: Date.now(),
       tipo: 'MEDICA',
-      fecha: '2026-11-12',
+      fecha: this.hoyISO,
       hora: '12:00 - 12:30',
       paciente: '',
       especie: 'Perro',
@@ -301,7 +330,7 @@ export class PanelMedicoAgendaComponent {
     this.showModalNuevaCita = true;
   }
 
-  guardarNuevaCita(): void {
+  async guardarNuevaCita(): Promise<void> {
     if (!this.citaForm.paciente.trim() || !this.citaForm.tutor.trim()) {
       this.onNotificar.emit('Ingresa el nombre del paciente y del tutor.');
       return;
@@ -309,7 +338,11 @@ export class PanelMedicoAgendaComponent {
 
     const nuevaCita = { ...this.citaForm };
     this.counterState.citas.unshift(nuevaCita);
-    this.counterState.syncGuardarCita(nuevaCita);
+    const ok = await this.counterState.syncGuardarCita(nuevaCita);
+    if (!ok) {
+      this.counterState.citas = this.counterState.citas.filter(c => c !== nuevaCita);
+      return;
+    }
     this.showModalNuevaCita = false;
     this.onNotificar.emit(`Cita médica agendada para ${this.citaForm.paciente} (${this.citaForm.hora}).`);
   }

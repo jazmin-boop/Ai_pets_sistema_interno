@@ -117,14 +117,17 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
   }
 
   refrescarLista(): void {
-    this.onNotificar.emit('Lista de triaje sincronizada.');
+    this.counterState.hidratarDesdeSupabase();
+    this.onNotificar.emit('Lista de triaje sincronizada con Supabase.');
   }
 
   iniciarNuevoTriajeDirecto(): void {
     if (this.pacientesEnEspera.length > 0) {
       this.seleccionarPaciente(this.pacientesEnEspera[0].paciente);
+    } else if (this.counterState.mascotas.length > 0) {
+      this.seleccionarPaciente(this.counterState.mascotas[0].nombre);
     } else {
-      this.seleccionarPaciente('Thor');
+      this.onNotificar.emit('No hay pacientes citados o en sala de espera.');
     }
   }
 
@@ -233,78 +236,57 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
   // COLA DE PACIENTES PARA PASAR CONSULTA / TRIAJE HOY
   // ========================================================
   get pacientesEnEspera(): PacienteColaConsulta[] {
-    const list: PacienteColaConsulta[] = [
-      {
-        paciente: 'Thor',
-        especie: 'Perro',
-        raza: 'Schnauzer Mini',
-        tutor: 'Rosa María Castañeda',
-        telefono: '987 654 321',
-        hora: '11:00 AM',
-        motivo: 'Evaluación Médica General & Vacunación Séxtuple',
-        tieneTriaje: false
-      },
-      {
-        paciente: 'Michi',
-        especie: 'Gato',
-        raza: 'Mestizo Pelo Corto',
-        tutor: 'Miguel Ángel Farfán',
-        telefono: '991 234 567',
-        hora: '11:30 AM',
-        motivo: 'Preoperatorio y Cirugía de Esterilización',
-        tieneTriaje: false
-      },
-      {
-        paciente: 'Rocco',
-        especie: 'Perro',
-        raza: 'Bulldog Francés',
-        tutor: 'Jorge Huamán',
-        telefono: '956 789 012',
-        hora: '12:00 PM',
-        motivo: 'Dificultad respiratoria leve y jadeo excesivo',
-        tieneTriaje: false
-      },
-      {
-        paciente: 'Balto',
-        especie: 'Perro',
-        raza: 'Golden Retriever',
-        tutor: 'Carmen Rosa Zevallos',
-        telefono: '945 678 123',
-        hora: '09:00 AM',
-        motivo: 'Dermatitis alérgica y prurito en base de cola',
-        tieneTriaje: true,
-        prioridad_sis: 'III_PRIORITARIO'
-      },
-      {
-        paciente: 'Canela',
-        especie: 'Perro',
-        raza: 'Shih Tzu',
-        tutor: 'Luis Alberto Villanueva',
-        telefono: '934 512 890',
-        hora: '10:30 AM',
-        motivo: 'Otitis externa con secreción ceruminosa',
-        tieneTriaje: true,
-        prioridad_sis: 'II_URGENCIA'
-      },
-      {
-        paciente: 'Luna',
-        especie: 'Gato',
-        raza: 'Siamés',
-        tutor: 'María Elena Vega',
-        telefono: '941 234 567',
-        hora: '12:30 PM',
-        motivo: 'Desparasitación interna y control de peso',
-        tieneTriaje: false
-      }
-    ];
+    const list: PacienteColaConsulta[] = [];
+    const agregados = new Set<string>();
+
+    for (const c of this.counterState.citas) {
+      if (c.tipo !== 'MEDICA' || c.estado === 'CANCELADA') continue;
+      const key = c.paciente.trim().toLowerCase();
+      if (!key || agregados.has(key)) continue;
+      agregados.add(key);
+
+      const hce = this.counterState.atencionesMedicasHCE.find(a => a.paciente.trim().toLowerCase() === key);
+      list.push({
+        paciente: c.paciente,
+        especie: c.especie,
+        raza: c.raza || '-',
+        tutor: c.tutor,
+        telefono: c.telefono || '—',
+        hora: c.hora || '09:00',
+        motivo: c.servicio || 'Consulta Médica',
+        tieneTriaje: !!(hce?.triaje && hce.triaje.peso_kg),
+        prioridad_sis: hce?.triaje?.prioridad_sis
+      });
+    }
+
+    for (const s of this.counterState.salaEspera) {
+      const area = (s.salaAsignada || '').toLowerCase();
+      if (area.includes('baño') || area.includes('movil') || s.estado === 'Cancelado') continue;
+      const key = (s.paciente || '').trim().toLowerCase();
+      if (!key || agregados.has(key)) continue;
+      agregados.add(key);
+
+      const hce = this.counterState.atencionesMedicasHCE.find(a => a.paciente.trim().toLowerCase() === key);
+      list.push({
+        paciente: s.paciente,
+        especie: (s.especie || '').toLowerCase().includes('fel') || (s.especie || '').toLowerCase().includes('gat') ? 'Gato' : 'Perro',
+        raza: s.raza || '-',
+        tutor: s.propietario,
+        telefono: s.telefono || '—',
+        hora: (s.fechaRegistro || '').split(' ').slice(1).join(' ') || '09:00',
+        motivo: s.tipoAtencion || 'Consulta General',
+        tieneTriaje: !!(hce?.triaje && hce.triaje.peso_kg),
+        prioridad_sis: hce?.triaje?.prioridad_sis
+      });
+    }
 
     const q = this.searchCola.toLowerCase().trim();
     return list.filter(p => {
       if (this.triajeEliminados.has(p.paciente.toLowerCase())) return false;
-      const matchQ = !q || 
-        p.paciente.toLowerCase().includes(q) || 
-        p.tutor.toLowerCase().includes(q) || 
-        p.raza.toLowerCase().includes(q) || 
+      const matchQ = !q ||
+        p.paciente.toLowerCase().includes(q) ||
+        p.tutor.toLowerCase().includes(q) ||
+        p.raza.toLowerCase().includes(q) ||
         p.motivo.toLowerCase().includes(q);
       const matchPrioridad = this.filtroPrioridad === 'TODOS' || p.prioridad_sis === this.filtroPrioridad;
       return matchQ && matchPrioridad;
@@ -344,7 +326,7 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
         diagnostico_presuntivo: '',
         diagnostico_definitivo: '',
         tratamiento_evolucion: '',
-        inicio: '12/11/2026 ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        inicio: new Date().toLocaleDateString('es-PE') + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         estado: 'ABIERTA'
       };
       this.counterState.atencionesMedicasHCE.unshift(atencion);
@@ -471,7 +453,7 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
         diagnostico_presuntivo: '',
         diagnostico_definitivo: '',
         tratamiento_evolucion: '',
-        inicio: '12/11/2026 ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        inicio: new Date().toLocaleDateString('es-PE') + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         estado: 'ABIERTA'
       };
       this.counterState.atencionesMedicasHCE.unshift(atencion);

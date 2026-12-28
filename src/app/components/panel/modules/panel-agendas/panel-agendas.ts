@@ -15,7 +15,7 @@ export class PanelAgendasComponent {
   @Input() subTabGrooming: 'hoy' | 'programadas' = 'hoy';
   @Output() onNotificar = new EventEmitter<string>();
 
-  agendaSelectedFecha = '2026-11-12';
+  agendaSelectedFecha = new Date().toISOString().slice(0, 10);
   diasSemanaCalendario = [
     { dia: 'Lun', num: '10', activo: false },
     { dia: 'Mar', num: '11', activo: false },
@@ -31,7 +31,7 @@ export class PanelAgendasComponent {
   citaForm: CitaAgendaCounter = {
     id: 0,
     tipo: 'MEDICA',
-    fecha: '2026-11-12',
+    fecha: new Date().toISOString().slice(0, 10),
     hora: '09:00 - 09:30',
     paciente: '',
     especie: 'Perro',
@@ -68,7 +68,7 @@ export class PanelAgendasComponent {
     this.citaForm = {
       id: Date.now(),
       tipo,
-      fecha: this.agendaSelectedFecha,
+      fecha: this.agendaSelectedFecha || this.counterState.getFechaHoyISO(),
       hora: '10:00 - 10:30',
       paciente: '',
       especie: 'Perro',
@@ -95,7 +95,7 @@ export class PanelAgendasComponent {
     }
   }
 
-  guardarCitaAgenda(): void {
+  async guardarCitaAgenda(): Promise<void> {
     if (!this.citaForm.paciente?.trim() || !this.citaForm.tutor?.trim()) {
       alert('Ingresa el nombre del paciente y del tutor.');
       return;
@@ -104,14 +104,18 @@ export class PanelAgendasComponent {
       const idx = this.counterState.citas.findIndex((c: CitaAgendaCounter) => c.id === this.citaForm.id);
       if (idx !== -1) {
         this.counterState.citas[idx] = { ...this.citaForm };
-        this.counterState.syncActualizarCita(this.citaForm.id, this.citaForm);
-        this.onNotificar.emit(`Cita de ${this.citaForm.paciente} actualizada.`);
+        const ok = await this.counterState.syncActualizarCita(this.citaForm.id, this.citaForm);
+        if (ok) this.onNotificar.emit(`Cita de ${this.citaForm.paciente} actualizada.`);
       }
     } else {
       const nueva = { ...this.citaForm };
       this.counterState.citas.unshift(nueva);
-      this.counterState.syncGuardarCita(nueva);
-      this.onNotificar.emit(`Cita agendada para ${this.citaForm.paciente} (${this.citaForm.servicio})`);
+      const ok = await this.counterState.syncGuardarCita(nueva);
+      if (!ok) {
+        this.counterState.citas = this.counterState.citas.filter(c => c !== nueva);
+        return;
+      }
+      this.onNotificar.emit(`Cita agendada en Supabase para ${this.citaForm.paciente} (${this.citaForm.servicio})`);
     }
     this.showModalAgendarCita = false;
   }

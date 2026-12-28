@@ -97,7 +97,7 @@ export class PanelChoferRutaComponent {
     for (let i = 0; i < 42; i++) {
       const dt = new Date(year, month, 1 - startOffset + i);
       const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-      const tieneMovilidad = this.counterState.citas.some(c => c.tipo === 'MOVILIDAD' && c.fecha === iso) || (iso === '2026-11-12' && this.totalRecojos > 0);
+      const tieneMovilidad = this.counterState.citas.some(c => c.tipo === 'MOVILIDAD' && c.fecha === iso) || (iso === this.hoyISO && this.totalRecojos > 0);
       cells.push({
         fecha: iso,
         dia: dt.getDate(),
@@ -130,7 +130,7 @@ export class PanelChoferRutaComponent {
             .filter(c => c.tipo === 'MOVILIDAD' && c.fecha === this.fechaFiltroRecojos)
             .map(c => c.paciente.toLowerCase())
         );
-        if (this.fechaFiltroRecojos !== '2026-11-12') {
+        if (this.fechaFiltroRecojos !== this.hoyISO) {
           list = list.filter(p => pacientesEnFecha.has(p.paciente.toLowerCase()));
         }
       }

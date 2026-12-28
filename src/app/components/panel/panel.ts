@@ -390,7 +390,7 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
   // 2. AGENDAS (Citas Médicas, Grooming, Movilidad)
   // Calendario Google + Botón Agregar Cita (Modal Reciclado)
   // ========================================================
-  agendaSelectedFecha = '2026-11-12';
+  agendaSelectedFecha = new Date().toISOString().slice(0, 10);
   diasSemanaCalendario = [
     { dia: 'Lun', num: '10', activo: false },
     { dia: 'Mar', num: '11', activo: false },
@@ -411,7 +411,7 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
   citaForm: CitaAgendaCounter = {
     id: 0,
     tipo: 'MEDICA',
-    fecha: '2026-11-12',
+    fecha: new Date().toISOString().slice(0, 10),
     hora: '09:00 - 09:30',
     paciente: '',
     especie: 'Perro',
@@ -531,6 +531,7 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
 
   private productsSub?: Subscription;
   private serviciosSub?: Subscription;
+  private syncErrorSub?: Subscription;
 
   constructor(
     private router: Router,
@@ -581,6 +582,9 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
 
     // Sincronizar módulos operativos con PostgreSQL (Supabase)
     this.counterState.hidratarDesdeSupabase();
+    this.syncErrorSub = this.counterState.syncError$.subscribe(errMsg => {
+      this.showToast(errMsg, true);
+    });
 
     // Cargar productos de Supabase directamente
     this.productsService.refresh().then(list => {
@@ -628,6 +632,7 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.productsSub?.unsubscribe();
     this.serviciosSub?.unsubscribe();
+    this.syncErrorSub?.unsubscribe();
     this.modalObserver?.disconnect();
     document.body.classList.remove('aipets-modal-open');
   }
@@ -1676,7 +1681,7 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
     this.citaForm = {
       id: Date.now(),
       tipo,
-      fecha: this.agendaSelectedFecha,
+      fecha: this.agendaSelectedFecha || this.counterState.getFechaHoyISO(),
       hora: '10:00 - 10:30',
       paciente: '',
       especie: 'Perro',
@@ -1703,7 +1708,7 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  guardarCitaAgenda(): void {
+  async guardarCitaAgenda(): Promise<void> {
     if (!this.citaForm.paciente?.trim() || !this.citaForm.tutor?.trim()) {
       this.showToast('Ingresa el nombre del paciente y del tutor.', true);
       return;
@@ -1711,15 +1716,20 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
     if (this.isEditingCita) {
       const idx = this.counterState.citas.findIndex(c => c.id === this.citaForm.id);
       if (idx !== -1) {
-        this.counterState.citas[idx] = { ...this.citaForm };
-        this.counterState.syncActualizarCita(this.citaForm.id, this.citaForm);
-        this.showToast(`Cita de ${this.citaForm.paciente} actualizada.`);
+        const snapshot = { ...this.citaForm };
+        this.counterState.citas[idx] = snapshot;
+        const ok = await this.counterState.syncActualizarCita(this.citaForm.id, this.citaForm);
+        if (ok) this.showToast(`Cita de ${this.citaForm.paciente} actualizada en Supabase.`);
       }
     } else {
       const nueva = { ...this.citaForm };
       this.counterState.citas.unshift(nueva);
-      this.counterState.syncGuardarCita(nueva);
-      this.showToast(`Cita agendada para ${this.citaForm.paciente} (${this.citaForm.servicio})`);
+      const ok = await this.counterState.syncGuardarCita(nueva);
+      if (!ok) {
+        this.counterState.citas = this.counterState.citas.filter(c => c !== nueva);
+        return;
+      }
+      this.showToast(`Cita agendada en Supabase para ${this.citaForm.paciente} (${this.citaForm.servicio})`);
     }
     this.showModalAgendarCita = false;
   }
@@ -2324,6 +2334,7 @@ export class Panel implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.currentUser = updated;
+    this.counterState.hidratarDesdeSupabase();
     if (nuevoRol === 'admin') {
       this.adminSeccionActiva = 'DASHBOARD';
       this.activePanelTab = 'admin_dashboard';

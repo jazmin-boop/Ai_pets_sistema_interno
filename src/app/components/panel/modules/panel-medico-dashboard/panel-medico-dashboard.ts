@@ -84,32 +84,61 @@ export class PanelMedicoDashboardComponent {
     this.menuOpcionesCitaId = this.menuOpcionesCitaId === id ? null : id;
   }
 
+  private get citasMedicasCombinadas() {
+    const base = this.counterState.citas.filter(c => c.tipo === 'MEDICA');
+    const keys = new Set(base.map(c => (c.paciente || '').trim().toLowerCase()));
+    const extra: any[] = [];
+    for (const s of this.counterState.salaEspera) {
+      const area = (s.salaAsignada || '').toLowerCase();
+      if (area.includes('baño') || area.includes('movil') || s.estado === 'Cancelado') continue;
+      if (!keys.has((s.paciente || '').trim().toLowerCase())) {
+        extra.push({
+          id: s.id,
+          tipo: 'MEDICA',
+          fecha: this.hoyISO,
+          hora: (s.fechaRegistro || '').split(' ').slice(1).join(' ') || '09:00',
+          paciente: s.paciente,
+          especie: (s.especie || '').toLowerCase().includes('fel') || (s.especie || '').toLowerCase().includes('gat') ? 'Gato' : 'Perro',
+          raza: s.raza || '-',
+          tutor: s.propietario,
+          telefono: s.telefono || '',
+          servicio: s.tipoAtencion || 'Consulta General',
+          responsable: s.medicoAsignado || 'Médico Veterinario',
+          estado: s.estado === 'En atención' ? 'EN_ATENCION' : (s.estado === 'Atendido' ? 'FINALIZADA' : 'LLEGO'),
+          precio: 35,
+          observacion: s.notas || ''
+        });
+      }
+    }
+    return [...base, ...extra];
+  }
+
   get countEnEspera(): number {
-    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && (c.estado === 'PROGRAMADA' || c.estado === 'LLEGO')).length;
+    return this.citasMedicasCombinadas.filter(c => c.estado === 'PROGRAMADA' || c.estado === 'LLEGO').length;
   }
 
   get countEnSala(): number {
-    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && c.estado === 'LLEGO').length;
+    return this.citasMedicasCombinadas.filter(c => c.estado === 'LLEGO').length;
   }
 
   get countProgramadas(): number {
-    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && c.estado === 'PROGRAMADA').length;
+    return this.citasMedicasCombinadas.filter(c => c.estado === 'PROGRAMADA').length;
   }
 
   get countEnConsultorio(): number {
-    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && c.estado === 'EN_ATENCION').length;
+    return this.citasMedicasCombinadas.filter(c => c.estado === 'EN_ATENCION').length;
   }
 
   get countTerminadas(): number {
-    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && c.estado === 'FINALIZADA').length;
+    return this.citasMedicasCombinadas.filter(c => c.estado === 'FINALIZADA').length;
   }
 
   get totalCitasMedicasHoy(): number {
-    return this.counterState.citas.filter(c => c.tipo === 'MEDICA').length;
+    return this.citasMedicasCombinadas.length;
   }
 
   get pacientesEnTriajeCount(): number {
-    return this.counterState.citas.filter(c => c.tipo === 'MEDICA' && (c.estado === 'LLEGO' || c.estado === 'PROGRAMADA')).length;
+    return this.citasMedicasCombinadas.filter(c => c.estado === 'LLEGO' || c.estado === 'PROGRAMADA').length;
   }
 
   get atencionesActivasCount(): number {
@@ -152,8 +181,7 @@ export class PanelMedicoDashboardComponent {
 
   get citasMedicasDelDia() {
     const q = this.searchQuery.toLowerCase().trim();
-    return this.counterState.citas.filter(c => {
-      if (c.tipo !== 'MEDICA') return false;
+    return this.citasMedicasCombinadas.filter(c => {
 
       const matchFecha = !this.filtroFecha || c.fecha === this.filtroFecha;
       const matchEstado =

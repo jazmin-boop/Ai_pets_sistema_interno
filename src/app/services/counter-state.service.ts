@@ -1,6 +1,7 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, NgZone, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { SupabaseInternalService } from './supabase/supabase-internal.service';
+import { supabase } from './supabase/supabase.config';
 import { 
   MascotaRegistro, 
   ClienteTutor, 
@@ -29,11 +30,14 @@ import {
   providedIn: 'root'
 })
 export class CounterStateService {
+  private ngZone = inject(NgZone);
   public supabaseInternal = inject(SupabaseInternalService);
   public cajaSesionIdActual: number | null = null;
   public sincronizadoConSupabase = false;
   public isSyncing = false;
+  private pendingResync = false;
   public readonly stateUpdated$ = new Subject<void>();
+  public readonly syncError$ = new Subject<string>();
 
   // ========================================================
   // 0. CONTROL DIARIO DE APERTURA Y CIERRE DE CAJA (09:00 - 18:00)
@@ -50,11 +54,18 @@ export class CounterStateService {
     this.evaluarHorarioAutomaticoCaja();
     setInterval(() => this.evaluarHorarioAutomaticoCaja(), 30000);
     this.supabaseInternal.onSyncNeeded$.subscribe((ent) => {
-      if (this.sincronizadoConSupabase) {
-        if (ent === 'poll' && this.isSyncing) return;
-        this.hidratarDesdeSupabase();
-      }
+      if (ent === 'poll' && (!this.sincronizadoConSupabase || this.isSyncing)) return;
+      this.hidratarDesdeSupabase();
     });
+  }
+
+  private reportSyncError(contexto: string, e: any): false {
+    const msg = e?.message || e?.error_description || 'Error de conexión o permisos en Supabase';
+    console.error(`[Supabase Sync Error - ${contexto}]:`, e);
+    this.ngZone.run(() => {
+      this.syncError$.next(`Error al guardar ${contexto}: ${msg}`);
+    });
+    return false;
   }
 
   personalPerfiles: any[] = [];
@@ -65,46 +76,59 @@ export class CounterStateService {
    * Hidrata TODOS los módulos operativos con los datos reales de Supabase (PostgreSQL).
    */
   async hidratarDesdeSupabase(): Promise<void> {
-    if (this.isSyncing) return;
+    if (this.isSyncing) {
+      this.pendingResync = true;
+      return;
+    }
     this.isSyncing = true;
+    this.pendingResync = false;
     try {
+      const { data: sessData } = await supabase.auth.getSession();
+      if (!sessData?.session) return;
+
       const snap = await this.supabaseInternal.cargarTodo();
-      if (snap.clientes) this.clientes = snap.clientes;
-      if (snap.mascotas) this.mascotas = snap.mascotas;
-      if (snap.citas) this.citas = snap.citas;
-      if (snap.salaEspera) this.salaEspera = snap.salaEspera;
-      if (snap.cuentasActivas) this.cuentasActivas = snap.cuentasActivas;
-      if (snap.comprobantes) this.comprobantes = snap.comprobantes;
-      if (snap.movimientosCaja) this.movimientosCaja = snap.movimientosCaja;
-      if (snap.proveedores) this.proveedores = snap.proveedores;
-      if (snap.ordenesCompra) this.ordenesCompra = snap.ordenesCompra;
-      if (snap.fichasGrooming) this.fichasGrooming = snap.fichasGrooming;
-      if (snap.incidenciasGrooming) this.incidenciasGrooming = snap.incidenciasGrooming;
-      if (snap.atencionesMedicasHCE) this.atencionesMedicasHCE = snap.atencionesMedicasHCE;
-      if (snap.recetasMedicasHCE) this.recetasMedicasHCE = snap.recetasMedicasHCE;
-      if (snap.examenesLaboratorioHCE) this.examenesLaboratorioHCE = snap.examenesLaboratorioHCE;
-      if (snap.institucionesReferencia) this.institucionesReferencia = snap.institucionesReferencia;
-      if (snap.presupuestos) this.presupuestos = snap.presupuestos;
-      if (snap.hojaRutaChofer) this.hojaRutaChofer = snap.hojaRutaChofer;
-      if (snap.calificacionesChofer) this.calificacionesInDrive = snap.calificacionesChofer;
-      if (snap.sugerenciasPersonal) this.sugerenciasPersonal = snap.sugerenciasPersonal;
-      if (snap.personalPerfiles) this.personalPerfiles = snap.personalPerfiles;
-      if (snap.sesionesPersonal) this.sesionesPersonal = snap.sesionesPersonal;
-      if (snap.recordatorios) this.recordatorios = snap.recordatorios;
-      if (snap.cajaSesionActiva) {
-        this.cajaSesionIdActual = snap.cajaSesionActiva.id_caja_sesion;
-        this.cajaEstado = snap.cajaSesionActiva.estado;
-        this.cajaMontoApertura = snap.cajaSesionActiva.monto_apertura;
-        if (this.cajaEstado === 'ABIERTA') {
-          this.cajaAperturaFecha = this.getFechaHoyISO();
+      this.ngZone.run(() => {
+        if (snap.clientes) this.clientes = snap.clientes;
+        if (snap.mascotas) this.mascotas = snap.mascotas;
+        if (snap.citas) this.citas = snap.citas;
+        if (snap.salaEspera) this.salaEspera = snap.salaEspera;
+        if (snap.cuentasActivas) this.cuentasActivas = snap.cuentasActivas;
+        if (snap.comprobantes) this.comprobantes = snap.comprobantes;
+        if (snap.movimientosCaja) this.movimientosCaja = snap.movimientosCaja;
+        if (snap.proveedores) this.proveedores = snap.proveedores;
+        if (snap.ordenesCompra) this.ordenesCompra = snap.ordenesCompra;
+        if (snap.fichasGrooming) this.fichasGrooming = snap.fichasGrooming;
+        if (snap.incidenciasGrooming) this.incidenciasGrooming = snap.incidenciasGrooming;
+        if (snap.atencionesMedicasHCE) this.atencionesMedicasHCE = snap.atencionesMedicasHCE;
+        if (snap.recetasMedicasHCE) this.recetasMedicasHCE = snap.recetasMedicasHCE;
+        if (snap.examenesLaboratorioHCE) this.examenesLaboratorioHCE = snap.examenesLaboratorioHCE;
+        if (snap.institucionesReferencia) this.institucionesReferencia = snap.institucionesReferencia;
+        if (snap.presupuestos) this.presupuestos = snap.presupuestos;
+        if (snap.hojaRutaChofer) this.hojaRutaChofer = snap.hojaRutaChofer;
+        if (snap.calificacionesChofer) this.calificacionesInDrive = snap.calificacionesChofer;
+        if (snap.sugerenciasPersonal) this.sugerenciasPersonal = snap.sugerenciasPersonal;
+        if (snap.personalPerfiles) this.personalPerfiles = snap.personalPerfiles;
+        if (snap.sesionesPersonal) this.sesionesPersonal = snap.sesionesPersonal;
+        if (snap.recordatorios) this.recordatorios = snap.recordatorios;
+        if (snap.cajaSesionActiva) {
+          this.cajaSesionIdActual = snap.cajaSesionActiva.id_caja_sesion;
+          this.cajaEstado = snap.cajaSesionActiva.estado;
+          this.cajaMontoApertura = snap.cajaSesionActiva.monto_apertura;
+          if (this.cajaEstado === 'ABIERTA') {
+            this.cajaAperturaFecha = this.getFechaHoyISO();
+          }
         }
-      }
-      this.sincronizadoConSupabase = true;
-      this.stateUpdated$.next();
+        this.sincronizadoConSupabase = true;
+        this.stateUpdated$.next();
+      });
     } catch (e) {
       console.warn('Error al hidratar estado desde Supabase:', e);
     } finally {
       this.isSyncing = false;
+      if (this.pendingResync) {
+        this.pendingResync = false;
+        this.hidratarDesdeSupabase();
+      }
     }
   }
 
@@ -229,30 +253,46 @@ export class CounterStateService {
     } catch (e) { console.warn('Sync delete mascota error:', e); }
   }
 
-  async syncGuardarCita(c: CitaAgendaCounter): Promise<void> {
+  async syncGuardarCita(c: CitaAgendaCounter): Promise<boolean> {
     try {
       const saved = await this.supabaseInternal.guardarCita(c);
       if (saved?.id_cita) c.id = saved.id_cita;
-    } catch (e) { console.warn('Sync cita error:', e); }
+      this.stateUpdated$.next();
+      return true;
+    } catch (e) {
+      return this.reportSyncError('cita', e);
+    }
   }
 
-  async syncActualizarCita(id: number, updates: Partial<CitaAgendaCounter>): Promise<void> {
+  async syncActualizarCita(id: number, updates: Partial<CitaAgendaCounter>): Promise<boolean> {
     try {
       await this.supabaseInternal.actualizarCita(id, updates);
-    } catch (e) { console.warn('Sync update cita error:', e); }
+      this.stateUpdated$.next();
+      return true;
+    } catch (e) {
+      return this.reportSyncError('cita', e);
+    }
   }
 
-  async syncGuardarSalaEspera(item: PacienteSalaEspera): Promise<void> {
+  async syncGuardarSalaEspera(item: PacienteSalaEspera): Promise<boolean> {
     try {
       const saved = await this.supabaseInternal.registrarSalaEspera(item);
       if (saved?.id_espera) item.id = saved.id_espera;
-    } catch (e) { console.warn('Sync sala_espera error:', e); }
+      this.stateUpdated$.next();
+      return true;
+    } catch (e) {
+      return this.reportSyncError('sala de espera', e);
+    }
   }
 
-  async syncActualizarSalaEspera(id: number, estado: PacienteSalaEspera['estado'], notas?: string): Promise<void> {
+  async syncActualizarSalaEspera(id: number, estado: PacienteSalaEspera['estado'], notas?: string): Promise<boolean> {
     try {
       await this.supabaseInternal.actualizarEstadoSalaEspera(id, estado, notas);
-    } catch (e) { console.warn('Sync update sala_espera error:', e); }
+      this.stateUpdated$.next();
+      return true;
+    } catch (e) {
+      return this.reportSyncError('sala de espera', e);
+    }
   }
 
   async syncEliminarSalaEspera(id: number): Promise<void> {
@@ -369,11 +409,15 @@ export class CounterStateService {
     } catch (e) { console.warn('Sync delete compra error:', e); }
   }
 
-  async syncGuardarFichaGrooming(f: FichaGrooming): Promise<void> {
+  async syncGuardarFichaGrooming(f: FichaGrooming): Promise<boolean> {
     try {
       const saved = await this.supabaseInternal.guardarFichaGrooming(f);
       if (saved?.id_ficha) f.id_ficha = saved.id_ficha;
-    } catch (e) { console.warn('Sync ficha_grooming error:', e); }
+      this.stateUpdated$.next();
+      return true;
+    } catch (e) {
+      return this.reportSyncError('ficha grooming', e);
+    }
   }
 
   async syncActualizarFichaGrooming(idFicha: number, updates: Partial<FichaGrooming>): Promise<void> {
@@ -401,11 +445,15 @@ export class CounterStateService {
     } catch (e) { console.warn('Sync delete incidencia_grooming error:', e); }
   }
 
-  async syncGuardarAtencionMedica(a: AtencionMedicaHCE): Promise<void> {
+  async syncGuardarAtencionMedica(a: AtencionMedicaHCE): Promise<boolean> {
     try {
       const saved = await this.supabaseInternal.guardarAtencionMedica(a);
       if (saved?.id_atencion) a.id_atencion = saved.id_atencion;
-    } catch (e) { console.warn('Sync atencion_medica error:', e); }
+      this.stateUpdated$.next();
+      return true;
+    } catch (e) {
+      return this.reportSyncError('atención médica', e);
+    }
   }
 
   async syncGuardarReceta(r: RecetaMedicaHCE): Promise<void> {
@@ -453,11 +501,15 @@ export class CounterStateService {
     } catch (e) { console.warn('Sync delete institucion error:', e); }
   }
 
-  async syncGuardarParadaRuta(p: ParadaHojaRuta): Promise<void> {
+  async syncGuardarParadaRuta(p: ParadaHojaRuta): Promise<boolean> {
     try {
       const saved = await this.supabaseInternal.guardarParadaRuta(p);
       if (saved?.id_parada) p.id_parada = saved.id_parada;
-    } catch (e) { console.warn('Sync parada_ruta error:', e); }
+      this.stateUpdated$.next();
+      return true;
+    } catch (e) {
+      return this.reportSyncError('ruta movilidad', e);
+    }
   }
 
   async syncActualizarParadaRuta(idParada: number, updates: Partial<ParadaHojaRuta>): Promise<void> {

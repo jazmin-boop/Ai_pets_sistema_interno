@@ -59,9 +59,9 @@ export class PanelSalaEsperaComponent implements OnInit {
     salaAsignada: string;
     notas: string;
   } = {
-    fechaSolo: '2026-11-12',
+    fechaSolo: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`,
     horaSolo: '11:00',
-    fechaAtencion: '12-11-2026 11:00 AM',
+    fechaAtencion: '',
     medicoAsignado: 'Dr. Roberto Gómez',
     cliente: '',
     telefono: '',
@@ -630,7 +630,7 @@ export class PanelSalaEsperaComponent implements OnInit {
 
     const [fechaPart, ...horaParts] = (p.fechaRegistro || '').split(' ');
     const [dd, mm, yyyy] = (fechaPart || '').split('-');
-    const fechaIso = (yyyy && mm && dd) ? `${yyyy}-${mm}-${dd}` : '2026-11-12';
+    const fechaIso = (yyyy && mm && dd) ? `${yyyy}-${mm}-${dd}` : this.counterState.getFechaHoyISO();
     let hora24 = '09:00';
     if (horaParts.length > 0) {
       const timeStr = horaParts.join(' ');
@@ -703,7 +703,7 @@ export class PanelSalaEsperaComponent implements OnInit {
     this.showModalAgregar = true;
   }
 
-  generarIngresoSala(): void {
+  async generarIngresoSala(): Promise<void> {
     if (!this.formSala.cliente || !this.formSala.mascota) {
       this.onNotificar.emit('Por favor selecciona primero el cliente y luego su mascota.');
       return;
@@ -733,7 +733,7 @@ export class PanelSalaEsperaComponent implements OnInit {
           salaAsignada: this.formSala.salaAsignada,
           notas: this.formSala.notas
         };
-        this.counterState.syncActualizarSalaEspera(prev.id, prev.estado, this.formSala.notas);
+        await this.counterState.syncActualizarSalaEspera(prev.id, prev.estado, this.formSala.notas);
       }
       this.editandoSalaId = null;
       this.showModalAgregar = false;
@@ -758,15 +758,109 @@ export class PanelSalaEsperaComponent implements OnInit {
       notas: this.formSala.notas
     };
 
-    this.counterState.salaEspera.push(nuevo);
-    this.counterState.syncGuardarSalaEspera(nuevo);
+    this.counterState.salaEspera.unshift(nuevo);
+    const okSala = await this.counterState.syncGuardarSalaEspera(nuevo);
+    if (!okSala) {
+      this.counterState.salaEspera = this.counterState.salaEspera.filter(s => s !== nuevo);
+      return;
+    }
+
+    // Sincronizar automáticamente con Agenda Médica / Grooming / Movilidad para que el rol asignado lo vea al instante
+    const salaLow = (this.formSala.salaAsignada || '').toLowerCase();
+    const tipoCita: 'MEDICA' | 'GROOMING' | 'MOVILIDAD' =
+      salaLow.includes('baño') ? 'GROOMING' : (salaLow.includes('movil') ? 'MOVILIDAD' : 'MEDICA');
+    const precioTotal = this.serviciosSeleccionados.reduce((acc, sName) => {
+      const srv = this.serviciosCatalogo.find(s => s.nombre === sName);
+      return acc + (Number(srv?.precio) || 0);
+    }, 0) || (tipoCita === 'MOVILIDAD' ? 15 : (tipoCita === 'GROOMING' ? 35 : 20));
+    const especieCita: 'Perro' | 'Gato' =
+      (this.formSala.especie || '').toLowerCase().includes('fel') || (this.formSala.especie || '').toLowerCase().includes('gat')
+        ? 'Gato'
+        : 'Perro';
+
+    const citaVinculada = {
+      id: Date.now() + 1,
+      tipo: tipoCita,
+      fecha: this.formSala.fechaSolo || this.counterState.getFechaHoyISO(),
+      hora: this.formSala.horaSolo || '09:00',
+      paciente: this.formSala.mascota,
+      especie: especieCita,
+      raza: this.formSala.raza || '-',
+      tutor: this.formSala.cliente,
+      telefono: this.formSala.telefono || '',
+      servicio: this.formSala.tipoAtencion,
+      responsable: this.formSala.medicoAsignado,
+      estado: 'LLEGO' as const,
+      precio: precioTotal,
+      requiereMovilidad: tipoCita === 'MOVILIDAD',
+      observacion: this.formSala.notas || '',
+      horaLlegada: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    this.counterState.citas.unshift(citaVinculada);
+    await this.counterState.syncGuardarCita(citaVinculada);
+
+    if (tipoCita === 'GROOMING') {
+      const ficha = {
+        id_ficha: Date.now() + 2,
+        id_cita: citaVinculada.id,
+        id_groomer: 0,
+        groomerNombre: this.formSala.medicoAsignado,
+        paciente: this.formSala.mascota,
+        especie: especieCita,
+        raza: this.formSala.raza || '',
+        tutor: this.formSala.cliente,
+        telefono: this.formSala.telefono || '',
+        especificacion_corte: this.formSala.tipoAtencion,
+        indicaciones_recepcion: this.formSala.notas || '',
+        estado: 'EN_ESPERA' as const,
+        estacion: 'En Canil',
+        horaCita: this.formSala.horaSolo || '',
+        horaLlegada: citaVinculada.horaLlegada || ''
+      };
+      this.counterState.fichasGrooming.unshift(ficha);
+      await this.counterState.syncGuardarFichaGrooming(ficha);
+    } else if (tipoCita === 'MOVILIDAD') {
+      const parada = {
+        id_parada: Date.now() + 2,
+        id_cita: citaVinculada.id,
+        orden: this.counterState.hojaRutaChofer.length + 1,
+        tipo: 'RECOJO' as const,
+        paciente: this.formSala.mascota,
+        especie: especieCita,
+        raza: this.formSala.raza || '',
+        tutor: this.formSala.cliente,
+        telefono: this.formSala.telefono || '',
+        direccion: this.clienteSeleccionado?.direccion || 'Por confirmar',
+        distrito: this.clienteSeleccionado?.distrito || 'La Perla',
+        referencia: this.clienteSeleccionado?.referenciaDireccion || '',
+        hora_estimada: this.formSala.horaSolo || '',
+        estado: 'PENDIENTE' as const,
+        servicio_origen: this.formSala.tipoAtencion,
+        monto_cobro: precioTotal,
+        estado_pago: 'PENDIENTE_COBRO' as const,
+        indicaciones_counter: this.formSala.notas || ''
+      };
+      this.counterState.hojaRutaChofer.push(parada);
+      await this.counterState.syncGuardarParadaRuta(parada);
+    }
+
     this.showModalAgregar = false;
-    this.onNotificar.emit(`Paciente "${nuevo.paciente}" ingresado a Sala de Espera (Turno #${nuevo.ordenLlegada}).`);
+    this.onNotificar.emit(`"${nuevo.paciente}" enviado a ${this.formSala.salaAsignada} y notificado en tiempo real.`);
   }
 
   cambiarEstado(p: PacienteSalaEspera, nuevoEstado: 'En espera' | 'En atención' | 'Atendido'): void {
     p.estado = nuevoEstado;
     this.counterState.syncActualizarSalaEspera(p.id, nuevoEstado, p.notas);
+    const citaMatch = this.counterState.citas.find(
+      c => c.paciente.toLowerCase() === (p.paciente || '').toLowerCase() &&
+           c.tutor.toLowerCase() === (p.propietario || '').toLowerCase() &&
+           c.estado !== 'CANCELADA'
+    );
+    if (citaMatch) {
+      const nuevoEstCita = nuevoEstado === 'En atención' ? 'EN_ATENCION' : (nuevoEstado === 'Atendido' ? 'FINALIZADA' : 'LLEGO');
+      citaMatch.estado = nuevoEstCita;
+      this.counterState.syncActualizarCita(citaMatch.id, { estado: nuevoEstCita });
+    }
     this.menuOpcionesId = null;
     this.onNotificar.emit(`Paciente "${p.paciente}" cambiado a estado: ${nuevoEstado}`);
   }

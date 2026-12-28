@@ -1,4 +1,4 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './supabase.config';
@@ -58,16 +58,19 @@ export interface SnapshotSupabaseInterno {
   providedIn: 'root'
 })
 export class SupabaseInternalService implements OnDestroy {
+  private ngZone = inject(NgZone);
   private defaultSedeId: number | null = null;
   private usuariosCache: any[] = [];
   private razasCache: any[] = [];
   private serviciosCache: any[] = [];
   private tiposExamenCache: any[] = [];
   private realtimeChannel: RealtimeChannel | null = null;
-  private realtimeSubscribed = false;
   private broadcastChannel: BroadcastChannel | null = null;
   private syncTimer: any = null;
   private pollInterval: any = null;
+  private authSubscription: { unsubscribe: () => void } | null = null;
+  private visibilityHandler: (() => void) | null = null;
+  private focusHandler: (() => void) | null = null;
 
   public readonly onSyncNeeded$ = new Subject<string>();
 
@@ -88,6 +91,38 @@ export class SupabaseInternalService implements OnDestroy {
       clearInterval(this.pollInterval);
       this.pollInterval = null;
     }
+    if (this.authSubscription) {
+      this.authSubscription.unsubscribe();
+      this.authSubscription = null;
+    }
+    if (typeof document !== 'undefined' && this.visibilityHandler) {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+    }
+    if (typeof window !== 'undefined' && this.focusHandler) {
+      window.removeEventListener('focus', this.focusHandler);
+    }
+  }
+
+  private subscribeRealtimeChannel(): void {
+    if (this.realtimeChannel) {
+      supabase.removeChannel(this.realtimeChannel);
+      this.realtimeChannel = null;
+    }
+    try {
+      this.realtimeChannel = supabase
+        .channel('aipets-realtime-global', {
+          config: { broadcast: { self: false } }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
+          this.scheduleSyncEmit(payload.table || 'all');
+        })
+        .on('broadcast', { event: 'db_changed' }, (payload) => {
+          this.scheduleSyncEmit(payload?.['payload']?.entidad || 'all');
+        })
+        .subscribe();
+    } catch (e) {
+      console.warn('No se pudo inicializar canal Realtime de Supabase:', e);
+    }
   }
 
   private initCrossTabAndRealtime(): void {
@@ -101,39 +136,49 @@ export class SupabaseInternalService implements OnDestroy {
       }
     } catch {}
 
-    try {
-      this.realtimeChannel = supabase
-        .channel('aipets-realtime-global', {
-          config: { broadcast: { self: false } }
-        })
-        .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
-          this.scheduleSyncEmit(payload.table || 'all');
-        })
-        .on('broadcast', { event: 'db_changed' }, (payload) => {
-          this.scheduleSyncEmit(payload?.['payload']?.entidad || 'all');
-        })
-        .subscribe((status) => {
-          this.realtimeSubscribed = status === 'SUBSCRIBED';
-        });
-    } catch (e) {
-      console.warn('No se pudo inicializar canal Realtime de Supabase:', e);
-    }
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.access_token) {
+        supabase.realtime.setAuth(data.session.access_token);
+      }
+      this.subscribeRealtimeChannel();
+    });
 
-    // Respaldo de bajo consumo (60s) solo si Realtime aún no está suscrito
-    if (typeof window !== 'undefined') {
-      this.pollInterval = setInterval(() => {
-        if (!this.realtimeSubscribed && document.visibilityState === 'visible') {
-          this.onSyncNeeded$.next('poll');
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.access_token) {
+        supabase.realtime.setAuth(session.access_token);
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          this.usuariosCache = [];
+          this.subscribeRealtimeChannel();
+          this.scheduleSyncEmit('auth');
         }
-      }, 60000);
+      }
+    });
+    this.authSubscription = authListener.subscription;
+
+    // Respaldo rápido en tiempo real (4s) + al volver a enfocar pestaña para garantizar visibilidad inmediata entre roles
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      this.visibilityHandler = () => {
+        if (document.visibilityState === 'visible') {
+          this.scheduleSyncEmit('focus');
+        }
+      };
+      this.focusHandler = () => this.scheduleSyncEmit('focus');
+      document.addEventListener('visibilitychange', this.visibilityHandler);
+      window.addEventListener('focus', this.focusHandler);
+
+      this.pollInterval = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          this.ngZone.run(() => this.onSyncNeeded$.next('poll'));
+        }
+      }, 4000);
     }
   }
 
   private scheduleSyncEmit(entidad: string): void {
     if (this.syncTimer) clearTimeout(this.syncTimer);
     this.syncTimer = setTimeout(() => {
-      this.onSyncNeeded$.next(entidad);
-    }, 220);
+      this.ngZone.run(() => this.onSyncNeeded$.next(entidad));
+    }, 120);
   }
 
   notifyChange(entidad: string): void {
@@ -206,8 +251,8 @@ export class SupabaseInternalService implements OnDestroy {
 
   private async resolveUsuarioId(emailOrNameHint?: string): Promise<number> {
     await this.ensureMasterCaches();
-    const { data: authData } = await supabase.auth.getUser();
-    const uid = authData?.user?.id;
+    const { data: sessData } = await supabase.auth.getSession();
+    const uid = sessData?.session?.user?.id;
 
     if (emailOrNameHint) {
       const q = emailOrNameHint.toLowerCase();
@@ -357,7 +402,7 @@ export class SupabaseInternalService implements OnDestroy {
       sexo: 'M',
       especie_texto: especie || 'CANINO',
       raza_texto: raza || 'Mestizo',
-      nro_historia: `HC-${String(Date.now()).slice(-6)}`,
+      nro_historia: `HC-${String(Date.now()).slice(-6)}-${Math.floor(Math.random() * 90 + 10)}`,
       estado: 'Activo',
       activa: true
     }]).select('id_mascota').single();
@@ -536,16 +581,22 @@ export class SupabaseInternalService implements OnDestroy {
       supabase.from('recordatorio').select('*').order('fecha_programada', { ascending: true }).limit(200)
     ]);
 
-    const extract = (res: PromiseSettledResult<any>): any[] =>
-      res.status === 'fulfilled' && !res.value.error && Array.isArray(res.value.data)
-        ? res.value.data
-        : [];
+    const extract = (res: PromiseSettledResult<any>, tabla: string): any[] => {
+      if (res.status === 'fulfilled') {
+        if (res.value.error) {
+          console.warn(`[Supabase] Error leyendo ${tabla}:`, res.value.error.message || res.value.error);
+          return [];
+        }
+        return Array.isArray(res.value.data) ? res.value.data : [];
+      }
+      return [];
+    };
 
     const tutoresMap = new Map<number, any>();
-    const tutoresRaw = extract(tutoresRes);
+    const tutoresRaw = extract(tutoresRes, 'tutor');
     tutoresRaw.forEach(t => tutoresMap.set(t.id_tutor, t));
 
-    const mascotasRaw = extract(mascotasRes);
+    const mascotasRaw = extract(mascotasRes, 'mascota');
     const mascotasPorTutor = new Map<number, number>();
     mascotasRaw.forEach(m => mascotasPorTutor.set(m.id_tutor, (mascotasPorTutor.get(m.id_tutor) || 0) + 1));
 
@@ -608,7 +659,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (citasRes.status === 'fulfilled' && !citasRes.value.error) {
-      snapshot.citas = extract(citasRes).map(c => ({
+      snapshot.citas = extract(citasRes, 'cita').map(c => ({
         id: c.id_cita,
         tipo: (c.tipo_agenda || 'MEDICA') as CitaAgendaCounter['tipo'],
         fecha: c.fecha_texto || (c.inicio ? String(c.inicio).slice(0, 10) : ''),
@@ -635,7 +686,7 @@ export class SupabaseInternalService implements OnDestroy {
         ATENDIDO: 'Atendido',
         CANCELADO: 'Cancelado'
       };
-      snapshot.salaEspera = extract(salaRes).map((s, idx) => ({
+      snapshot.salaEspera = extract(salaRes, 'sala_espera').map((s, idx) => ({
         id: s.id_espera,
         ordenLlegada: idx + 1,
         fechaRegistro: s.hora_llegada ? new Date(s.hora_llegada).toLocaleString('es-PE') : '',
@@ -653,7 +704,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (cuentasRes.status === 'fulfilled' && !cuentasRes.value.error) {
-      snapshot.cuentasActivas = extract(cuentasRes).map(o => ({
+      snapshot.cuentasActivas = extract(cuentasRes, 'orden_cobro').map(o => ({
         id_orden: o.id_orden,
         paciente: o.paciente_nombre || '',
         tutor: o.tutor_nombre || '',
@@ -667,7 +718,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (compRes.status === 'fulfilled' && !compRes.value.error) {
-      snapshot.comprobantes = extract(compRes).map(c => ({
+      snapshot.comprobantes = extract(compRes, 'comprobante').map(c => ({
         id: c.id_comprobante,
         tipo: (c.tipo || 'BOLETA') as ComprobanteEmitido['tipo'],
         serie: (c.serie || 'B001').trim(),
@@ -682,7 +733,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (movRes.status === 'fulfilled' && !movRes.value.error) {
-      snapshot.movimientosCaja = extract(movRes).map(m => ({
+      snapshot.movimientosCaja = extract(movRes, 'caja_movimiento').map(m => ({
         id: m.id_caja_mov,
         tipo: (m.tipo === 'ENTRADA' ? 'INGRESO' : (m.tipo === 'SALIDA' ? 'EGRESO' : m.tipo)) as 'INGRESO' | 'EGRESO',
         canal: (m.canal || 'EFECTIVO') as MovimientoCajaFlujo['canal'],
@@ -695,7 +746,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (provRes.status === 'fulfilled' && !provRes.value.error) {
-      snapshot.proveedores = extract(provRes).map(p => ({
+      snapshot.proveedores = extract(provRes, 'proveedor').map(p => ({
         id: p.id_proveedor,
         ruc: (p.ruc || '').trim(),
         razonSocial: p.razon_social || '',
@@ -714,7 +765,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (comprasRes.status === 'fulfilled' && !comprasRes.value.error) {
-      snapshot.ordenesCompra = extract(comprasRes).map(c => ({
+      snapshot.ordenesCompra = extract(comprasRes, 'compra').map(c => ({
         id: c.id_compra,
         nroOrden: c.nro_orden || c.nro_documento || '',
         proveedor: c.proveedor_nombre || '',
@@ -730,7 +781,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (groomRes.status === 'fulfilled' && !groomRes.value.error) {
-      snapshot.fichasGrooming = extract(groomRes).map(f => ({
+      snapshot.fichasGrooming = extract(groomRes, 'ficha_grooming').map(f => ({
         id_ficha: f.id_ficha,
         id_cita: f.id_cita,
         id_groomer: f.id_groomer,
@@ -752,7 +803,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (incRes.status === 'fulfilled' && !incRes.value.error) {
-      snapshot.incidenciasGrooming = extract(incRes).map(i => ({
+      snapshot.incidenciasGrooming = extract(incRes, 'incidencia_grooming').map(i => ({
         id_incidencia: i.id_incidencia,
         id_ficha: i.id_ficha,
         paciente: i.paciente_nombre || '',
@@ -766,7 +817,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (atencRes.status === 'fulfilled' && !atencRes.value.error) {
-      snapshot.atencionesMedicasHCE = extract(atencRes).map(a => ({
+      snapshot.atencionesMedicasHCE = extract(atencRes, 'atencion_medica').map(a => ({
         id_atencion: a.id_atencion,
         id_cita: a.id_cita,
         id_veterinario: a.id_veterinario,
@@ -790,7 +841,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (labRes.status === 'fulfilled' && !labRes.value.error) {
-      snapshot.examenesLaboratorioHCE = extract(labRes).map(e => ({
+      snapshot.examenesLaboratorioHCE = extract(labRes, 'examen_laboratorio').map(e => ({
         id_examen: e.id_examen,
         id_atencion: e.id_atencion,
         paciente: e.paciente_nombre || '',
@@ -816,7 +867,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (instRes.status === 'fulfilled' && !instRes.value.error) {
-      snapshot.institucionesReferencia = extract(instRes).map(i => ({
+      snapshot.institucionesReferencia = extract(instRes, 'institucion_convenio').map(i => ({
         id_institucion: i.id_institucion,
         nombre: i.nombre || '',
         tipo: (i.tipo || 'LABORATORIO') as InstitucionReferencia['tipo'],
@@ -832,7 +883,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (presRes.status === 'fulfilled' && !presRes.value.error) {
-      snapshot.presupuestos = extract(presRes).map(p => ({
+      snapshot.presupuestos = extract(presRes, 'presupuesto').map(p => ({
         id: p.id_presupuesto,
         paciente: p.paciente_nombre || '',
         tutor: p.tutor_nombre || '',
@@ -849,7 +900,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (rutaRes.status === 'fulfilled' && !rutaRes.value.error) {
-      snapshot.hojaRutaChofer = extract(rutaRes).map(r => ({
+      snapshot.hojaRutaChofer = extract(rutaRes, 'parada_ruta').map(r => ({
         id_parada: r.id_parada,
         id_cita: r.id_cita,
         orden: r.orden || 1,
@@ -875,7 +926,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (califRes.status === 'fulfilled' && !califRes.value.error) {
-      snapshot.calificacionesChofer = extract(califRes).map(c => ({
+      snapshot.calificacionesChofer = extract(califRes, 'calificacion_movilidad').map(c => ({
         id_calificacion: c.id_calificacion,
         id_parada: c.id_parada || 0,
         paciente: c.paciente_nombre || '',
@@ -897,7 +948,7 @@ export class SupabaseInternalService implements OnDestroy {
         EN_REVISION: 'REVISADA',
         RESUELTO: 'APROBADA'
       };
-      snapshot.sugerenciasPersonal = extract(sugRes).map(s => ({
+      snapshot.sugerenciasPersonal = extract(sugRes, 'sugerencia_reclamo').map(s => ({
         id: s.id_sugerencia,
         fecha: s.fecha_creacion ? new Date(s.fecha_creacion).toLocaleString('es-PE') : '',
         area: s.area || 'COUNTER',
@@ -911,7 +962,7 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (recetasRes.status === 'fulfilled' && !recetasRes.value.error) {
-      snapshot.recetasMedicasHCE = extract(recetasRes).map(r => ({
+      snapshot.recetasMedicasHCE = extract(recetasRes, 'receta').map(r => ({
         id_receta: r.id_receta,
         id_atencion: r.id_atencion,
         paciente: r.paciente_nombre || '',
@@ -925,19 +976,19 @@ export class SupabaseInternalService implements OnDestroy {
     }
 
     if (perfilesRes.status === 'fulfilled' && !perfilesRes.value.error) {
-      snapshot.personalPerfiles = extract(perfilesRes);
+      snapshot.personalPerfiles = extract(perfilesRes, 'perfiles');
     }
 
     if (sesionesRes.status === 'fulfilled' && !sesionesRes.value.error) {
-      snapshot.sesionesPersonal = extract(sesionesRes);
+      snapshot.sesionesPersonal = extract(sesionesRes, 'sesion_personal');
     }
 
     if (recordatoriosRes.status === 'fulfilled' && !recordatoriosRes.value.error) {
-      snapshot.recordatorios = extract(recordatoriosRes);
+      snapshot.recordatorios = extract(recordatoriosRes, 'recordatorio');
     }
 
     if (cajaRes.status === 'fulfilled' && !cajaRes.value.error) {
-      const sesion = extract(cajaRes)[0];
+      const sesion = extract(cajaRes, 'caja_sesion')[0];
       snapshot.cajaSesionActiva = sesion
         ? {
             id_caja_sesion: sesion.id_caja_sesion,
@@ -1085,7 +1136,11 @@ export class SupabaseInternalService implements OnDestroy {
     const id_registrado_por = await this.resolveUsuarioId();
 
     const fechaStr = c.fecha && /^\d{4}-\d{2}-\d{2}$/.test(c.fecha) ? c.fecha : new Date().toISOString().slice(0, 10);
-    const horaStr = (c.hora || '09:00').slice(0, 5);
+    const rawHora = (c.hora || '09:00').split('-')[0].trim();
+    const horaParts = rawHora.split(':');
+    const hh = String(horaParts[0] || '09').replace(/\D/g, '').padStart(2, '0').slice(0, 2);
+    const mm = String(horaParts[1] || '00').replace(/\D/g, '').padStart(2, '0').slice(0, 2);
+    const horaStr = `${hh}:${mm}`;
     const inicioDate = new Date(`${fechaStr}T${/^\d{2}:\d{2}$/.test(horaStr) ? horaStr : '09:00'}:00`);
     const inicioIso = isNaN(inicioDate.getTime()) ? new Date().toISOString() : inicioDate.toISOString();
     const finIso = new Date((isNaN(inicioDate.getTime()) ? Date.now() : inicioDate.getTime()) + 30 * 60000).toISOString();

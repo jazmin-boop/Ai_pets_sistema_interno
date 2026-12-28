@@ -15,7 +15,7 @@ export class PanelChoferCalendarioComponent {
   @Output() onNotificar = new EventEmitter<string>();
 
   searchQuery = '';
-  fechaSeleccionada = '2026-11-12';
+  fechaSeleccionada = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
 
   diasSemanaCalendario = [
     { dia: 'Lun', num: '10', activo: false },
@@ -31,7 +31,7 @@ export class PanelChoferCalendarioComponent {
   movilidadForm: CitaAgendaCounter = {
     id: 0,
     tipo: 'MOVILIDAD',
-    fecha: '2026-11-12',
+    fecha: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`,
     hora: '14:00 - 14:30',
     paciente: '',
     especie: 'Perro',
@@ -52,7 +52,7 @@ export class PanelChoferCalendarioComponent {
     let list = this.counterState.citas.filter(c => c.tipo === 'MOVILIDAD');
 
     if (this.subTab === 'hoy') {
-      list = list.filter(c => c.fecha === '2026-11-12');
+      list = list.filter(c => c.fecha === this.counterState.getFechaHoyISO());
     }
 
     const q = this.searchQuery.toLowerCase().trim();
@@ -77,7 +77,7 @@ export class PanelChoferCalendarioComponent {
     this.movilidadForm = {
       id: Date.now(),
       tipo: 'MOVILIDAD',
-      fecha: '2026-11-12',
+      fecha: this.counterState.getFechaHoyISO(),
       hora: '14:00 - 14:30',
       paciente: '',
       especie: 'Perro',
