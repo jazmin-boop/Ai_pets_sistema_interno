@@ -54,7 +54,28 @@ export class PanelMascotaDetalleComponent implements OnInit {
     'Defunción', 'Dermatología', 'Orden de exámenes', 'Oftalmología'
   ];
 
-  historialClinicoMascota = [
+  historialClinicoMascota: Array<{
+    id: number;
+    tipo: string;
+    fecha: string;
+    motivo: string;
+    anamnesis: string;
+    examenClinico: string;
+    veterinario: string;
+    diagnosticos?: string[];
+    examenes?: { concepto: string; especificaciones?: string; precio: number }[];
+    tratamientos?: { concepto: string; cantidad: number; precio: number }[];
+    recetas?: { medicamento: string; indicacion: string }[];
+    insumos?: { concepto: string; cantidad: number; precio: number }[];
+    comentarios?: string;
+    triaje?: {
+      peso?: number | null;
+      temperatura?: number | null;
+      fc?: number | null;
+      fr?: number | null;
+      condicion?: string;
+    };
+  }> = [
     {
       id: 1,
       tipo: 'Control',
@@ -65,10 +86,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
       veterinario: 'Dr. Roberto Gómez',
       triaje: {
         peso: 32.1,
-        temperatura: 38.5,
-        fc: 110,
-        fr: 24,
-        condicion: 'Óptima'
+        temperatura: 38.5
       }
     }
   ];
@@ -831,7 +849,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
   almacenExamenes = 'Principal';
   busquedaExamen = '';
   showExamenesDropdown = false;
-  examenesAuxSeleccionados: { concepto: string; especificaciones: string; cobrar: boolean }[] = [];
+  examenesAuxSeleccionados: { concepto: string; especificaciones: string; precio: number; cobrar: boolean }[] = [];
   archivosAdjuntosConsulta: { nombre: string; tamano: string }[] = [];
 
   // ==========================================================
@@ -918,7 +936,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
   almacenInsumos = 'Principal';
   busquedaInsumo = '';
   showInsumoDropdown = false;
-  insumosSeleccionados: { concepto: string; cantidad: number; cobrar: boolean }[] = [];
+  insumosSeleccionados: { concepto: string; cantidad: number; precio: number; cobrar: boolean }[] = [];
 
   catalogoProductos = [
     { concepto: 'FROTIS VAGINAL', precio: 80.00, stockContable: 0, stockDisponible: 0 },
@@ -1095,10 +1113,11 @@ export class PanelMascotaDetalleComponent implements OnInit {
     return q ? list.filter(item => item.concepto.toLowerCase().includes(q)).slice(0, 40) : list.slice(0, 40);
   }
 
-  agregarExamenAuxiliar(item: { concepto: string }): void {
+  agregarExamenAuxiliar(item: { concepto: string; precio?: number }): void {
     this.examenesAuxSeleccionados.push({
       concepto: item.concepto,
       especificaciones: '',
+      precio: Number(item.precio) || 0,
       cobrar: true
     });
     this.busquedaExamen = '';
@@ -1150,32 +1169,58 @@ export class PanelMascotaDetalleComponent implements OnInit {
     this.onNotificar.emit('Anamnesis detallada agregada');
   }
 
-  agregarInsumo(prod: { concepto: string }): void {
+  agregarInsumo(prod: { concepto: string; precio?: number }): void {
     this.insumosSeleccionados.push({
       concepto: prod.concepto,
       cantidad: 1,
-      cobrar: false
+      precio: Number(prod.precio) || 0,
+      cobrar: true
     });
     this.busquedaInsumo = '';
     this.showInsumoDropdown = false;
   }
 
   guardarRegistroConsulta(): void {
+    const anamnesisLimpia = (this.consultaForm.anamnesis || '').trim();
+    const examenLimpio = (this.consultaForm.examenClinico || '').trim();
+    const comentariosLimpios = (this.consultaForm.comentarios || '').trim();
+    const tieneTriaje = !!(this.consultaForm.pesoKg || this.consultaForm.temperatura);
+
     this.historialClinicoMascota.unshift({
       id: Date.now(),
       tipo: this.consultaForm.motivo || 'Consulta',
       fecha: this.consultaForm.fechaHora,
       motivo: this.consultaForm.motivo,
-      anamnesis: this.consultaForm.anamnesis || 'Sin observaciones adicionales de anamnesis.',
-      examenClinico: this.consultaForm.examenClinico || (this.diagnosticosSeleccionados.length ? 'Diagnóstico: ' + this.diagnosticosSeleccionados.join(', ') : 'Examen físico sin hallazgos patológicos relevantes.'),
+      anamnesis: anamnesisLimpia,
+      examenClinico: examenLimpio,
       veterinario: 'Dr. Carlos Mendoza',
-      triaje: {
-        peso: this.consultaForm.pesoKg,
-        temperatura: this.consultaForm.temperatura,
-        fc: this.consultaForm.fc,
-        fr: this.consultaForm.fr,
-        condicion: this.mascota?.ultimoTriaje?.condicionCorporal || 'Óptima'
-      }
+      diagnosticos: [...this.diagnosticosSeleccionados],
+      examenes: this.examenesAuxSeleccionados.map(ex => ({
+        concepto: ex.concepto,
+        especificaciones: ex.especificaciones,
+        precio: Number(ex.precio) || 0
+      })),
+      tratamientos: this.tratamientosSeleccionados.map(t => ({
+        concepto: t.concepto,
+        cantidad: Number(t.cantidad) || 1,
+        precio: Number(t.precio) || 0
+      })),
+      recetas: this.recetaItems.map(r => ({
+        medicamento: r.medicamento,
+        indicacion: [r.cantidadToma, r.unidad, r.via, r.frecuencia, r.duracion].filter(Boolean).join(' · ')
+      })),
+      insumos: this.insumosSeleccionados.map(ins => ({
+        concepto: ins.concepto,
+        cantidad: Number(ins.cantidad) || 1,
+        precio: Number(ins.precio) || 0
+      })),
+      comentarios: comentariosLimpios,
+      triaje: tieneTriaje
+        ? {
+            peso: this.consultaForm.pesoKg,
+            temperatura: this.consultaForm.temperatura
+          }
+        : undefined
     });
 
     // Sincronizar Exámenes Auxiliares con Laboratorio (Órdenes y Resultados)
@@ -1259,9 +1304,17 @@ export class PanelMascotaDetalleComponent implements OnInit {
     }
 
     // Enviar conceptos cobrables a Cuenta Activa en Counter
-    const itemsCobro = this.tratamientosSeleccionados
-      .filter(t => t.cobrar)
-      .map(t => ({ item: t.concepto, tipo: 'servicio', precio: Number(t.precio) || 0, cantidad: Number(t.cantidad) || 1 }));
+    const itemsCobro = [
+      ...this.tratamientosSeleccionados
+        .filter(t => t.cobrar)
+        .map(t => ({ item: t.concepto, tipo: 'servicio', precio: Number(t.precio) || 0, cantidad: Number(t.cantidad) || 1 })),
+      ...this.examenesAuxSeleccionados
+        .filter(ex => ex.cobrar)
+        .map(ex => ({ item: ex.concepto, tipo: 'servicio', precio: Number(ex.precio) || 0, cantidad: 1 })),
+      ...this.insumosSeleccionados
+        .filter(ins => ins.cobrar)
+        .map(ins => ({ item: ins.concepto, tipo: 'producto', precio: Number(ins.precio) || 0, cantidad: Number(ins.cantidad) || 1 }))
+    ];
     if (itemsCobro.length > 0 && this.mascota?.nombre) {
       const totalCobro = itemsCobro.reduce((s, it) => s + it.precio * it.cantidad, 0);
       const existente = this.counterState.cuentasActivas.find(
