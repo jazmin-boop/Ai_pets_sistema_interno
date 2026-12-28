@@ -75,24 +75,6 @@
         <!-- ============================================== -->
         <form *ngIf="step === 'login'" (ngSubmit)="submit()" class="space-y-4">
 
-          <!-- Selector de método de acceso real con Supabase Auth -->
-          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
-            <button
-              type="button"
-              (click)="authMode = 'otp'; errorMessage = null"
-              [ngClass]="authMode === 'otp' ? 'bg-white text-[#0F9EDA] shadow-xs' : 'text-slate-500 hover:text-slate-700'"
-              class="py-2 rounded-lg text-[11px] font-bold geom-bold transition cursor-pointer">
-              Código OTP (6 dígitos)
-            </button>
-            <button
-              type="button"
-              (click)="authMode = 'password'; errorMessage = null"
-              [ngClass]="authMode === 'password' ? 'bg-white text-[#0F9EDA] shadow-xs' : 'text-slate-500 hover:text-slate-700'"
-              class="py-2 rounded-lg text-[11px] font-bold geom-bold transition cursor-pointer">
-              Correo + Contraseña
-            </button>
-          </div>
-
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 mb-1.5 geom-regular">
               Correo corporativo
@@ -106,7 +88,7 @@
               class="w-full bg-slate-50 hover:bg-white focus:bg-white text-slate-800 border border-slate-200 focus:border-[#0F9EDA] rounded-xl py-2.5 px-3.5 text-sm font-medium geom-regular outline-none focus:ring-3 focus:ring-[#0F9EDA]/15 transition">
           </div>
 
-          <div *ngIf="authMode === 'password'">
+          <div *ngIf="!requiresOtp">
             <label class="block text-[11px] font-semibold text-slate-500 mb-1.5 geom-regular">
               Contraseña
             </label>
@@ -128,6 +110,11 @@
             </div>
           </div>
 
+          <div *ngIf="requiresOtp" class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-[#0F9EDA] text-xs font-medium geom-regular flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved shrink-0"></i>
+            <span>Verificación por código OTP de 6 dígitos activada para esta cuenta.</span>
+          </div>
+
           <div class="flex items-center justify-between pt-0.5">
             <label class="flex items-center gap-2 cursor-pointer select-none">
               <input
@@ -144,12 +131,12 @@
             [disabled]="isLoading"
             class="w-full bg-[#0F9EDA] hover:bg-[#0D8CC1] active:scale-[0.99] disabled:opacity-70 text-white py-3 px-6 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-md shadow-sky-500/20 cursor-pointer geom-bold flex items-center justify-center gap-2">
             <i *ngIf="isLoading" class="fa-solid fa-circle-notch fa-spin text-xs"></i>
-            <span>{{ isLoading ? 'Validando...' : (authMode === 'otp' ? 'Enviar Código OTP' : 'Iniciar Sesión') }}</span>
+            <span>{{ isLoading ? 'Validando...' : (requiresOtp ? 'Enviar Código OTP' : 'Iniciar Sesión') }}</span>
             <i *ngIf="!isLoading" class="fa-solid fa-arrow-right text-[11px]"></i>
           </button>
 
           <p class="text-[11px] text-slate-400 text-center geom-regular pt-1">
-            Autenticación protegida por <strong class="text-slate-600">Supabase Auth + 2FA OTP</strong>
+            Autenticación protegida por <strong class="text-slate-600">Supabase Auth</strong>
           </p>
         </form>
 

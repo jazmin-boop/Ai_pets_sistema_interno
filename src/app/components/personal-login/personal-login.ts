@@ -4,6 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { SupabaseAuthService, UserSession } from '../../services/supabase/supabase-auth.service';
 
+const OTP_REQUIRED_EMAIL = 'jazminsoledad444@gmail.com';
+const STAFF_ROLES = ['admin', 'counter', 'vendedor', 'medico', 'grooming', 'chofer'];
+
 @Component({
   selector: 'app-personal-login',
   standalone: true,
@@ -13,7 +16,6 @@ import { SupabaseAuthService, UserSession } from '../../services/supabase/supaba
 })
 export class PersonalLoginPanel implements OnInit, OnDestroy {
   step: 'login' | 'otp' = 'login';
-  authMode: 'otp' | 'password' = 'otp';
 
   email = '';
   password = '';
@@ -41,6 +43,10 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     private route: ActivatedRoute
   ) {}
 
+  get requiresOtp(): boolean {
+    return this.email.trim().toLowerCase() === OTP_REQUIRED_EMAIL;
+  }
+
   async ngOnInit(): Promise<void> {
     this.returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/panel';
 
@@ -48,12 +54,18 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     const isAuthorized = await this.supabaseAuth.isCounterOrAdmin();
     const currentUser = this.supabaseAuth.getCurrentUser();
 
-    if (isAuthorized && currentUser && otpStatus === 'pending') {
+    if (
+      isAuthorized &&
+      currentUser &&
+      otpStatus === 'pending' &&
+      currentUser.email.toLowerCase() === OTP_REQUIRED_EMAIL
+    ) {
       this.iniciarFlujoOtpPersonal(currentUser);
       return;
     }
 
-    if (isAuthorized && currentUser && otpStatus === 'true') {
+    if (isAuthorized && currentUser && otpStatus !== 'pending') {
+      localStorage.setItem('aipets_otp_verified', 'true');
       this.router.navigate([this.returnUrl]);
     }
   }
@@ -72,16 +84,17 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.authMode === 'otp') {
+    // Solo jazminsoledad444@gmail.com activa el flujo OTP de 6 dígitos
+    if (cleanEmail === OTP_REQUIRED_EMAIL) {
       this.isLoading = true;
       try {
-        await this.supabaseAuth.sendOtp(cleanEmail, true);
+        await this.supabaseAuth.sendOtp(cleanEmail, false);
         this.pendingVendorUser = {
           uid: '',
           name: cleanEmail.split('@')[0],
           email: cleanEmail,
-          rol: 'cliente',
-          realRol: 'cliente'
+          rol: 'counter',
+          realRol: 'counter'
         };
         this.otpDigits = ['', '', '', '', '', ''];
         this.otpAttempts = 0;
@@ -98,6 +111,7 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
       return;
     }
 
+    // Todos los demás roles ingresan directo con correo + contraseña (sin OTP)
     if (!this.password) {
       this.errorMessage = 'Por favor ingresa tu contraseña.';
       return;
@@ -106,13 +120,18 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     this.isLoading = true;
     try {
       const user = await this.supabaseAuth.login(cleanEmail, this.password);
-      const staffRoles = ['admin', 'counter', 'vendedor', 'medico', 'grooming', 'chofer'];
-      if (!staffRoles.includes(user.realRol)) {
+      if (!STAFF_ROLES.includes(user.realRol)) {
         await this.supabaseAuth.logout();
         this.errorMessage = 'Esta cuenta no tiene permisos de personal interno.';
         return;
       }
-      await this.iniciarFlujoOtpPersonal(user);
+
+      localStorage.setItem('aipets_otp_verified', 'true');
+      await this.supabaseAuth.registrarSesionPersonal(user);
+      this.successMessage = `Bienvenido(a), ${user.name}. Ingresando al Sistema Interno...`;
+      setTimeout(() => {
+        this.router.navigate([this.returnUrl || '/panel']);
+      }, 300);
     } catch (e: any) {
       this.errorMessage = this.traducirErrorSupabase(e);
     } finally {
@@ -134,7 +153,7 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
 
     try {
       this.isLoading = true;
-      await this.supabaseAuth.sendOtp(user.email, true);
+      await this.supabaseAuth.sendOtp(user.email, false);
       this.iniciarTemporizadorOtp();
       this.successMessage = `Se envió un código de seguridad de 6 dígitos a ${user.email}. Revisa tu bandeja de entrada o spam.`;
     } catch (e: any) {
@@ -160,7 +179,7 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     this.isLoading = true;
 
     try {
-      await this.supabaseAuth.sendOtp(targetEmail, true);
+      await this.supabaseAuth.sendOtp(targetEmail, false);
       this.otpDigits = ['', '', '', '', '', ''];
       this.otpTimeLeftSeconds = 300;
       this.otpAttempts = 0;
@@ -285,8 +304,7 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
 
     try {
       const verifiedUser = await this.supabaseAuth.verifyOtp(targetEmail, enteredCode);
-      const staffRoles = ['admin', 'counter', 'vendedor', 'medico', 'grooming', 'chofer'];
-      if (!staffRoles.includes(verifiedUser.realRol)) {
+      if (!STAFF_ROLES.includes(verifiedUser.realRol)) {
         await this.supabaseAuth.logout();
         this.step = 'login';
         this.errorMessage = 'Tu cuenta aún no tiene rol de personal interno asignado.';
