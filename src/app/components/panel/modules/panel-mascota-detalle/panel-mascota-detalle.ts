@@ -851,17 +851,17 @@ export class PanelMascotaDetalleComponent implements OnInit {
   };
 
   seccionesConsulta = {
-    anamnesis: true,
+    anamnesis: false,
     constantes: false,
-    examen: true,
+    examen: false,
     examenesAux: false,
     archivos: false,
-    diagnostico: true,
-    tratamiento: true,
-    receta: true,
-    insumos: true,
-    comentarios: true,
-    eventoCalendario: true
+    diagnostico: false,
+    tratamiento: false,
+    receta: false,
+    insumos: false,
+    comentarios: false,
+    eventoCalendario: false
   };
 
   busquedaDiagnostico = '';
@@ -1238,8 +1238,55 @@ export class PanelMascotaDetalleComponent implements OnInit {
       diagnostico_presuntivo: this.diagnosticosSeleccionados.join(', '),
       tratamiento_evolucion: this.tratamientosSeleccionados.map(t => t.concepto).join(', '),
       inicio: this.consultaForm.fechaHora,
-      estado: 'ABIERTA'
+      estado: 'CERRADA'
     });
+
+    // Pasar la cita a FINALIZADA y sala de espera a Atendido para cobro en Counter
+    const nombrePac = (this.mascota?.nombre || '').trim().toLowerCase();
+    const citaMatch = this.counterState.citas.find(
+      c => c.tipo === 'MEDICA' && c.estado !== 'CANCELADA' && (c.paciente || '').trim().toLowerCase() === nombrePac
+    );
+    if (citaMatch) {
+      citaMatch.estado = 'FINALIZADA';
+      this.counterState.syncActualizarCita(citaMatch.id, { estado: 'FINALIZADA' });
+    }
+    const salaMatch = this.counterState.salaEspera.find(
+      s => s.estado !== 'Cancelado' && (s.paciente || '').trim().toLowerCase() === nombrePac
+    );
+    if (salaMatch) {
+      salaMatch.estado = 'Atendido';
+      this.counterState.syncActualizarSalaEspera(salaMatch.id, 'Atendido', salaMatch.notas);
+    }
+
+    // Enviar conceptos cobrables a Cuenta Activa en Counter
+    const itemsCobro = this.tratamientosSeleccionados
+      .filter(t => t.cobrar)
+      .map(t => ({ concepto: t.concepto, precio: Number(t.precio) || 0, cantidad: Number(t.cantidad) || 1 }));
+    if (itemsCobro.length > 0 && this.mascota?.nombre) {
+      const totalCobro = itemsCobro.reduce((s, it) => s + it.precio * it.cantidad, 0);
+      const existente = this.counterState.cuentasActivas.find(
+        ct => ct.estado === 'PRECARGADA' && (ct.paciente || '').trim().toLowerCase() === nombrePac
+      );
+      if (existente) {
+        existente.detalles = [...(existente.detalles || []), ...itemsCobro];
+        existente.total = +(existente.detalles.reduce((s, it) => s + (Number(it.precio) || 0) * (Number(it.cantidad) || 1), 0)).toFixed(2);
+        this.counterState.syncActualizarOrdenCobroDetalles(existente);
+      } else {
+        const nuevaCuenta = {
+          id_orden: Date.now(),
+          paciente: this.mascota.nombre,
+          tutor: this.mascota.tutorNombre || 'Cliente',
+          dni: this.mascota.tutorDni || 'Sin DNI',
+          origen: 'Médico (HCE)',
+          estado: 'PRECARGADA' as const,
+          total: +totalCobro.toFixed(2),
+          creadoEn: new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }),
+          detalles: itemsCobro
+        };
+        this.counterState.cuentasActivas.unshift(nuevaCuenta);
+        this.counterState.syncGuardarCuentaActiva(nuevaCuenta);
+      }
+    }
 
     if (this.recetaItems.length > 0) {
       const nuevaReceta = {

@@ -16,7 +16,7 @@ export class PanelMedicoAgendaComponent {
   @Output() onNotificar = new EventEmitter<string>();
   agendaSelectedFecha = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
   searchQuery = '';
-  filtroEstado: 'TODOS' | 'LLEGO' | 'PROGRAMADA' | 'EN_ATENCION' = 'TODOS';
+  filtroEstado: 'TODOS' | 'LLEGO' | 'PROGRAMADA' | 'EN_ATENCION' | 'FINALIZADA' = 'TODOS';
 
   // Carrusel de fechas del mes actual (Plantilla Baños Groomer)
   nombreMesActual = '';
@@ -124,7 +124,7 @@ export class PanelMedicoAgendaComponent {
         dia: dt.getDate(),
         esMesActual: dt.getMonth() === month,
         esHoy: iso === this.hoyISO,
-        tieneCitas: this.counterState.citas.some(c => c.tipo === 'MEDICA' && c.fecha === iso)
+        tieneCitas: this.counterState.citas.some(c => c.tipo === 'MEDICA' && c.estado !== 'CANCELADA' && c.fecha === iso)
       });
     }
     return cells;
@@ -149,7 +149,7 @@ export class PanelMedicoAgendaComponent {
     }
   }
 
-  getCitasPorEstadoProgramadas(estado: 'PROGRAMADA' | 'LLEGO' | 'EN_ATENCION'): CitaAgendaCounter[] {
+  getCitasPorEstadoProgramadas(estado: 'PROGRAMADA' | 'LLEGO' | 'EN_ATENCION' | 'FINALIZADA'): CitaAgendaCounter[] {
     return this.citasMedicas.filter(c => {
       const matchEstado = c.estado === estado;
       const matchFecha = !this.selectedFechaISO || this.selectedFechaISO === this.hoyISO || c.fecha === this.selectedFechaISO;
@@ -218,7 +218,7 @@ export class PanelMedicoAgendaComponent {
 
   get citasMedicas(): CitaAgendaCounter[] {
     const q = this.searchQuery.toLowerCase().trim();
-    const baseCitas = this.counterState.citas.filter(c => c.tipo === 'MEDICA');
+    const baseCitas = this.counterState.citas.filter(c => c.tipo === 'MEDICA' && c.estado !== 'CANCELADA');
 
     // Respaldo: incluir pacientes de Sala de Espera (Área Médica) si aún no tienen cita creada
     const existingKeys = new Set(baseCitas.map(c => `${(c.paciente || '').toLowerCase()}|${c.fecha}`));
@@ -300,6 +300,20 @@ export class PanelMedicoAgendaComponent {
     c.estado = 'EN_ATENCION';
     this.counterState.syncActualizarCita(c.id, { estado: 'EN_ATENCION' });
     this.onAtenderPaciente.emit(c);
+  }
+
+  finalizarCita(c: CitaAgendaCounter): void {
+    c.estado = 'FINALIZADA';
+    this.counterState.syncActualizarCita(c.id, { estado: 'FINALIZADA' });
+    const salaMatch = this.counterState.salaEspera.find(
+      s => (s.paciente || '').trim().toLowerCase() === (c.paciente || '').trim().toLowerCase() &&
+           s.estado !== 'Cancelado'
+    );
+    if (salaMatch) {
+      salaMatch.estado = 'Atendido';
+      this.counterState.syncActualizarSalaEspera(salaMatch.id, 'Atendido', salaMatch.notas);
+    }
+    this.onNotificar.emit(`${c.paciente} finalizado y listo para cobro en Counter.`);
   }
 
   marcarLlegada(c: CitaAgendaCounter): void {

@@ -571,9 +571,25 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
   cerrarAtencion(): void {
     if (!this.atencionActual) return;
     this.atencionActual.estado = 'CERRADA';
-    this.atencionActual.fin = '12/11/2026 ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.atencionActual.fin = new Date().toLocaleDateString('es-PE') + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     this.counterState.syncGuardarAtencionMedica(this.atencionActual);
-    this.onNotificar.emit(`Atención Médica de ${this.atencionActual.paciente} finalizada y cerrada en HCE.`);
+
+    const nombrePac = (this.atencionActual.paciente || '').trim().toLowerCase();
+    const citaMatch = this.counterState.citas.find(
+      c => c.tipo === 'MEDICA' && c.estado !== 'CANCELADA' && (c.paciente || '').trim().toLowerCase() === nombrePac
+    );
+    if (citaMatch) {
+      citaMatch.estado = 'FINALIZADA';
+      this.counterState.syncActualizarCita(citaMatch.id, { estado: 'FINALIZADA' });
+    }
+    const salaMatch = this.counterState.salaEspera.find(
+      s => s.estado !== 'Cancelado' && (s.paciente || '').trim().toLowerCase() === nombrePac
+    );
+    if (salaMatch) {
+      salaMatch.estado = 'Atendido';
+      this.counterState.syncActualizarSalaEspera(salaMatch.id, 'Atendido', salaMatch.notas);
+    }
+    this.onNotificar.emit(`Atención de ${this.atencionActual.paciente} finalizada y enviada para cobro en Counter.`);
   }
 
   reabrirAtencion(): void {

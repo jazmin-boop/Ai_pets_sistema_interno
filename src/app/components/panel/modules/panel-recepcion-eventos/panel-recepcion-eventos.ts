@@ -161,6 +161,7 @@ export class PanelRecepcionEventosComponent implements OnInit {
   // ========================================================
   get eventosFiltradosCalendario(): CitaAgendaCounter[] {
     return this.counterState.citas.filter(c => {
+      if (c.estado === 'CANCELADA') return false;
       if (this.filtroUsuarioAsignado && c.responsable !== this.filtroUsuarioAsignado) return false;
       if (this.filtroTipoEvento && c.tipo !== this.filtroTipoEvento) return false;
       if (this.filtroEstadoEvento && c.estado !== this.filtroEstadoEvento) return false;

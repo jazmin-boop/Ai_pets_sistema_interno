@@ -652,7 +652,7 @@
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div>
-              <span class="text-[11px] font-bold text-slate-400 uppercase block mb-0.5">Anamnesis</span>
+              <span class="text-[11px] font-bold text-slate-400 uppercase block mb-0.5">Motivo de consulta</span>
               <p class="text-slate-700 leading-relaxed">{{ h.anamnesis }}</p>
             </div>
             <div>
@@ -726,7 +726,7 @@
         <div class="flex items-center justify-between">
           <h4 class="font-extrabold text-slate-900 flex items-center gap-2">
             <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-            <span>Anamnesis y descripción del caso</span>
+            <span>Motivo de consulta</span>
           </h4>
           <button type="button" (click)="seccionesConsulta.anamnesis = !seccionesConsulta.anamnesis" class="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" [attr.d]="seccionesConsulta.anamnesis ? 'M5 15l7-7 7 7' : 'M19 9l-7 7-7-7'" /></svg>
@@ -734,7 +734,7 @@
         </div>
         <div *ngIf="seccionesConsulta.anamnesis" class="space-y-2.5">
           <textarea [(ngModel)]="consultaForm.anamnesis" rows="3" placeholder="Describe los síntomas, antecedentes y motivo de consulta..." class="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-[#0F9EDA] text-slate-700"></textarea>
-          <button type="button" (click)="showModalAnamnesisDetallada = true" class="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer">+ Anamnesis detallada</button>
+          <button type="button" (click)="showModalAnamnesisDetallada = true" class="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer">+ Motivo detallado</button>
         </div>
       </div>
 
@@ -743,7 +743,7 @@
         <div class="flex items-center justify-between">
           <h4 class="font-extrabold text-slate-900 flex items-center gap-2">
             <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
-            <span>Constantes fisiológicas</span>
+            <span>Triaje</span>
           </h4>
           <button type="button" (click)="seccionesConsulta.constantes = !seccionesConsulta.constantes" class="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" [attr.d]="seccionesConsulta.constantes ? 'M5 15l7-7 7 7' : 'M19 9l-7 7-7-7'" /></svg>
@@ -1363,7 +1363,7 @@
          class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
       <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-5 text-xs">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-          <h3 class="font-extrabold text-slate-900 text-base">Anamnesis detallada</h3>
+          <h3 class="font-extrabold text-slate-900 text-base">Motivo de consulta detallado</h3>
           <button type="button" (click)="showModalAnamnesisDetallada = false" class="w-8 h-8 rounded-xl border border-slate-200 text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>
         </div>
 
