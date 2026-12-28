@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, HostListener } from '@angular/core';
+import { Component, Input, Output, EventEmitter, HostListener, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CounterStateService } from '../../../../services/counter-state.service';
@@ -10,7 +10,7 @@ import { CitaAgendaCounter, PacienteSalaEspera } from '../../../../models/counte
   imports: [CommonModule, FormsModule],
   templateUrl: './panel-medico-agenda.html'
 })
-export class PanelMedicoAgendaComponent {
+export class PanelMedicoAgendaComponent implements OnDestroy {
   @Input() subTab: 'hoy' | 'programadas' = 'hoy';
   @Output() onAtenderPaciente = new EventEmitter<CitaAgendaCounter>();
   @Output() onNotificar = new EventEmitter<string>();
@@ -58,9 +58,64 @@ export class PanelMedicoAgendaComponent {
   menuOpcionesCitaId: number | null = null;
   citaDetalleSala: CitaAgendaCounter | null = null;
   salaRegistroDetalle: PacienteSalaEspera | null = null;
+  private finalizadasOcultasIds = new Set<number>();
+  private finalizadasTsMap = new Map<number, number>();
+  private autoHideTimer: any = null;
 
   constructor(public counterState: CounterStateService) {
     this.inicializarCarruselMesActual();
+    this.cargarEstadoFinalizadas();
+    this.autoHideTimer = setInterval(() => this.limpiarFinalizadasExpiradas(), 15000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.autoHideTimer) clearInterval(this.autoHideTimer);
+  }
+
+  private cargarEstadoFinalizadas(): void {
+    try {
+      const rawOcultas = localStorage.getItem('aipets_medico_ocultas_ids');
+      if (rawOcultas) JSON.parse(rawOcultas).forEach((id: number) => this.finalizadasOcultasIds.add(id));
+      const rawTs = localStorage.getItem('aipets_medico_finalizadas_ts');
+      if (rawTs) {
+        const obj = JSON.parse(rawTs);
+        Object.keys(obj).forEach(k => this.finalizadasTsMap.set(Number(k), Number(obj[k])));
+      }
+    } catch {}
+  }
+
+  private guardarEstadoFinalizadas(): void {
+    try {
+      localStorage.setItem('aipets_medico_ocultas_ids', JSON.stringify(Array.from(this.finalizadasOcultasIds)));
+      const obj: Record<string, number> = {};
+      this.finalizadasTsMap.forEach((v, k) => { obj[String(k)] = v; });
+      localStorage.setItem('aipets_medico_finalizadas_ts', JSON.stringify(obj));
+    } catch {}
+  }
+
+  private limpiarFinalizadasExpiradas(): void {
+    const ahora = Date.now();
+    let changed = false;
+    for (const c of this.counterState.citas) {
+      if (c.tipo === 'MEDICA' && c.estado === 'FINALIZADA') {
+        if (!this.finalizadasTsMap.has(c.id)) {
+          this.finalizadasTsMap.set(c.id, ahora);
+          changed = true;
+        } else if (ahora - (this.finalizadasTsMap.get(c.id) || ahora) >= 4 * 60 * 1000) {
+          if (!this.finalizadasOcultasIds.has(c.id)) {
+            this.finalizadasOcultasIds.add(c.id);
+            changed = true;
+          }
+        }
+      }
+    }
+    if (changed) this.guardarEstadoFinalizadas();
+  }
+
+  cerrarDeVistaMedico(c: CitaAgendaCounter): void {
+    this.finalizadasOcultasIds.add(c.id);
+    this.guardarEstadoFinalizadas();
+    this.onNotificar.emit(`${c.paciente} cerrado de la vista médica (sigue en Counter para cobro).`);
   }
 
   private inicializarCarruselMesActual(): void {
@@ -150,7 +205,11 @@ export class PanelMedicoAgendaComponent {
   }
 
   getCitasPorEstadoProgramadas(estado: 'PROGRAMADA' | 'LLEGO' | 'EN_ATENCION' | 'FINALIZADA'): CitaAgendaCounter[] {
+    if (estado === 'FINALIZADA') {
+      this.limpiarFinalizadasExpiradas();
+    }
     return this.citasMedicas.filter(c => {
+      if (estado === 'FINALIZADA' && this.finalizadasOcultasIds.has(c.id)) return false;
       const matchEstado = c.estado === estado;
       const matchFecha = !this.selectedFechaISO || this.selectedFechaISO === this.hoyISO || c.fecha === this.selectedFechaISO;
       return matchEstado && matchFecha;

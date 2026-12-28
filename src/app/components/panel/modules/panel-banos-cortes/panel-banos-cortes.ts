@@ -81,19 +81,74 @@ export class PanelBanosCortesComponent implements OnDestroy {
     { dia: 'Dom', num: '16', activo: false }
   ];
 
-  constructor(public counterState: CounterStateService) {
-    this.inicializarCarruselMesActual();
-    this.inicializarCronometros();
-  }
-
   tinaInicioTimestamps: Record<number, number> = {};
   cronometroDisplay: Record<number, string> = {};
   private cronometroTimer: any = null;
+  private groomingOcultasIds = new Set<number>();
+  private groomingListoTsMap = new Map<number, number>();
+  private groomingAutoHideTimer: any = null;
+
+  constructor(public counterState: CounterStateService) {
+    this.inicializarCarruselMesActual();
+    this.inicializarCronometros();
+    this.cargarEstadoGroomingOcultas();
+    this.groomingAutoHideTimer = setInterval(() => this.limpiarGroomingExpiradas(), 15000);
+  }
 
   ngOnDestroy(): void {
     if (this.cronometroTimer) {
       clearInterval(this.cronometroTimer);
     }
+    if (this.groomingAutoHideTimer) {
+      clearInterval(this.groomingAutoHideTimer);
+    }
+  }
+
+  private cargarEstadoGroomingOcultas(): void {
+    try {
+      const rawOcultas = localStorage.getItem('aipets_grooming_ocultas_ids');
+      if (rawOcultas) JSON.parse(rawOcultas).forEach((id: number) => this.groomingOcultasIds.add(id));
+      const rawTs = localStorage.getItem('aipets_grooming_listo_ts');
+      if (rawTs) {
+        const obj = JSON.parse(rawTs);
+        Object.keys(obj).forEach(k => this.groomingListoTsMap.set(Number(k), Number(obj[k])));
+      }
+    } catch {}
+  }
+
+  private guardarEstadoGroomingOcultas(): void {
+    try {
+      localStorage.setItem('aipets_grooming_ocultas_ids', JSON.stringify(Array.from(this.groomingOcultasIds)));
+      const obj: Record<string, number> = {};
+      this.groomingListoTsMap.forEach((v, k) => { obj[String(k)] = v; });
+      localStorage.setItem('aipets_grooming_listo_ts', JSON.stringify(obj));
+    } catch {}
+  }
+
+  private limpiarGroomingExpiradas(): void {
+    if (this.canDeliver) return; // En Counter permanece visible hasta pagar/cancelar
+    const ahora = Date.now();
+    let changed = false;
+    for (const f of this.counterState.fichasGrooming) {
+      if (f.estado === 'LISTO_ENTREGA' || f.estado === 'ENTREGADO') {
+        if (!this.groomingListoTsMap.has(f.id_ficha)) {
+          this.groomingListoTsMap.set(f.id_ficha, ahora);
+          changed = true;
+        } else if (ahora - (this.groomingListoTsMap.get(f.id_ficha) || ahora) >= 4 * 60 * 1000) {
+          if (!this.groomingOcultasIds.has(f.id_ficha)) {
+            this.groomingOcultasIds.add(f.id_ficha);
+            changed = true;
+          }
+        }
+      }
+    }
+    if (changed) this.guardarEstadoGroomingOcultas();
+  }
+
+  cerrarDeVistaGrooming(f: FichaGrooming): void {
+    this.groomingOcultasIds.add(f.id_ficha);
+    this.guardarEstadoGroomingOcultas();
+    this.onNotificar.emit(`${f.paciente} cerrado de la vista de grooming (permanece en Counter hasta su cobro).`);
   }
 
   private inicializarCronometros(): void {
@@ -273,10 +328,16 @@ export class PanelBanosCortesComponent implements OnDestroy {
   }
 
   get fichasFiltradas(): FichaGrooming[] {
+    if (!this.canDeliver) {
+      this.limpiarGroomingExpiradas();
+    }
     const q = this.searchQuery.toLowerCase().trim();
     const est = this.filtroEstado;
 
     return this.counterState.fichasGrooming.filter(f => {
+      if (!this.canDeliver && (f.estado === 'LISTO_ENTREGA' || f.estado === 'ENTREGADO') && this.groomingOcultasIds.has(f.id_ficha)) {
+        return false;
+      }
       const esCorte = (f.especificacion_corte || '').toUpperCase().includes('CORTE');
       const matchSubTab = this.subTab === 'programadas' ? true : (this.subTab === 'banos_cortes' ? esCorte : !esCorte);
       const fechaFicha = (f as any).fechaISO || this.hoyISO;
@@ -335,7 +396,19 @@ export class PanelBanosCortesComponent implements OnDestroy {
     f.estado = 'LISTO_ENTREGA';
     f.estacion = 'Listo para Entrega';
     f.hora_fin = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.groomingListoTsMap.set(f.id_ficha, Date.now());
+    this.guardarEstadoGroomingOcultas();
     this.counterState.syncActualizarFichaGrooming(f.id_ficha, { estado: f.estado, estacion: f.estacion });
+
+    const salaMatch = this.counterState.salaEspera.find(
+      s => (s.paciente || '').trim().toLowerCase() === (f.paciente || '').trim().toLowerCase() &&
+           s.estado !== 'Cancelado'
+    );
+    if (salaMatch) {
+      salaMatch.estado = 'Atendido';
+      this.counterState.syncActualizarSalaEspera(salaMatch.id, 'Atendido', salaMatch.notas);
+    }
+
     this.onNotificar.emit(`¡${f.paciente} está LISTO para entrega! (${f.hora_fin})`);
   }
 

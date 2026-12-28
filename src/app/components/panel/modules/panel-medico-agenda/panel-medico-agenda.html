@@ -367,9 +367,12 @@
                 </span>
                 <span class="text-[11px] font-medium text-slate-600 truncate">{{ c.tutor }}</span>
               </div>
-              <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-[#12a150] border border-emerald-200 text-[10px] font-bold shrink-0">
-                Para cobro
-              </span>
+              <button
+                type="button"
+                (click)="$event.stopPropagation(); cerrarDeVistaMedico(c)"
+                class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[10px] font-bold shrink-0 cursor-pointer transition">
+                Cerrar
+              </button>
             </div>
           </div>
 
