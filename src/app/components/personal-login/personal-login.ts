@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, QueryList, ViewChildren, ElementRef } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -15,7 +15,7 @@ const STAFF_ROLES = ['admin', 'counter', 'vendedor', 'medico', 'grooming', 'chof
   styleUrl: './personal-login.css',
 })
 export class PersonalLoginPanel implements OnInit, OnDestroy {
-  step: 'login' | 'otp' = 'login';
+  step: 'email' | 'password' | 'otp' = 'email';
 
   email = '';
   password = '';
@@ -23,7 +23,7 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
   showPassword = false;
 
   pendingVendorUser: UserSession | null = null;
-  otpDigits: string[] = ['', '', '', '', '', ''];
+  otpCode = '';
   otpTimeLeftSeconds = 300;
   otpAttempts = 0;
 
@@ -33,9 +33,6 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
   returnUrl = '/panel';
 
   private otpTimerInterval: any = null;
-  private enviandoOtp = false;
-
-  @ViewChildren('otpInput') otpInputs!: QueryList<ElementRef<HTMLInputElement>>;
 
   constructor(
     private supabaseAuth: SupabaseAuthService,
@@ -43,26 +40,12 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     private route: ActivatedRoute
   ) {}
 
-  get requiresOtp(): boolean {
-    return this.email.trim().toLowerCase() === OTP_REQUIRED_EMAIL;
-  }
-
   async ngOnInit(): Promise<void> {
     this.returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/panel';
 
     const otpStatus = localStorage.getItem('aipets_otp_verified');
     const isAuthorized = await this.supabaseAuth.isCounterOrAdmin();
     const currentUser = this.supabaseAuth.getCurrentUser();
-
-    if (
-      isAuthorized &&
-      currentUser &&
-      otpStatus === 'pending' &&
-      currentUser.email.toLowerCase() === OTP_REQUIRED_EMAIL
-    ) {
-      this.iniciarFlujoOtpPersonal(currentUser);
-      return;
-    }
 
     if (isAuthorized && currentUser && otpStatus !== 'pending') {
       localStorage.setItem('aipets_otp_verified', 'true');
@@ -74,7 +57,8 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     this.detenerTemporizadorOtp();
   }
 
-  async submit(): Promise<void> {
+  // Paso 1: solo correo -> mostrar campo de contraseña
+  continuarConCorreo(): void {
     this.errorMessage = null;
     this.successMessage = null;
 
@@ -84,34 +68,35 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
       return;
     }
 
-    // Solo jazminsoledad444@gmail.com activa el flujo OTP de 6 dígitos
-    if (cleanEmail === OTP_REQUIRED_EMAIL) {
-      this.isLoading = true;
-      try {
-        await this.supabaseAuth.sendOtp(cleanEmail, false);
-        this.pendingVendorUser = {
-          uid: '',
-          name: cleanEmail.split('@')[0],
-          email: cleanEmail,
-          rol: 'counter',
-          realRol: 'counter'
-        };
-        this.otpDigits = ['', '', '', '', '', ''];
-        this.otpAttempts = 0;
-        this.otpTimeLeftSeconds = 300;
-        this.step = 'otp';
-        localStorage.setItem('aipets_otp_verified', 'pending');
-        this.iniciarTemporizadorOtp();
-        this.successMessage = `Enviamos un código de 6 dígitos a ${cleanEmail}. Revisa tu bandeja de entrada o spam.`;
-      } catch (e: any) {
-        this.errorMessage = this.traducirErrorSupabase(e);
-      } finally {
-        this.isLoading = false;
-      }
+    this.email = cleanEmail;
+    this.password = '';
+    this.step = 'password';
+
+    setTimeout(() => {
+      const passEl = document.getElementById('personal-password-input') as HTMLInputElement | null;
+      passEl?.focus();
+    }, 50);
+  }
+
+  volverACorreo(): void {
+    this.errorMessage = null;
+    this.successMessage = null;
+    this.password = '';
+    this.step = 'email';
+  }
+
+  // Paso 2: validar contraseña con Supabase Auth
+  async submitPassword(): Promise<void> {
+    this.errorMessage = null;
+    this.successMessage = null;
+
+    const cleanEmail = this.email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      this.step = 'email';
+      this.errorMessage = 'Por favor ingresa un correo corporativo válido.';
       return;
     }
 
-    // Todos los demás roles ingresan directo con correo + contraseña (sin OTP)
     if (!this.password) {
       this.errorMessage = 'Por favor ingresa tu contraseña.';
       return;
@@ -126,12 +111,43 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
         return;
       }
 
+      // Solo jazminsoledad444@gmail.com solicita código OTP después de su contraseña
+      if (cleanEmail === OTP_REQUIRED_EMAIL) {
+        this.pendingVendorUser = user;
+        this.otpCode = '';
+        this.otpAttempts = 0;
+        this.otpTimeLeftSeconds = 300;
+        this.step = 'otp';
+        localStorage.setItem('aipets_otp_verified', 'pending');
+
+        try {
+          await this.supabaseAuth.sendOtp(cleanEmail, false);
+          this.iniciarTemporizadorOtp();
+          this.successMessage = `Enviamos un código de 6 dígitos a ${cleanEmail}. Revisa tu correo (o spam).`;
+        } catch (otpErr: any) {
+          const msg = (otpErr?.message || '').toLowerCase();
+          if (msg.includes('after') || msg.includes('seconds') || msg.includes('rate limit')) {
+            this.iniciarTemporizadorOtp();
+            this.successMessage = `Ingresa el código de 6 dígitos que ya fue enviado a ${cleanEmail}.`;
+          } else {
+            this.errorMessage = this.traducirErrorSupabase(otpErr);
+          }
+        }
+
+        setTimeout(() => {
+          const otpEl = document.getElementById('personal-otp-code') as HTMLInputElement | null;
+          otpEl?.focus();
+        }, 50);
+        return;
+      }
+
+      // Todos los demás correos/roles pasan directo al panel sin OTP
       localStorage.setItem('aipets_otp_verified', 'true');
       await this.supabaseAuth.registrarSesionPersonal(user);
       this.successMessage = `Bienvenido(a), ${user.name}. Ingresando al Sistema Interno...`;
       setTimeout(() => {
         this.router.navigate([this.returnUrl || '/panel']);
-      }, 300);
+      }, 250);
     } catch (e: any) {
       this.errorMessage = this.traducirErrorSupabase(e);
     } finally {
@@ -139,39 +155,15 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     }
   }
 
-  private async iniciarFlujoOtpPersonal(user: UserSession): Promise<void> {
-    if (this.enviandoOtp) return;
-    this.enviandoOtp = true;
-
-    this.pendingVendorUser = user;
-    this.otpDigits = ['', '', '', '', '', ''];
-    this.otpAttempts = 0;
-    this.otpTimeLeftSeconds = 300;
-    this.step = 'otp';
-    this.errorMessage = null;
-    localStorage.setItem('aipets_otp_verified', 'pending');
-
-    try {
-      this.isLoading = true;
-      await this.supabaseAuth.sendOtp(user.email, false);
-      this.iniciarTemporizadorOtp();
-      this.successMessage = `Se envió un código de seguridad de 6 dígitos a ${user.email}. Revisa tu bandeja de entrada o spam.`;
-    } catch (e: any) {
-      const msg = (e?.message || '').toLowerCase();
-      if (msg.includes('after') || msg.includes('seconds') || msg.includes('rate limit')) {
-        this.iniciarTemporizadorOtp();
-        this.successMessage = `Ingresa el código de 6 dígitos que fue enviado a ${user.email}.`;
-      } else {
-        this.errorMessage = this.traducirErrorSupabase(e);
-      }
-    } finally {
-      this.isLoading = false;
-      this.enviandoOtp = false;
-    }
+  onOtpCodeInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const clean = input.value.replace(/\D/g, '').slice(0, 6);
+    this.otpCode = clean;
+    input.value = clean;
   }
 
   async reenviarCodigoOtp(): Promise<void> {
-    const targetEmail = this.pendingVendorUser?.email || this.email.trim();
+    const targetEmail = this.pendingVendorUser?.email || this.email.trim().toLowerCase();
     if (!targetEmail) return;
 
     this.errorMessage = null;
@@ -180,11 +172,11 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
 
     try {
       await this.supabaseAuth.sendOtp(targetEmail, false);
-      this.otpDigits = ['', '', '', '', '', ''];
+      this.otpCode = '';
       this.otpTimeLeftSeconds = 300;
       this.otpAttempts = 0;
       this.iniciarTemporizadorOtp();
-      this.successMessage = `Se reenvió un nuevo código de 6 dígitos a ${targetEmail}.`;
+      this.successMessage = `Se envió un nuevo código de 6 dígitos a ${targetEmail}.`;
     } catch (e: any) {
       this.errorMessage = this.traducirErrorSupabase(e);
     } finally {
@@ -216,67 +208,7 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     return `${min}:${sec < 10 ? '0' : ''}${sec}`;
   }
 
-  trackByIndex(index: number): number {
-    return index;
-  }
-
-  onOtpDigitInput(index: number, event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const val = input.value.replace(/\D/g, '');
-
-    if (val.length > 1) {
-      const chars = val.slice(0, 6).split('');
-      const inputs = this.otpInputs?.toArray() || [];
-      chars.forEach((ch, offset) => {
-        const targetIdx = index + offset;
-        if (targetIdx < 6) {
-          this.otpDigits[targetIdx] = ch;
-          if (inputs[targetIdx]) {
-            inputs[targetIdx].nativeElement.value = ch;
-          }
-        }
-      });
-      const focusIdx = Math.min(index + chars.length, 5);
-      inputs[focusIdx]?.nativeElement.focus();
-      return;
-    }
-
-    this.otpDigits[index] = val ? val.slice(-1) : '';
-    input.value = this.otpDigits[index];
-
-    if (val && index < 5) {
-      const nextInput = document.getElementById(`personal-otp-${index + 1}`) as HTMLInputElement | null;
-      nextInput?.focus();
-      nextInput?.select();
-    }
-  }
-
-  onOtpKeyDown(index: number, event: KeyboardEvent): void {
-    if (event.key === 'Backspace' && !this.otpDigits[index] && index > 0) {
-      const prevInput = document.getElementById(`personal-otp-${index - 1}`) as HTMLInputElement | null;
-      prevInput?.focus();
-      prevInput?.select();
-    }
-  }
-
-  onOtpPaste(event: ClipboardEvent): void {
-    event.preventDefault();
-    const pasted = event.clipboardData?.getData('text')?.replace(/\D/g, '').slice(0, 6) || '';
-    if (!pasted) return;
-    const inputs = this.otpInputs?.toArray() || [];
-    for (let i = 0; i < 6; i++) {
-      this.otpDigits[i] = pasted[i] || '';
-      if (inputs[i]) {
-        inputs[i].nativeElement.value = this.otpDigits[i];
-      }
-    }
-    const lastFilled = Math.min(pasted.length, 6) - 1;
-    if (lastFilled >= 0) {
-      const targetInput = document.getElementById(`personal-otp-${Math.min(lastFilled + 1, 5)}`) as HTMLInputElement | null;
-      targetInput?.focus();
-    }
-  }
-
+  // Paso 3: verificar el código OTP de 6 dígitos (solo jazminsoledad444@gmail.com)
   async verificarCodigoOtp(): Promise<void> {
     this.errorMessage = null;
     this.successMessage = null;
@@ -286,27 +218,23 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
       return;
     }
 
-    // Sincronizar con el valor real del DOM por si hubo autofill o pegado rápido
-    if (this.otpInputs && this.otpInputs.length === 6) {
-      this.otpDigits = this.otpInputs.toArray().map(
-        (ref, idx) => ref.nativeElement.value.replace(/\D/g, '').slice(-1) || this.otpDigits[idx] || ''
-      );
-    }
+    const domEl = document.getElementById('personal-otp-code') as HTMLInputElement | null;
+    const rawCode = (domEl?.value || this.otpCode || '').replace(/\D/g, '').trim();
+    this.otpCode = rawCode;
 
-    const enteredCode = this.otpDigits.join('').trim();
-    if (enteredCode.length < 6) {
+    if (rawCode.length !== 6) {
       this.errorMessage = 'Por favor ingresa los 6 dígitos del código de verificación.';
       return;
     }
 
-    const targetEmail = this.pendingVendorUser?.email || this.email.trim();
+    const targetEmail = (this.pendingVendorUser?.email || this.email).trim().toLowerCase();
     this.isLoading = true;
 
     try {
-      const verifiedUser = await this.supabaseAuth.verifyOtp(targetEmail, enteredCode);
+      const verifiedUser = await this.supabaseAuth.verifyOtp(targetEmail, rawCode);
       if (!STAFF_ROLES.includes(verifiedUser.realRol)) {
         await this.supabaseAuth.logout();
-        this.step = 'login';
+        this.step = 'email';
         this.errorMessage = 'Tu cuenta aún no tiene rol de personal interno asignado.';
         return;
       }
@@ -317,12 +245,12 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
 
       setTimeout(() => {
         this.router.navigate([this.returnUrl || '/panel']);
-      }, 450);
+      }, 300);
     } catch (e: any) {
       this.otpAttempts++;
       this.errorMessage =
         this.otpAttempts >= 3
-          ? 'Has superado los 3 intentos permitidos. Solicita un nuevo código haciendo clic en Reenviar.'
+          ? 'Has superado los 3 intentos permitidos. Haz clic en "Reenviar código".'
           : `${this.traducirErrorSupabase(e)} (Intento ${this.otpAttempts} de 3).`;
     } finally {
       this.isLoading = false;
@@ -333,9 +261,11 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
     this.detenerTemporizadorOtp();
     localStorage.removeItem('aipets_otp_verified');
     this.pendingVendorUser = null;
+    this.otpCode = '';
+    this.password = '';
     this.errorMessage = null;
     this.successMessage = null;
-    this.step = 'login';
+    this.step = 'email';
     await this.supabaseAuth.logout();
   }
 
@@ -348,7 +278,7 @@ export class PersonalLoginPanel implements OnInit, OnDestroy {
       return 'Por favor confirma tu correo electrónico antes de ingresar.';
     }
     if (raw.includes('token has expired') || raw.includes('otp_expired')) {
-      return 'El código OTP ha expirado o es incorrecto.';
+      return 'El código OTP ha expirado o es incorrecto. Solicita uno nuevo.';
     }
     if (raw.includes('rate limit') || raw.includes('after')) {
       return 'Por seguridad, espera unos segundos antes de solicitar otro código.';

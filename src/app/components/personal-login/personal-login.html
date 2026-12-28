@@ -22,9 +22,8 @@
     </div>
   </header>
 
-  <!-- Contenedor principal con fondo celeste del logo e imagen cubriendo todo el fondo suavizada -->
+  <!-- Contenedor principal -->
   <main class="relative z-10 flex-1 w-full bg-gradient-to-br from-[#eaf7fd] via-[#d2effb] to-[#a9e0f8] flex items-center overflow-hidden">
-    <!-- Imagen cubriendo todo el fondo suavizada y fusionada con el celeste -->
     <img
       src="login_pets_bg.jpg"
       alt=""
@@ -32,13 +31,12 @@
       class="absolute inset-0 w-full h-full object-cover object-top opacity-80 mix-blend-multiply blur-[1px] scale-[1.01] pointer-events-none">
     <div class="absolute inset-0 bg-gradient-to-r from-[#eaf7fd]/55 via-[#d2effb]/20 to-transparent pointer-events-none"></div>
 
-    <!-- Contenedor con margen cómodo para no pegar la tarjeta al extremo -->
     <div class="relative z-10 w-full max-w-6xl mx-auto px-6 sm:px-12 lg:pl-20 py-10 flex items-center justify-center lg:justify-start">
 
       <div class="w-full max-w-[430px] bg-white/95 backdrop-blur-xl rounded-[28px] shadow-[0_25px_70px_-15px_rgba(15,158,218,0.22)] border border-white p-7 sm:p-8">
 
-        <!-- Badge superior + Logo grande centrado -->
-        <div *ngIf="step === 'login'" class="flex justify-end mb-2">
+        <!-- Badge superior + Logo centrado -->
+        <div *ngIf="step !== 'otp'" class="flex justify-end mb-2">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 border border-sky-100 text-[#0F9EDA] text-[10px] font-bold uppercase tracking-wider geom-bold">
             <i class="fa-solid fa-user-shield text-[10px]"></i>
             Personal
@@ -52,7 +50,7 @@
         <!-- Título principal -->
         <div class="mb-5 text-center">
           <h1 class="text-2xl sm:text-[28px] font-extrabold text-slate-900 geom-bold tracking-tight leading-tight">
-            {{ step === 'login' ? 'Portal Personal' : 'Código OTP' }}
+            {{ step === 'otp' ? 'Código OTP' : 'Portal Personal' }}
           </h1>
           <p *ngIf="step === 'otp'" class="text-xs text-slate-500 geom-regular mt-1">
             Ingresa el código de 6 dígitos enviado a <span class="font-semibold text-slate-700">{{ pendingVendorUser?.email || email }}</span>
@@ -71,10 +69,9 @@
         </div>
 
         <!-- ============================================== -->
-        <!-- PASO 1: LOGIN DEL PERSONAL (SISTEMA INTERNO)   -->
+        <!-- PASO 1: SOLO CORREO CORPORATIVO                -->
         <!-- ============================================== -->
-        <form *ngIf="step === 'login'" (ngSubmit)="submit()" class="space-y-4">
-
+        <form *ngIf="step === 'email'" (ngSubmit)="continuarConCorreo()" class="space-y-4">
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 mb-1.5 geom-regular">
               Correo corporativo
@@ -84,22 +81,51 @@
               [(ngModel)]="email"
               name="email"
               placeholder="Ej: usuario@aipets.pe"
+              autocomplete="username"
               required
-              class="w-full bg-slate-50 hover:bg-white focus:bg-white text-slate-800 border border-slate-200 focus:border-[#0F9EDA] rounded-xl py-2.5 px-3.5 text-sm font-medium geom-regular outline-none focus:ring-3 focus:ring-[#0F9EDA]/15 transition">
+              class="w-full bg-slate-50 hover:bg-white focus:bg-white text-slate-800 border border-slate-200 focus:border-[#0F9EDA] rounded-xl py-3 px-3.5 text-sm font-medium geom-regular outline-none focus:ring-3 focus:ring-[#0F9EDA]/15 transition">
           </div>
 
-          <div *ngIf="!requiresOtp">
+          <button
+            type="submit"
+            class="w-full bg-[#0F9EDA] hover:bg-[#0D8CC1] active:scale-[0.99] text-white py-3 px-6 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-md shadow-sky-500/20 cursor-pointer geom-bold flex items-center justify-center gap-2">
+            <span>Ingresar</span>
+            <i class="fa-solid fa-arrow-right text-[11px]"></i>
+          </button>
+
+          <p class="text-[11px] text-slate-400 text-center geom-regular pt-1">
+            Autenticación protegida por <strong class="text-slate-600">Supabase Auth</strong>
+          </p>
+        </form>
+
+        <!-- ============================================== -->
+        <!-- PASO 2: CONTRASEÑA                             -->
+        <!-- ============================================== -->
+        <form *ngIf="step === 'password'" (ngSubmit)="submitPassword()" class="space-y-4">
+          <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <span class="text-xs font-semibold text-slate-700 truncate geom-regular">{{ email }}</span>
+            <button
+              type="button"
+              (click)="volverACorreo()"
+              class="text-[11px] font-bold text-[#0F9EDA] hover:text-[#0D8CC1] shrink-0 cursor-pointer geom-bold">
+              Cambiar
+            </button>
+          </div>
+
+          <div>
             <label class="block text-[11px] font-semibold text-slate-500 mb-1.5 geom-regular">
               Contraseña
             </label>
             <div class="relative">
               <input
+                id="personal-password-input"
                 [type]="showPassword ? 'text' : 'password'"
                 [(ngModel)]="password"
                 name="password"
                 placeholder="••••••••"
+                autocomplete="current-password"
                 required
-                class="w-full bg-slate-50 hover:bg-white focus:bg-white text-slate-800 border border-slate-200 focus:border-[#0F9EDA] rounded-xl py-2.5 pl-3.5 pr-10 text-sm font-medium geom-regular outline-none focus:ring-3 focus:ring-[#0F9EDA]/15 transition">
+                class="w-full bg-slate-50 hover:bg-white focus:bg-white text-slate-800 border border-slate-200 focus:border-[#0F9EDA] rounded-xl py-3 pl-3.5 pr-10 text-sm font-medium geom-regular outline-none focus:ring-3 focus:ring-[#0F9EDA]/15 transition">
               <button
                 type="button"
                 (click)="showPassword = !showPassword"
@@ -108,11 +134,6 @@
                 <i class="fa-regular text-xs" [ngClass]="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
               </button>
             </div>
-          </div>
-
-          <div *ngIf="requiresOtp" class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-[#0F9EDA] text-xs font-medium geom-regular flex items-center gap-2">
-            <i class="fa-solid fa-shield-halved shrink-0"></i>
-            <span>Verificación por código OTP de 6 dígitos activada para esta cuenta.</span>
           </div>
 
           <div class="flex items-center justify-between pt-0.5">
@@ -131,7 +152,7 @@
             [disabled]="isLoading"
             class="w-full bg-[#0F9EDA] hover:bg-[#0D8CC1] active:scale-[0.99] disabled:opacity-70 text-white py-3 px-6 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-md shadow-sky-500/20 cursor-pointer geom-bold flex items-center justify-center gap-2">
             <i *ngIf="isLoading" class="fa-solid fa-circle-notch fa-spin text-xs"></i>
-            <span>{{ isLoading ? 'Validando...' : (requiresOtp ? 'Enviar Código OTP' : 'Iniciar Sesión') }}</span>
+            <span>{{ isLoading ? 'Validando...' : 'Iniciar Sesión' }}</span>
             <i *ngIf="!isLoading" class="fa-solid fa-arrow-right text-[11px]"></i>
           </button>
 
@@ -141,28 +162,24 @@
         </form>
 
         <!-- ============================================== -->
-        <!-- PASO 2: VERIFICACIÓN OTP (6 DÍGITOS)           -->
+        <!-- PASO 3: VERIFICACIÓN OTP (SOLO JAZMINSOLEDAD)  -->
         <!-- ============================================== -->
-        <div *ngIf="step === 'otp'" class="space-y-4">
-
+        <form *ngIf="step === 'otp'" (ngSubmit)="verificarCodigoOtp()" class="space-y-4">
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 mb-2 geom-regular">
               Código de verificación (6 dígitos)
             </label>
-            <div class="grid grid-cols-6 gap-2">
-              <input
-                *ngFor="let digit of otpDigits; let i = index; trackBy: trackByIndex"
-                #otpInput
-                id="personal-otp-{{ i }}"
-                type="text"
-                inputmode="numeric"
-                [attr.autocomplete]="i === 0 ? 'one-time-code' : 'off'"
-                [value]="otpDigits[i]"
-                (input)="onOtpDigitInput(i, $event)"
-                (keydown)="onOtpKeyDown(i, $event)"
-                (paste)="onOtpPaste($event)"
-                class="w-full h-12 text-center text-lg font-extrabold geom-bold text-slate-800 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] focus:ring-3 focus:ring-[#0F9EDA]/15 rounded-xl outline-none transition">
-            </div>
+            <input
+              id="personal-otp-code"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              placeholder="000000"
+              [ngModel]="otpCode"
+              (input)="onOtpCodeInput($event)"
+              name="otpCode"
+              class="w-full h-14 text-center text-2xl font-extrabold tracking-[0.45em] geom-bold text-slate-800 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#0F9EDA] focus:ring-3 focus:ring-[#0F9EDA]/15 rounded-xl outline-none transition">
           </div>
 
           <div class="flex items-center justify-between text-xs pt-0.5">
@@ -179,8 +196,7 @@
           </div>
 
           <button
-            type="button"
-            (click)="verificarCodigoOtp()"
+            type="submit"
             [disabled]="isLoading"
             class="w-full bg-[#0F9EDA] hover:bg-[#0D8CC1] active:scale-[0.99] disabled:opacity-70 text-white py-3 px-6 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-md shadow-sky-500/20 cursor-pointer geom-bold flex items-center justify-center gap-2">
             <i *ngIf="isLoading" class="fa-solid fa-circle-notch fa-spin text-xs"></i>
@@ -194,13 +210,13 @@
             <i class="fa-solid fa-arrow-left text-[11px]"></i>
             <span>Volver al login de personal</span>
           </button>
-        </div>
+        </form>
 
       </div>
     </div>
   </main>
 
-  <!-- Pie de página de Producción (Derechos de Autor y Uso Interno) -->
+  <!-- Pie de página de Producción -->
   <footer class="relative z-20 w-full bg-white/90 backdrop-blur-md border-t border-slate-100 py-3 px-4 sm:px-8">
     <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500 geom-regular">
       <p class="text-center sm:text-left">
