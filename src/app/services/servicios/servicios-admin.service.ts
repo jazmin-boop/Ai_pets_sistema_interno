@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { supabase } from '../supabase/supabase.config';
+import { SupabaseInternalService } from '../supabase/supabase-internal.service';
 import { ServicioVeterinario } from '../../models/servicio.model';
 
 const SERVICIOS_STORAGE_KEY = 'aipets_catalogo_servicios_v1';
@@ -212,52 +213,56 @@ export const SEED_SERVICIOS_DEFAULT: ServicioVeterinario[] = [
 export class ServiciosAdminService {
   private serviciosSubject = new BehaviorSubject<ServicioVeterinario[]>([]);
   public servicios$: Observable<ServicioVeterinario[]> = this.serviciosSubject.asObservable();
+  private internalSync = inject(SupabaseInternalService);
 
   constructor() {
     this.cargarServicios();
+    this.internalSync.onSyncNeeded$.subscribe((ent) => {
+      if (ent === 'servicios_veterinaria' || ent === 'all') {
+        this.cargarServicios();
+      }
+    });
   }
 
   /**
    * Carga los servicios desde Supabase o localStorage con respaldo de catálogo base
    */
   async cargarServicios(): Promise<ServicioVeterinario[]> {
-    let list = this.getLocales();
-
-    // Intentar leer de Supabase
     try {
       const { data, error } = await supabase
         .from('servicios_veterinaria')
         .select('*')
         .order('nombre', { ascending: true });
 
-      if (!error && data && data.length > 0) {
-        list = data.map((d: any) => ({
-          id: d.id,
-          nombre: d.nombre,
-          categoria: d.categoria,
-          precio: Number(d.precio) || 0,
-          precioTexto: d.precio_texto || (d.precio ? `S/ ${Number(d.precio).toFixed(2)}` : 'Tarifa según zona'),
-          sede: d.sede || 'Todas las Sedes',
-          duracionAprox: d.duracion_aprox || '',
-          descripcion: d.descripcion || '',
-          disponible: d.disponible !== false,
-          icono: d.icono || 'fa-solid fa-paw',
-          imagen: d.imagen || 'banner_servicios.jpg',
-          createdAt: d.created_at,
-          updatedAt: d.updated_at
-        }));
-        this.saveLocales(list);
-      }
-    } catch {}
+      if (!error && data) {
+        const list = data
+          .map((d: any) => ({
+            id: d.id,
+            nombre: d.nombre,
+            categoria: d.categoria,
+            precio: Number(d.precio) || 0,
+            precioTexto: d.precio_texto || (d.precio ? `S/ ${Number(d.precio).toFixed(2)}` : 'Tarifa según zona'),
+            sede: d.sede || 'Todas las Sedes',
+            duracionAprox: d.duracion_aprox || '',
+            descripcion: d.descripcion || '',
+            disponible: d.disponible !== false,
+            icono: d.icono || 'fa-solid fa-paw',
+            imagen: d.imagen || 'banner_servicios.jpg',
+            createdAt: d.created_at,
+            updatedAt: d.updated_at
+          }))
+          .filter(s => s && s.nombre && !esProductoFisico(s.nombre) && esCategoriaServicioValida(s.categoria));
 
-    if (list.length === 0) {
-      list = [...SEED_SERVICIOS_DEFAULT];
+        this.saveLocales(list);
+        this.serviciosSubject.next(list);
+        return list;
+      }
+    } catch (e) {
+      console.warn('Error cargando servicios desde Supabase:', e);
     }
 
-    // Filtrar estrictamente: solo servicios reales y categorías válidas (eliminar productos que se hayan colado)
+    let list = this.getLocales();
     list = list.filter(s => s && s.nombre && !esProductoFisico(s.nombre) && esCategoriaServicioValida(s.categoria));
-    this.saveLocales(list);
-
     this.serviciosSubject.next(list);
     return list;
   }
@@ -300,6 +305,7 @@ export class ServiciosAdminService {
         disponible: nuevo.disponible,
         icono: nuevo.icono
       }]);
+      this.internalSync.notifyChange('servicios_veterinaria');
     } catch {}
 
     return nuevo;
@@ -327,6 +333,7 @@ export class ServiciosAdminService {
         icono: cambios.icono,
         updated_at: new Date().toISOString()
       }).eq('id', String(id));
+      this.internalSync.notifyChange('servicios_veterinaria');
     } catch {}
   }
 
@@ -337,6 +344,7 @@ export class ServiciosAdminService {
 
     try {
       await supabase.from('servicios_veterinaria').delete().eq('id', String(id));
+      this.internalSync.notifyChange('servicios_veterinaria');
     } catch {}
   }
 

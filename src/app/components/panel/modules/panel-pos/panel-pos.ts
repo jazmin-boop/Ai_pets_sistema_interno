@@ -1,9 +1,10 @@
-import { Component, OnInit, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, Output, EventEmitter, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CounterStateService } from '../../../../services/counter-state.service';
 import { SupabaseProductsService } from '../../../../services/supabase/supabase-products.service';
 import { ServiciosAdminService } from '../../../../services/servicios/servicios-admin.service';
+import { VentasService } from '../../../../services/ventas/ventas.service';
 import { Producto } from '../../../../models/producto.model';
 import { ServicioVeterinario } from '../../../../models/servicio.model';
 import { CartItemPOS, CuentaActivaCobro, ClienteTutor, MascotaRegistro } from '../../../../models/counter-panel.models';
@@ -173,6 +174,7 @@ export class PanelPosComponent implements OnInit {
   opcionesTarjeta = ['VOUCHER', 'YAPE', 'IZY PAY', 'POS VISA', 'PLIN', 'DEPÓSITO', 'TRANSFERENCIA'];
 
   // Modal Pago POS (F10)
+  private ventasService = inject(VentasService);
   showModalCobroPOS = false;
   mostrarOpcionesTarjeta = false;
   posMetodoPago = 'EFECTIVO';
@@ -410,6 +412,7 @@ export class PanelPosComponent implements OnInit {
     this.clienteAsociado = nuevaMascota.nombre;
     this.showModalNuevaMascota = false;
     this.onNotificar.emit(`Mascota "${nuevaMascota.nombre}" registrada para ${tutorNombre}.`);
+    this.counterState.syncGuardarMascota(nuevaMascota);
   }
 
   get clientesSugeridos(): ClienteTutor[] {
@@ -482,6 +485,7 @@ export class PanelPosComponent implements OnInit {
     this.seleccionarCliente(nuevo);
     this.showModalNuevoCliente = false;
     this.onNotificar.emit(`Cliente "${nuevo.nombres} ${nuevo.apellidos}" registrado y seleccionado.`);
+    this.counterState.syncGuardarCliente(nuevo);
   }
 
   // ---------------- CATÁLOGO ----------------
@@ -503,7 +507,7 @@ export class PanelPosComponent implements OnInit {
   }
 
   get todosLosItems(): any[] {
-    return (this.products.length > 0 ? this.products : []).map((p, idx) => ({
+    const prods = (this.products || []).map((p, idx) => ({
       id: `p-${p.id}`,
       codigo: `P${String(p.id || idx + 1).padStart(5, '0')}`,
       nombre: p.nombre,
@@ -514,6 +518,20 @@ export class PanelPosComponent implements OnInit {
       stock: p.stock ?? 25,
       unidadMedida: 'NIU - UI'
     }));
+
+    const servs = (this.servicios || []).filter(s => s.disponible !== false).map((s, idx) => ({
+      id: `s-${s.id || idx}`,
+      codigo: `S${String(idx + 1).padStart(5, '0')}`,
+      nombre: s.nombre,
+      precio: Number(s.precio) || 0,
+      categoria: (s.categoria || 'CONSULTAS').toUpperCase(),
+      imagen: 'https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?w=200&auto=format&fit=crop&q=80',
+      tipo: 'servicio' as const,
+      stock: 999,
+      unidadMedida: 'ZZ - Servicio'
+    }));
+
+    return [...prods, ...servs];
   }
 
   get posItemsFiltrados(): any[] {
@@ -803,30 +821,50 @@ export class PanelPosComponent implements OnInit {
 
     const nombreCli = this.clienteSeleccionado ? this.clienteNombreDisplay : 'Cliente Mostrador';
     const docCli = this.clienteDocDisplay;
+    const hoyFecha = new Date().toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const horaAhora = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-    this.counterState.comprobantes.unshift({
+    const nuevoComp = {
       id: Date.now(),
       tipo: this.posTipoComprobante,
       serie,
       numero,
       cliente: nombreCli,
       docCliente: docCli,
-      fecha: '12/11/2026 ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      fecha: `${hoyFecha} ${horaAhora}`,
       total,
       metodoPago: metodoFinal,
-      estado: 'EMITIDO'
-    });
+      estado: 'EMITIDO' as const
+    };
+    this.counterState.comprobantes.unshift(nuevoComp);
+    this.counterState.syncGuardarComprobante(nuevoComp);
 
-    this.counterState.movimientosCaja.unshift({
-      id: Date.now(),
-      tipo: 'INGRESO',
-      canal: metodoFinal.toUpperCase().includes('EFECTIVO') ? 'EFECTIVO' : 'DIGITAL' as any,
+    const nuevoMov: any = {
+      id: Date.now() + 1,
+      tipo: 'INGRESO' as const,
+      canal: metodoFinal.toUpperCase().includes('EFECTIVO') ? 'EFECTIVO' : (metodoFinal.toUpperCase().includes('YAPE') ? 'YAPE' : (metodoFinal.toUpperCase().includes('PLIN') ? 'PLIN' : 'POS')),
       motivo: `Venta POS (${nombreCli}) - ${this.cartPOS.map(i => i.nombre).join(', ')}`,
       monto: total,
-      hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      hora: horaAhora,
       usuario: this.vendedorNombre,
       comprobante: nroSerie
-    });
+    };
+    this.counterState.movimientosCaja.unshift(nuevoMov);
+    this.counterState.syncGuardarMovimientoCaja(nuevoMov);
+
+    const itemsVendidos = this.cartPOS.map(i => ({
+      id: i.id,
+      nombre: i.nombre,
+      cantidad: Number(i.cantidad) || 1,
+      precio: Number(i.precio) || 0
+    }));
+    this.ventasService.registrarVenta(itemsVendidos, 'panel_vendedor', nombreCli);
+
+    for (const item of this.cartPOS) {
+      if (item.tipo === 'producto') {
+        this.counterState.syncDescontarStockProducto(item.id, Number(item.cantidad) || 1);
+      }
+    }
 
     this.limpiarPOS();
     this.showModalCobroPOS = false;
@@ -852,6 +890,7 @@ export class PanelPosComponent implements OnInit {
       detalles: this.cartPOS.map(i => ({ item: i.nombre, tipo: i.tipo, precio: i.precio, cantidad: i.cantidad }))
     };
     this.counterState.cuentasActivas.unshift(nueva);
+    this.counterState.syncGuardarCuentaActiva(nueva);
     this.limpiarPOS();
     this.onNotificar.emit(`${esPrecuenta ? 'Precuenta' : 'Pedido'} #${nueva.id_orden} generado por S/ ${nueva.total.toFixed(2)}.`);
   }

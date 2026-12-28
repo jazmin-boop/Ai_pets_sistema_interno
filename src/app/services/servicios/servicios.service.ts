@@ -158,16 +158,13 @@ export class ServiciosService {
    * Obtiene todas las solicitudes para el Panel del Vendedor
    */
   async getTodasLasSolicitudes(): Promise<SolicitudServicio[]> {
-    let listaLocal = this.getSolicitudesLocales();
-
-    // Intentar leer de Supabase
     try {
       const { data, error } = await supabase
         .from('solicitudes_servicios')
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         const remotas: SolicitudServicio[] = data.map((d: any) => ({
           id: d.id,
           tipo: d.tipo,
@@ -186,23 +183,13 @@ export class ServiciosService {
           estado: d.estado || 'pendiente',
           createdAt: d.created_at
         }));
-        
-        // Merge evitando duplicados por id
-        const ids = new Set(remotas.map(r => String(r.id)));
-        const soloLocales = listaLocal.filter(l => !ids.has(String(l.id)));
-        const combinadas = [...remotas, ...soloLocales];
-        this.saveSolicitudesLocales(combinadas);
-        return combinadas;
+        this.saveSolicitudesLocales(remotas);
+        return remotas;
       }
-    } catch {}
-
-    // Si la lista local está vacía, sembrar ejemplos realistas
-    if (listaLocal.length === 0) {
-      listaLocal = this.sembrarEjemplosIniciales();
-      this.saveSolicitudesLocales(listaLocal);
+    } catch (e) {
+      console.warn('Error cargando solicitudes desde Supabase:', e);
     }
-
-    return listaLocal;
+    return this.getSolicitudesLocales();
   }
 
   /**

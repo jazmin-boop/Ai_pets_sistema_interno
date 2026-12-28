@@ -491,6 +491,7 @@ export class PanelMedicoLaboratorioComponent {
           estado: 'SOLICITADO'
         };
         this.counterState.examenesLaboratorioHCE.unshift(nuevo);
+        this.counterState.syncGuardarExamenLab(nuevo);
       }
 
       this.showModalUnificado = false;
@@ -516,6 +517,7 @@ export class PanelMedicoLaboratorioComponent {
         ex.motivo_atencion = this.ordenForm.motivo_atencion.trim() || undefined;
         ex.descripcion_caso = this.ordenForm.descripcion_caso.trim() || undefined;
         ex.diagnosticos = this.diagnosticosSeleccionados.length ? [...this.diagnosticosSeleccionados] : undefined;
+        this.counterState.syncActualizarExamenLab(ex.id_examen, ex);
         this.showModalUnificado = false;
         this.onNotificar.emit(`Orden "${ex.tipo_examen}" actualizada`);
         return;
@@ -589,6 +591,7 @@ export class PanelMedicoLaboratorioComponent {
         }
       }
 
+      this.counterState.syncActualizarExamenLab(ex.id_examen, ex);
       this.showModalUnificado = false;
       this.onNotificar.emit(`Resultado guardado y enviado a Historia Clínica y Galería de ${ex.paciente}`);
     }
@@ -605,6 +608,7 @@ export class PanelMedicoLaboratorioComponent {
     this.counterState.examenesLaboratorioHCE = this.counterState.examenesLaboratorioHCE.filter(
       item => item.id_examen !== ex.id_examen
     );
+    this.counterState.syncEliminarExamenLab(ex.id_examen);
     const syncId = 900000 + ex.id_examen;
     this.counterState.historialClinicoExtra = this.counterState.historialClinicoExtra.filter(h => h.id !== syncId);
     this.counterState.galeriaMascotas = this.counterState.galeriaMascotas.filter(g => g.id !== syncId);
@@ -615,6 +619,7 @@ export class PanelMedicoLaboratorioComponent {
   cambiarEstado(ex: ExamenLaboratorioHCE, nuevoEstado: ExamenLaboratorioHCE['estado']): void {
     this.menuOpcionesId = null;
     ex.estado = nuevoEstado;
+    this.counterState.syncActualizarExamenLab(ex.id_examen, { estado: nuevoEstado });
     this.onNotificar.emit(`Orden #${ex.id_examen} actualizada a ${nuevoEstado === 'EN_PROCESO' ? 'En Proceso' : nuevoEstado}`);
   }
 
@@ -804,16 +809,19 @@ export class PanelMedicoLaboratorioComponent {
       );
       if (idx >= 0) {
         this.counterState.institucionesReferencia[idx] = { ...this.institucionForm };
+        this.counterState.syncActualizarInstitucion(this.counterState.institucionesReferencia[idx]);
       }
       this.onNotificar.emit(`Institución "${this.institucionForm.nombre}" actualizada`);
     } else {
       const nextId = this.counterState.institucionesReferencia.reduce(
         (acc, i) => Math.max(acc, i.id_institucion), 0
       ) + 1;
-      this.counterState.institucionesReferencia.unshift({
+      const nuevaInst = {
         ...this.institucionForm,
         id_institucion: nextId
-      });
+      };
+      this.counterState.institucionesReferencia.unshift(nuevaInst);
+      this.counterState.syncGuardarInstitucion(nuevaInst);
       this.onNotificar.emit(`Institución "${this.institucionForm.nombre}" agregada a la lista`);
     }
     this.showModalInstitucion = false;
@@ -828,9 +836,11 @@ export class PanelMedicoLaboratorioComponent {
   eliminarInstitucionConfirmado(): void {
     if (!this.institucionToDelete) return;
     const nombre = this.institucionToDelete.nombre;
+    const idEliminar = this.institucionToDelete.id_institucion;
     this.counterState.institucionesReferencia = this.counterState.institucionesReferencia.filter(
-      i => i.id_institucion !== this.institucionToDelete!.id_institucion
+      i => i.id_institucion !== idEliminar
     );
+    this.counterState.syncEliminarInstitucion(idEliminar);
     this.showDeleteInstitucionModal = false;
     this.institucionToDelete = null;
     this.onNotificar.emit(`Institución "${nombre}" eliminada`);

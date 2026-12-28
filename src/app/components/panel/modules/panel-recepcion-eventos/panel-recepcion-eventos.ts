@@ -1,8 +1,9 @@
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CounterStateService } from '../../../../services/counter-state.service';
 import { ServiciosAdminService } from '../../../../services/servicios/servicios-admin.service';
+import { ExportContableService } from '../../../../services/export-contable.service';
 import { ServicioVeterinario } from '../../../../models/servicio.model';
 import { CitaAgendaCounter, ClienteTutor, MascotaRegistro } from '../../../../models/counter-panel.models';
 
@@ -134,6 +135,8 @@ export class PanelRecepcionEventosComponent implements OnInit {
   showMenuRecordatorioId: number | null = null;
   recordatoriosLista: RecordatorioItem[] = [];
 
+  private exportContable = inject(ExportContableService);
+
   constructor(
     public counterState: CounterStateService,
     private serviciosAdminService: ServiciosAdminService
@@ -144,6 +147,9 @@ export class PanelRecepcionEventosComponent implements OnInit {
       this.serviciosCatalogo = list.filter((s: ServicioVeterinario) => s.disponible !== false);
     });
     this.inicializarRecordatorios();
+    this.counterState.stateUpdated$.subscribe(() => {
+      this.inicializarRecordatorios();
+    });
   }
 
   // ========================================================
@@ -349,7 +355,7 @@ export class PanelRecepcionEventosComponent implements OnInit {
     const thHtml = headers.map(h => `<th>${h}</th>`).join('');
     const trHtml = rows.map(r => `<tr>${r.map(c => `<td>${String(c || '').replace(/</g, '&lt;')}</td>`).join('')}</tr>`).join('');
     win.document.write(`<!DOCTYPE html><html><head><title>${titulo}</title>
-      <style>body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:24px;color:#0f172a}h1{font-size:18px;margin:0 0 6px}p{font-size:12px;color:#64748b;margin:0 0 16px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left}th{background:#f8fafc;font-weight:700}</style>
+      <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}h1{font-size:18px;margin:0 0 6px}p{font-size:12px;color:#64748b;margin:0 0 16px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left}th{background:#f8fafc;font-weight:700}</style>
       </head><body><h1>${titulo}</h1><p>Generado el ${new Date().toLocaleString('es-PE')}</p>
       <table><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table></body></html>`);
     win.document.close();
@@ -390,6 +396,7 @@ export class PanelRecepcionEventosComponent implements OnInit {
   eliminarEvento(c: CitaAgendaCounter): void {
     this.showMenuEventoId = null;
     this.counterState.citas = this.counterState.citas.filter(item => item.id !== c.id);
+    this.counterState.syncActualizarCita(c.id, { estado: 'CANCELADA' });
     this.onNotificar.emit(`Evento de ${c.paciente} eliminado`);
   }
 
@@ -592,7 +599,7 @@ export class PanelRecepcionEventosComponent implements OnInit {
     if (this.editandoEventoId !== null) {
       const idx = this.counterState.citas.findIndex(c => c.id === this.editandoEventoId);
       if (idx !== -1) {
-        this.counterState.citas[idx] = {
+        const actualizada: CitaAgendaCounter = {
           ...this.counterState.citas[idx],
           tipo: this.formEvento.tipo,
           fecha: this.formEvento.fecha,
@@ -609,14 +616,13 @@ export class PanelRecepcionEventosComponent implements OnInit {
           requiereMovilidad: this.formEvento.requiereMovilidad,
           observacion: this.formEvento.observacion
         };
+        this.counterState.citas[idx] = actualizada;
+        this.counterState.syncActualizarCita(actualizada.id, actualizada);
       }
       this.onNotificar.emit(`Evento de ${this.formEvento.mascota} actualizado`);
     } else {
-      const nextId = this.counterState.citas.length > 0
-        ? Math.max(...this.counterState.citas.map(c => c.id)) + 1
-        : 101;
-      this.counterState.citas.unshift({
-        id: nextId,
+      const nuevaCita: CitaAgendaCounter = {
+        id: Date.now(),
         tipo: this.formEvento.tipo,
         fecha: this.formEvento.fecha,
         hora: horaRango,
@@ -631,7 +637,9 @@ export class PanelRecepcionEventosComponent implements OnInit {
         precio: precioTotal,
         requiereMovilidad: this.formEvento.requiereMovilidad,
         observacion: this.formEvento.observacion
-      });
+      };
+      this.counterState.citas.unshift(nuevaCita);
+      this.counterState.syncGuardarCita(nuevaCita);
       this.onNotificar.emit(`Nuevo evento agendado para ${this.formEvento.mascota}`);
     }
 
@@ -643,57 +651,35 @@ export class PanelRecepcionEventosComponent implements OnInit {
   // RECORDATORIOS (DESDE CALENDARIO DEL CLIENTE / MASCOTA)
   // ========================================================
   inicializarRecordatorios(): void {
-    const base: RecordatorioItem[] = [
-      {
-        id: 1,
-        fecha: '2026-10-04',
-        fechaTexto: '04-10-2026',
-        diasTexto: 'hace 39 días',
-        vencida: true,
-        titulo: 'Refuerzo Vacuna Leptospira',
-        categoria: 'Vacunas',
-        mascota: 'Maya',
-        cliente: 'MONICA JESSENIA MEJIA DE LOAYZA',
-        telefono: '983621167',
-        recordado: false
-      },
-      {
-        id: 2,
-        fecha: '2026-09-23',
-        fechaTexto: '23-09-2026',
-        diasTexto: 'hace 50 días',
-        vencida: true,
-        titulo: 'Vacuna Sextuple Anual',
-        categoria: 'Vacunas',
-        mascota: 'Thor',
-        cliente: 'Rosa María Castañeda',
-        telefono: '987654321',
-        recordado: false
-      },
-      {
-        id: 3,
-        fecha: '2026-09-19',
-        fechaTexto: '19-09-2026',
-        diasTexto: 'hace 54 días',
-        vencida: true,
-        titulo: 'Desparasitación Interna Trimestral',
-        categoria: 'Desparasitación',
-        mascota: 'Michi',
-        cliente: 'Miguel Ángel Farfán',
-        telefono: '991234567',
-        recordado: false
-      }
-    ];
+    const base: RecordatorioItem[] = (this.counterState.recordatorios || []).map((r: any) => {
+      const fechaIso = r.fecha_programada ? String(r.fecha_programada).slice(0, 10) : '';
+      const [y, m, d] = fechaIso ? fechaIso.split('-') : ['', '', ''];
+      const fechaTexto = y && m && d ? `${d}-${m}-${y}` : '';
+      const vencida = fechaIso ? new Date(fechaIso).getTime() < Date.now() : false;
+      return {
+        id: r.id_recordatorio,
+        fecha: fechaIso,
+        fechaTexto,
+        diasTexto: vencida ? 'Vencido' : 'Programado',
+        vencida,
+        titulo: r.mensaje || r.tipo || 'Recordatorio',
+        categoria: (r.tipo === 'VACUNA' ? 'Vacunas' : (r.tipo === 'DESPARASITACION' ? 'Desparasitación' : (r.tipo === 'GROOMING' ? 'Grooming' : 'Control Médico'))),
+        mascota: 'Mascota',
+        cliente: 'Cliente',
+        telefono: '',
+        recordado: r.estado === 'ENVIADO'
+      };
+    });
 
     // Vincular eventos futuros del calendario del cliente/mascota a "Por vencer (30 días)"
-    let nextId = 10;
+    let nextId = 1000;
     for (const c of this.counterState.citas) {
       if (c.estado === 'PROGRAMADA') {
-        const [y, m, d] = c.fecha.split('-');
+        const [y, m, d] = (c.fecha || '').split('-');
         base.push({
           id: nextId++,
           fecha: c.fecha,
-          fechaTexto: `${d}-${m}-${y}`,
+          fechaTexto: y && m && d ? `${d}-${m}-${y}` : c.fecha,
           diasTexto: `Programado ${c.hora}`,
           vencida: false,
           titulo: c.servicio,
@@ -711,10 +697,13 @@ export class PanelRecepcionEventosComponent implements OnInit {
       if (m.autoGrooming || m.crearEventoGroomingAuto) {
         const existe = base.some(r => r.mascota.toLowerCase() === m.nombre.toLowerCase() && r.categoria === 'Grooming');
         if (!existe) {
+          const prox = new Date(Date.now() + 7 * 86400000);
+          const iso = prox.toISOString().slice(0, 10);
+          const [y, mo, d] = iso.split('-');
           base.push({
             id: nextId++,
-            fecha: '2026-11-19',
-            fechaTexto: '19-11-2026',
+            fecha: iso,
+            fechaTexto: `${d}-${mo}-${y}`,
             diasTexto: 'en 7 días',
             vencida: false,
             titulo: `Grooming periódico (${m.frecuenciaGrooming || 'Mensual'})`,

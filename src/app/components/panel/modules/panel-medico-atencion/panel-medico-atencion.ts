@@ -439,6 +439,7 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
     };
 
     this.atencionActual.triaje = nuevoTriaje;
+    this.counterState.syncGuardarAtencionMedica(this.atencionActual);
     this.modoIngresoTriaje = false;
     this.showModalEditarTriaje = false;
     if (this.pacienteSeleccionado) {
@@ -581,6 +582,7 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
 
   guardarConsultaHCE(): void {
     if (!this.atencionActual) return;
+    this.counterState.syncGuardarAtencionMedica(this.atencionActual);
     this.onNotificar.emit(`Ficha Clínica Electrónica guardada para ${this.atencionActual.paciente}.`);
   }
 
@@ -588,12 +590,14 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
     if (!this.atencionActual) return;
     this.atencionActual.estado = 'CERRADA';
     this.atencionActual.fin = '12/11/2026 ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.counterState.syncGuardarAtencionMedica(this.atencionActual);
     this.onNotificar.emit(`Atención Médica de ${this.atencionActual.paciente} finalizada y cerrada en HCE.`);
   }
 
   reabrirAtencion(): void {
     if (!this.atencionActual) return;
     this.atencionActual.estado = 'ABIERTA';
+    this.counterState.syncGuardarAtencionMedica(this.atencionActual);
     this.onNotificar.emit(`Atención Médica de ${this.atencionActual.paciente} reabierta para edición.`);
   }
 
@@ -631,6 +635,7 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
     }
 
     receta.detalles.push({ ...this.nuevoItemReceta });
+    this.counterState.syncGuardarReceta(receta);
     this.nuevoItemReceta.producto = '';
     this.nuevoItemReceta.dosis = '';
     this.onNotificar.emit('Medicamento agregado a la receta del paciente.');
@@ -638,6 +643,7 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
 
   eliminarItemReceta(receta: RecetaMedicaHCE, index: number): void {
     receta.detalles.splice(index, 1);
+    this.counterState.syncGuardarReceta(receta);
     this.onNotificar.emit('Medicamento eliminado de la receta.');
   }
 
@@ -671,6 +677,7 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
     };
 
     this.counterState.examenesLaboratorioHCE.unshift(ex);
+    this.counterState.syncGuardarExamenLab(ex);
     this.nuevoExamen.tipo_examen = '';
     this.onNotificar.emit(`Solicitud de ${ex.tipo_examen} generada hacia ${ex.institucion_derivada}.`);
   }
@@ -683,6 +690,7 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
         ex.resultado = 'Resultados dentro de los parámetros analíticos estándar de la especie.';
       }
     }
+    this.counterState.syncActualizarExamenLab(ex.id_examen, ex);
     this.onNotificar.emit(`Estado de examen actualizado a ${estado}.`);
   }
 
@@ -774,14 +782,15 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
         cantidad: nuevoCargo.cantidad
       });
       cuenta.total += subtotal;
+      this.counterState.syncActualizarOrdenCobroDetalles(cuenta);
     } else {
-      this.counterState.cuentasActivas.unshift({
+      const nuevaCuenta = {
         id_orden: Date.now(),
         paciente: this.atencionActual.paciente,
         tutor: this.atencionActual.tutor,
         dni: '48920193',
         origen: 'Consulta Médica Veterinaria',
-        estado: 'PRECARGADA',
+        estado: 'PRECARGADA' as const,
         total: subtotal,
         creadoEn: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         detalles: [
@@ -792,7 +801,9 @@ export class PanelMedicoAtencionComponent implements OnInit, OnChanges {
             cantidad: nuevoCargo.cantidad
           }
         ]
-      });
+      };
+      this.counterState.cuentasActivas.unshift(nuevaCuenta);
+      this.counterState.syncGuardarCuentaActiva(nuevaCuenta);
     }
 
     this.onNotificar.emit(`S/. ${subtotal.toFixed(2)} imputado a Caja POS para cobro en Counter.`);

@@ -105,7 +105,7 @@ export class PanelSugerenciasComponent {
     if (this.modoModal === 'CREAR') {
       const ahora = new Date();
       const fecha = `${String(ahora.getDate()).padStart(2, '0')}/${String(ahora.getMonth() + 1).padStart(2, '0')}/${ahora.getFullYear()} ${ahora.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}`;
-      this.counterState.sugerenciasPersonal.unshift({
+      const nueva = {
         id: Date.now(),
         fecha,
         area: this.form.area,
@@ -114,8 +114,10 @@ export class PanelSugerenciasComponent {
         titulo: this.form.titulo.trim(),
         detalle: this.form.detalle.trim(),
         prioridad: this.form.prioridad,
-        estado: 'PENDIENTE'
-      });
+        estado: 'PENDIENTE' as const
+      };
+      this.counterState.sugerenciasPersonal.unshift(nueva);
+      this.counterState.syncCrearSugerencia(nueva);
     } else if (this.modoModal === 'EDITAR' && this.sugerenciaActivaId !== null) {
       const idx = this.counterState.sugerenciasPersonal.findIndex(x => x.id === this.sugerenciaActivaId);
       if (idx >= 0) {
@@ -123,6 +125,7 @@ export class PanelSugerenciasComponent {
           ...this.counterState.sugerenciasPersonal[idx],
           ...this.form
         };
+        this.counterState.syncActualizarSugerencia(this.counterState.sugerenciasPersonal[idx]);
       }
     }
     this.modalAbierto = false;
@@ -131,10 +134,12 @@ export class PanelSugerenciasComponent {
   cambiarEstado(s: any, nuevoEstado: 'PENDIENTE' | 'REVISADA' | 'APROBADA'): void {
     this.menuFilaId = null;
     s.estado = nuevoEstado;
+    this.counterState.syncActualizarSugerencia(s);
   }
 
   eliminar(id: number): void {
     this.menuFilaId = null;
     this.counterState.sugerenciasPersonal = this.counterState.sugerenciasPersonal.filter(x => x.id !== id);
+    this.counterState.syncEliminarSugerencia(id);
   }
 }

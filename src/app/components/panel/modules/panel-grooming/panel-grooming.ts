@@ -80,17 +80,20 @@ export class PanelGroomingComponent implements OnInit {
   iniciarAtencion(f: FichaGrooming): void {
     f.estado = 'EN_PROCESO';
     f.hora_inicio = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.counterState.syncActualizarFichaGrooming(f.id_ficha, { estado: f.estado });
     this.onNotificar.emit(`▶ ${f.paciente} ingresó a Tina/Mesa de Corte a las ${f.hora_inicio}.`);
   }
 
   marcarListo(f: FichaGrooming): void {
     f.estado = 'LISTO_ENTREGA';
     f.hora_fin = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.counterState.syncActualizarFichaGrooming(f.id_ficha, { estado: f.estado });
     this.onNotificar.emit(`¡${f.paciente} está LISTO para entrega y perfumado! (${f.hora_fin}) Notificando a Counter y tutor.`);
   }
 
   marcarEntregado(f: FichaGrooming): void {
     f.estado = 'ENTREGADO';
+    this.counterState.syncActualizarFichaGrooming(f.id_ficha, { estado: f.estado });
     this.onNotificar.emit(`${f.paciente} entregado exitosamente al tutor ${f.tutor}.`);
   }
 
@@ -118,6 +121,7 @@ export class PanelGroomingComponent implements OnInit {
     };
 
     this.counterState.incidenciasGrooming.unshift(nueva);
+    this.counterState.syncGuardarIncidenciaGrooming(nueva);
     this.onNotificar.emit(`Incidencia clínica registrada para ${nueva.paciente}: "${nueva.descripcion}".`);
     this.showModalIncidencia = false;
     this.nuevaIncidenciaTexto = '';
@@ -147,6 +151,7 @@ export class PanelGroomingComponent implements OnInit {
         cantidad: this.adicionalCantidad
       });
       existing.total += totalExtra;
+      this.counterState.syncActualizarOrdenCobroDetalles(existing);
       this.onNotificar.emit(`Se imputó "${this.adicionalConcepto}" (+S/ ${totalExtra.toFixed(2)}) a la Cuenta Activa #${existing.id_orden} de ${existing.paciente}.`);
     } else {
       const nuevaCuenta: CuentaActivaCobro = {
@@ -164,6 +169,7 @@ export class PanelGroomingComponent implements OnInit {
         ]
       };
       this.counterState.cuentasActivas.unshift(nuevaCuenta);
+      this.counterState.syncGuardarCuentaActiva(nuevaCuenta);
       this.onNotificar.emit(`Nueva Cuenta Activa #${nuevaCuenta.id_orden} precargada para Counter por S/ ${nuevaCuenta.total.toFixed(2)}.`);
     }
 

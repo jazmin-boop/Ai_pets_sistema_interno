@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Observable, from, BehaviorSubject } from 'rxjs';
 import { supabase, SUPABASE_URL } from './supabase.config';
+import { SupabaseInternalService } from './supabase-internal.service';
 import { Producto } from '../../models/producto.model';
 import { SEED_PRODUCTOS } from '../../data/seed-productos.data';
 
@@ -9,9 +10,15 @@ import { SEED_PRODUCTOS } from '../../data/seed-productos.data';
 })
 export class SupabaseProductsService {
   private productsSubject = new BehaviorSubject<Producto[]>([]);
+  private internalSync = inject(SupabaseInternalService);
 
   constructor() {
     this.refresh();
+    this.internalSync.onSyncNeeded$.subscribe((ent) => {
+      if (ent === 'productos' || ent === 'all') {
+        this.refresh();
+      }
+    });
   }
 
   // Flujo reactivo de productos
@@ -128,6 +135,7 @@ export class SupabaseProductsService {
 
     if (error) throw error;
     await this.refresh();
+    this.internalSync.notifyChange('productos');
     return data?.[0];
   }
 
@@ -162,6 +170,7 @@ export class SupabaseProductsService {
 
     if (error) throw error;
     await this.refresh();
+    this.internalSync.notifyChange('productos');
   }
 
   // Eliminar producto
@@ -173,6 +182,7 @@ export class SupabaseProductsService {
 
     if (error) throw error;
     await this.refresh();
+    this.internalSync.notifyChange('productos');
   }
 
   // Compresión ultrarrápida antes de subir

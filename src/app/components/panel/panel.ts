@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -12,6 +12,7 @@ import { ServiciosAdminService, esProductoFisico, esCategoriaServicioValida } fr
 import { ServicioVeterinario } from '../../models/servicio.model';
 import { Producto } from '../../models/producto.model';
 import { CounterStateService } from '../../services/counter-state.service';
+import { ExportContableService } from '../../services/export-contable.service';
 import { 
   MascotaRegistro, 
   ClienteTutor, 
@@ -81,8 +82,9 @@ import { PanelSugerenciasComponent } from './modules/panel-sugerencias/panel-sug
   templateUrl: './panel.html',
   styleUrl: './panel.css',
 })
-export class Panel implements OnInit, OnDestroy {
+export class Panel implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild(PanelPosComponent) posComp?: PanelPosComponent;
+  private modalObserver?: MutationObserver;
   products: Producto[] = [];
   currentUser: UserSession | null = null;
   isLoading = true;
@@ -536,7 +538,8 @@ export class Panel implements OnInit, OnDestroy {
     private authService: SupabaseAuthService,
     private ventasService: VentasService,
     private serviciosAdminService: ServiciosAdminService,
-    public counterState: CounterStateService
+    public counterState: CounterStateService,
+    private exportContable: ExportContableService
   ) {}
 
   adminSeccionActiva: 'DASHBOARD' | 'RECEPCION' | 'CLIENTES' | 'MASCOTAS' | 'CAJA' | 'SERVICIOS' | 'PRODUCTOS' | 'GROOMING' | 'MOVILIDAD' | 'PERSONAL' | 'SUGERENCIAS' = 'DASHBOARD';
@@ -611,9 +614,36 @@ export class Panel implements OnInit, OnDestroy {
     });
   }
 
+  ngAfterViewInit(): void {
+    this.actualizarEstadoModalGlobal();
+    this.modalObserver = new MutationObserver(() => this.actualizarEstadoModalGlobal());
+    this.modalObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'style']
+    });
+  }
+
   ngOnDestroy(): void {
     this.productsSub?.unsubscribe();
     this.serviciosSub?.unsubscribe();
+    this.modalObserver?.disconnect();
+    document.body.classList.remove('aipets-modal-open');
+  }
+
+  private actualizarEstadoModalGlobal(): void {
+    const selectors = [
+      '.fixed.inset-0.z-50',
+      '.fixed.inset-0.z-\\[60\\]',
+      '.fixed.inset-0.z-\\[9999\\]'
+    ].join(',');
+    const overlays = Array.from(document.querySelectorAll(selectors)) as HTMLElement[];
+    const hasVisibleModal = overlays.some(el => {
+      const style = window.getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null;
+    });
+    document.body.classList.toggle('aipets-modal-open', hasVisibleModal);
   }
 
   // Filtrado de productos en tiempo real
@@ -1557,18 +1587,21 @@ export class Panel implements OnInit, OnDestroy {
 
   guardarMascota(): void {
     if (!this.mascotaForm.nombre?.trim() || !this.mascotaForm.tutorNombre?.trim()) {
-      alert('Por favor completa el nombre de la mascota y del tutor.');
+      this.showToast('Por favor completa el nombre de la mascota y del tutor.', true);
       return;
     }
     if (this.isEditingMascota) {
       const idx = this.counterState.mascotas.findIndex(m => m.id === this.mascotaForm.id);
       if (idx !== -1) {
         this.counterState.mascotas[idx] = { ...this.mascotaForm };
-        this.showToast(`Mascota "${this.mascotaForm.nombre}" actualizada.`);
+        this.counterState.syncActualizarMascota(this.counterState.mascotas[idx]);
+        this.showToast(`Mascota "${this.mascotaForm.nombre}" actualizada en Supabase.`);
       }
     } else {
-      this.counterState.mascotas.unshift({ ...this.mascotaForm });
-      this.showToast(`Mascota "${this.mascotaForm.nombre}" registrada correctamente.`);
+      const nueva = { ...this.mascotaForm };
+      this.counterState.mascotas.unshift(nueva);
+      this.counterState.syncGuardarMascota(nueva);
+      this.showToast(`Mascota "${this.mascotaForm.nombre}" registrada en Supabase.`);
     }
     this.showModalMascota = false;
   }
@@ -1580,7 +1613,9 @@ export class Panel implements OnInit, OnDestroy {
 
   eliminarMascotaConfirmada(): void {
     if (!this.mascotaToDelete) return;
-    this.counterState.mascotas = this.counterState.mascotas.filter(m => m.id !== this.mascotaToDelete!.id);
+    const id = this.mascotaToDelete.id;
+    this.counterState.mascotas = this.counterState.mascotas.filter(m => m.id !== id);
+    this.counterState.syncEliminarMascota(id);
     this.showToast(`Mascota "${this.mascotaToDelete.nombre}" eliminada.`);
     this.showDeleteMascotaModal = false;
     this.mascotaToDelete = null;
@@ -1614,11 +1649,13 @@ export class Panel implements OnInit, OnDestroy {
 
   guardarCliente(): void {
     if (!this.clienteForm.nombres?.trim() || !this.clienteForm.nroDoc?.trim()) {
-      alert('Ingresa los nombres y número de documento del cliente.');
+      this.showToast('Ingresa los nombres y número de documento del cliente.', true);
       return;
     }
-    this.counterState.clientes.unshift({ ...this.clienteForm });
-    this.showToast(`Cliente "${this.clienteForm.nombres} ${this.clienteForm.apellidos}" guardado.`);
+    const nuevo = { ...this.clienteForm };
+    this.counterState.clientes.unshift(nuevo);
+    this.counterState.syncGuardarCliente(nuevo);
+    this.showToast(`Cliente "${this.clienteForm.nombres} ${this.clienteForm.apellidos}" guardado en Supabase.`);
     this.showModalCliente = false;
   }
 
@@ -1668,17 +1705,20 @@ export class Panel implements OnInit, OnDestroy {
 
   guardarCitaAgenda(): void {
     if (!this.citaForm.paciente?.trim() || !this.citaForm.tutor?.trim()) {
-      alert('Ingresa el nombre del paciente y del tutor.');
+      this.showToast('Ingresa el nombre del paciente y del tutor.', true);
       return;
     }
     if (this.isEditingCita) {
       const idx = this.counterState.citas.findIndex(c => c.id === this.citaForm.id);
       if (idx !== -1) {
         this.counterState.citas[idx] = { ...this.citaForm };
+        this.counterState.syncActualizarCita(this.citaForm.id, this.citaForm);
         this.showToast(`Cita de ${this.citaForm.paciente} actualizada.`);
       }
     } else {
-      this.counterState.citas.unshift({ ...this.citaForm });
+      const nueva = { ...this.citaForm };
+      this.counterState.citas.unshift(nueva);
+      this.counterState.syncGuardarCita(nueva);
       this.showToast(`Cita agendada para ${this.citaForm.paciente} (${this.citaForm.servicio})`);
     }
     this.showModalAgendarCita = false;
@@ -1688,11 +1728,13 @@ export class Panel implements OnInit, OnDestroy {
     const ahora = new Date();
     cita.horaLlegada = ahora.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     cita.estado = 'LLEGO';
+    this.counterState.syncActualizarCita(cita.id, { estado: 'LLEGO', horaLlegada: cita.horaLlegada });
     this.showToast(`Llegada confirmada: ${cita.paciente} en sala de espera. Notificado.`);
   }
 
   cancelarCitaAgenda(cita: CitaAgendaCounter): void {
     cita.estado = 'CANCELADA';
+    this.counterState.syncActualizarCita(cita.id, { estado: 'CANCELADA' });
     this.showToast(`Cita de ${cita.paciente} cancelada. Horario liberado.`);
   }
 
@@ -1806,31 +1848,40 @@ export class Panel implements OnInit, OnDestroy {
     this.kpiVentasHoy += total;
     this.kpiTotalOrdenes++;
 
-    // Registrar comprobante emitido
-    this.counterState.comprobantes.unshift({
+    const usuarioNombre = this.currentUser?.name || this.currentUser?.email || 'Counter';
+    const comp: ComprobanteEmitido = {
       id: Date.now(),
       tipo: this.posTipoComprobante,
       serie: nroSerie.split('-')[0],
       numero: nroSerie.split('-')[1],
       cliente: 'Cliente Mostrador',
       docCliente: '00000000',
-      fecha: '12/11/2026 ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      fecha: new Date().toLocaleString('es-PE'),
       total,
       metodoPago: this.posMetodoPago,
       estado: 'EMITIDO'
-    });
+    };
+    this.counterState.comprobantes.unshift(comp);
+    this.counterState.syncGuardarComprobante(comp, this.counterState.cuentaParaCobrarPOS?.id_orden);
 
-    // Registrar en movimiento de caja
-    this.counterState.movimientosCaja.unshift({
+    const mov: MovimientoCajaFlujo = {
       id: Date.now(),
       tipo: 'INGRESO',
       canal: this.posMetodoPago.toUpperCase() as any,
       motivo: `Venta Mostrador POS (${this.cartPOS.map(i => i.nombre).join(', ')})`,
       monto: total,
       hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      usuario: 'Lucía Paredes (Counter)',
+      usuario: usuarioNombre,
       comprobante: nroSerie
-    });
+    };
+    this.counterState.movimientosCaja.unshift(mov);
+    this.counterState.syncGuardarMovimientoCaja(mov);
+
+    this.ventasService.registrarVenta(
+      this.cartPOS.map(i => ({ id: i.id, nombre: i.nombre, cantidad: i.cantidad, precio: i.precio })),
+      'panel_vendedor',
+      'Cliente Mostrador'
+    );
 
     this.limpiarPOS();
     this.showModalCobroPOS = false;
@@ -1851,6 +1902,7 @@ export class Panel implements OnInit, OnDestroy {
       detalles: this.cartPOS.map(i => ({ item: i.nombre, tipo: i.tipo, precio: i.precio, cantidad: i.cantidad }))
     };
     this.counterState.cuentasActivas.unshift(nueva);
+    this.counterState.syncGuardarCuentaActiva(nueva);
     this.limpiarPOS();
     this.showToast(`Guardada como Cuenta Activa #${nueva.id_orden} por S/ ${nueva.total.toFixed(2)}.`);
   }
@@ -1872,6 +1924,7 @@ export class Panel implements OnInit, OnDestroy {
 
   anularCuentaActiva(c: CuentaActivaCobro): void {
     this.counterState.cuentasActivas = this.counterState.cuentasActivas.filter(cu => cu.id_orden !== c.id_orden);
+    this.counterState.syncEstadoCuentaActiva(c.id_orden, 'ANULADA');
     this.showToast(`Cuenta #${c.id_orden} anulada.`);
   }
 
@@ -1887,12 +1940,14 @@ export class Panel implements OnInit, OnDestroy {
     this.cajaEstado = 'CERRADA';
     const diff = this.cajaDiferencia;
     const resultado = diff === 0 ? 'CUADRADO EXACTO' : (diff > 0 ? `SOBRANTE (+S/ ${diff})` : `FALTANTE (-S/ ${Math.abs(diff)})`);
+    this.counterState.cerrarCajaHoy(this.cajaEfectivoContado);
     this.showModalCuadreCaja = false;
     this.showToast(`Arqueo completado: ${resultado}. Turno cerrado.`);
   }
 
   reabrirCaja(): void {
     this.cajaEstado = 'ABIERTA';
+    this.counterState.abrirCajaHoy(this.cajaFondoInicial);
     this.showToast('Turno de caja reabierto.');
   }
 
@@ -1939,7 +1994,107 @@ export class Panel implements OnInit, OnDestroy {
   }
 
   imprimirComprobante(c: ComprobanteEmitido): void {
-    alert('Imprimiendo ' + c.tipo + ' ' + c.serie + '-' + c.numero);
+    this.exportContable.imprimirComprobanteSUNAT(c);
+  }
+
+  exportarProductos(formato: 'PDF' | 'EXCEL'): void {
+    this.showProdExportarDropdown = false;
+    const lista = this.filteredProducts;
+    const valorTotal = lista.reduce((s, p) => s + (Number(p.precio) || 0) * (Number(p.stock) || 0), 0);
+    const totalStock = lista.reduce((s, p) => s + (Number(p.stock) || 0), 0);
+    const activos = lista.filter(p => p.disponible && (p.stock || 0) > 0);
+    const agotados = lista.filter(p => !p.disponible || (p.stock || 0) <= 0);
+
+    const porCategoria = new Map<string, { cant: number; stock: number; valor: number }>();
+    for (const p of lista) {
+      const cat = (p.categoria || 'ACCESORIOS').toUpperCase();
+      const curr = porCategoria.get(cat) || { cant: 0, stock: 0, valor: 0 };
+      curr.cant += 1;
+      curr.stock += Number(p.stock) || 0;
+      curr.valor += (Number(p.precio) || 0) * (Number(p.stock) || 0);
+      porCategoria.set(cat, curr);
+    }
+
+    this.exportContable.exportar({
+      titulo: 'Inventario y Valorización Contable de Productos',
+      subtitulo: 'Cuadro comparativo de stock, productos activos vs agotados y valorización por categoría',
+      modulo: 'Productos e Inventario',
+      archivoBase: 'inventario_valorizado_productos',
+      formato,
+      usuario: this.currentUser?.name || this.currentUser?.email,
+      resumenComparativo: [
+        { concepto: 'Total SKUs en Catálogo', actual: lista.length, anterior: this.products.length, variacionPct: '100%', participacionPct: '100%', observacion: 'Base Supabase' },
+        { concepto: 'Productos en Stock (Activos)', actual: activos.length, anterior: lista.length, variacionPct: lista.length ? `${Math.round((activos.length / lista.length) * 100)}%` : '0%', participacionPct: lista.length ? `${Math.round((activos.length / lista.length) * 100)}%` : '0%', observacion: 'Disponibles para venta POS' },
+        { concepto: 'Productos Agotados / Sin Stock', actual: agotados.length, anterior: 0, variacionPct: lista.length ? `${Math.round((agotados.length / lista.length) * 100)}%` : '0%', participacionPct: lista.length ? `${Math.round((agotados.length / lista.length) * 100)}%` : '0%', observacion: 'Requieren reposición' },
+        { concepto: 'Unidades Totales en Almacén', actual: totalStock, anterior: totalStock, variacionPct: '0%', participacionPct: '100%', observacion: 'Conteo físico' },
+        { concepto: 'Valorización Total Inventario (S/)', actual: +valorTotal.toFixed(2), anterior: +(valorTotal / 1.18).toFixed(2), variacionPct: '+18.0% IGV', participacionPct: '100%', observacion: `Base Imponible: S/ ${(valorTotal / 1.18).toFixed(2)}` }
+      ],
+      cuadrosAdicionales: [{
+        titulo: 'Cuadro Comparativo por Categoría de Inventario',
+        headers: ['Categoría', 'SKUs', 'Stock Total', 'Valorización (S/)', 'Participación (%)'],
+        rows: Array.from(porCategoria.entries()).map(([cat, v]) => [
+          cat, v.cant, v.stock, +v.valor.toFixed(2), valorTotal > 0 ? `${((v.valor / valorTotal) * 100).toFixed(1)}%` : '0%'
+        ]),
+        totales: ['TOTAL INVENTARIO', lista.length, totalStock, +valorTotal.toFixed(2), '100%']
+      }],
+      detalleHeaders: ['ID', 'Producto', 'Categoría', 'Marca', 'Precio Unit. (S/)', 'Stock', 'Valor Total (S/)', 'Estado'],
+      detalleRows: lista.map(p => [
+        p.id, p.nombre, p.categoria || 'ACCESORIOS', p.marca || '—',
+        +(Number(p.precio) || 0).toFixed(2), Number(p.stock) || 0,
+        +((Number(p.precio) || 0) * (Number(p.stock) || 0)).toFixed(2),
+        p.disponible && (p.stock || 0) > 0 ? 'ACTIVO' : 'AGOTADO'
+      ]),
+      detalleTotales: ['TOTALES', `${lista.length} ítems`, '', '', '', totalStock, +valorTotal.toFixed(2), '']
+    });
+    this.showToast(`Inventario contable exportado (${formato})`);
+  }
+
+  exportarServicios(formato: 'PDF' | 'EXCEL'): void {
+    this.showServExportarDropdown = false;
+    const lista = this.filteredServiciosCatalogo;
+    const activos = lista.filter(s => s.disponible).length;
+    const pausados = lista.length - activos;
+    const tarifaProm = lista.length > 0 ? +(lista.reduce((s, x) => s + (Number(x.precio) || 0), 0) / lista.length).toFixed(2) : 0;
+
+    const porArea = new Map<string, { cant: number; activos: number; suma: number }>();
+    for (const s of lista) {
+      const area = (s.categoria || 'CONSULTAS').toUpperCase();
+      const curr = porArea.get(area) || { cant: 0, activos: 0, suma: 0 };
+      curr.cant += 1;
+      if (s.disponible) curr.activos += 1;
+      curr.suma += Number(s.precio) || 0;
+      porArea.set(area, curr);
+    }
+
+    this.exportContable.exportar({
+      titulo: 'Tarifario Comparativo de Servicios Veterinarios',
+      subtitulo: 'Cuadro comparativo de servicios por área clínica, grooming, cirugías y movilidad',
+      modulo: 'Catálogo de Servicios',
+      archivoBase: 'tarifario_contable_servicios',
+      formato,
+      usuario: this.currentUser?.name || this.currentUser?.email,
+      resumenComparativo: [
+        { concepto: 'Total Servicios Registrados', actual: lista.length, anterior: this.serviciosList.length, variacionPct: '100%', participacionPct: '100%', observacion: 'Base Supabase' },
+        { concepto: 'Servicios Activos', actual: activos, anterior: lista.length, variacionPct: lista.length ? `${Math.round((activos / lista.length) * 100)}%` : '0%', participacionPct: lista.length ? `${Math.round((activos / lista.length) * 100)}%` : '0%', observacion: 'Habilitados en caja' },
+        { concepto: 'Servicios Pausados', actual: pausados, anterior: 0, variacionPct: lista.length ? `${Math.round((pausados / lista.length) * 100)}%` : '0%', participacionPct: lista.length ? `${Math.round((pausados / lista.length) * 100)}%` : '0%', observacion: 'Inactivos temporalmente' },
+        { concepto: 'Tarifa Promedio (S/)', actual: tarifaProm, anterior: +(tarifaProm / 1.18).toFixed(2), variacionPct: 'Inc. IGV', participacionPct: '—', observacion: 'Base + IGV 18%' }
+      ],
+      cuadrosAdicionales: [{
+        titulo: 'Cuadro Comparativo por Área Veterinaria',
+        headers: ['Área / Categoría', 'Cantidad', 'Activos', 'Tarifa Promedio (S/)', 'Suma Tarifas (S/)'],
+        rows: Array.from(porArea.entries()).map(([area, v]) => [
+          area, v.cant, v.activos, v.cant ? +(v.suma / v.cant).toFixed(2) : 0, +v.suma.toFixed(2)
+        ]),
+        totales: ['TOTAL', lista.length, activos, tarifaProm, +lista.reduce((a, x) => a + (Number(x.precio) || 0), 0).toFixed(2)]
+      }],
+      detalleHeaders: ['ID', 'Servicio', 'Categoría', 'Sede', 'Duración', 'Tarifa (S/)', 'Base Imp. (S/)', 'IGV 18% (S/)', 'Estado'],
+      detalleRows: lista.map(s => {
+        const p = Number(s.precio) || 0;
+        const base = +(p / 1.18).toFixed(2);
+        return [s.id, s.nombre, s.categoria, s.sede || 'Todas', s.duracionAprox || '—', +p.toFixed(2), base, +(p - base).toFixed(2), s.disponible ? 'ACTIVO' : 'PAUSADO'];
+      })
+    });
+    this.showToast(`Tarifario contable exportado (${formato})`);
   }
 
   async logout(): Promise<void> {
@@ -2022,25 +2177,33 @@ export class Panel implements OnInit, OnDestroy {
     });
   }
 
-  exportarGroomingDashCSV(): void {
+  exportarGroomingDashCSV(formato: 'EXCEL' | 'PDF' = 'EXCEL'): void {
     this.showGroomingDashExportar = false;
-    const headers = ['Paciente', 'Tutor', 'Raza', 'Servicio', 'Estado'];
-    const rows = this.fichasGroomingFiltradasDash.map(f => [
-      f.paciente,
-      f.tutor,
-      f.raza,
-      f.especificacion_corte,
-      f.estado === 'LISTO_ENTREGA' ? 'Listo' : (f.estado === 'EN_PROCESO' ? (f.estacion || 'En Tina') : 'En Canil')
-    ]);
-    const csv = [headers, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'grooming_dashboard.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-    this.showToast('Reporte de Grooming exportado');
+    const lista = this.fichasGroomingFiltradasDash;
+    const enEspera = lista.filter(f => f.estado === 'EN_ESPERA').length;
+    const enProceso = lista.filter(f => f.estado === 'EN_PROCESO').length;
+    const listos = lista.filter(f => f.estado === 'LISTO_ENTREGA' || f.estado === 'ENTREGADO').length;
+
+    this.exportContable.exportar({
+      titulo: 'Cuadro Comparativo Operativo de Grooming',
+      subtitulo: 'Seguimiento de atenciones de estética y baños por estado',
+      modulo: 'Grooming Dashboard',
+      archivoBase: 'grooming_cuadro_comparativo',
+      formato,
+      usuario: this.currentUser?.name || 'Groomer',
+      resumenComparativo: [
+        { concepto: 'Total Atenciones Grooming', actual: lista.length, anterior: this.counterState.fichasGrooming.length, variacionPct: '100%', participacionPct: '100%', observacion: 'Turno actual' },
+        { concepto: 'En Canil / Espera', actual: enEspera, anterior: 0, variacionPct: '—', participacionPct: lista.length ? `${Math.round((enEspera / lista.length) * 100)}%` : '0%', observacion: 'Pendientes de inicio' },
+        { concepto: 'En Tina / Proceso', actual: enProceso, anterior: 0, variacionPct: '—', participacionPct: lista.length ? `${Math.round((enProceso / lista.length) * 100)}%` : '0%', observacion: 'En atención' },
+        { concepto: 'Listos / Entregados', actual: listos, anterior: 0, variacionPct: '—', participacionPct: lista.length ? `${Math.round((listos / lista.length) * 100)}%` : '0%', observacion: 'Finalizados' }
+      ],
+      detalleHeaders: ['ID Ficha', 'Paciente', 'Raza', 'Tutor', 'Servicio', 'Groomer', 'Hora Cita', 'Estado'],
+      detalleRows: lista.map(f => [
+        f.id_ficha, f.paciente, f.raza, f.tutor, f.especificacion_corte, f.groomerNombre, f.horaCita,
+        f.estado === 'LISTO_ENTREGA' ? 'Listo' : (f.estado === 'EN_PROCESO' ? (f.estacion || 'En Tina') : f.estado)
+      ])
+    });
+    this.showToast(`Cuadro comparativo de Grooming exportado (${formato})`);
   }
 
   getGroomingCount(

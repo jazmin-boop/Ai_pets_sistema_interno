@@ -327,6 +327,7 @@ export class PanelBanosCortesComponent implements OnDestroy {
     f.hora_inicio = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     this.tinaInicioTimestamps[f.id_ficha] = Date.now();
     this.cronometroDisplay[f.id_ficha] = '00:00';
+    this.counterState.syncActualizarFichaGrooming(f.id_ficha, { estado: f.estado, estacion: f.estacion });
     this.onNotificar.emit(`${f.paciente} ingresó a Tina (${f.hora_inicio}). Cronómetro iniciado.`);
   }
 
@@ -334,12 +335,14 @@ export class PanelBanosCortesComponent implements OnDestroy {
     f.estado = 'LISTO_ENTREGA';
     f.estacion = 'Listo para Entrega';
     f.hora_fin = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.counterState.syncActualizarFichaGrooming(f.id_ficha, { estado: f.estado, estacion: f.estacion });
     this.onNotificar.emit(`¡${f.paciente} está LISTO para entrega! (${f.hora_fin})`);
   }
 
   marcarEntregado(f: FichaGrooming): void {
     f.estado = 'ENTREGADO';
     f.estacion = 'Entregado';
+    this.counterState.syncActualizarFichaGrooming(f.id_ficha, { estado: f.estado, estacion: f.estacion });
     this.onNotificar.emit(`${f.paciente} entregado al tutor.`);
   }
 
@@ -419,6 +422,7 @@ export class PanelBanosCortesComponent implements OnDestroy {
     };
 
     this.counterState.incidenciasGrooming.unshift(nueva);
+    this.counterState.syncGuardarIncidenciaGrooming(nueva);
     if (!this.mascotaSeleccionada.historialMedico) {
       this.mascotaSeleccionada.historialMedico = [];
     }
@@ -521,6 +525,7 @@ export class PanelBanosCortesComponent implements OnDestroy {
         });
       }
       existing.total += totalExtras;
+      this.counterState.syncActualizarOrdenCobroDetalles(existing);
     } else {
       const nueva: CuentaActivaCobro = {
         id_orden: Math.floor(8200 + Math.random() * 700),
@@ -542,6 +547,7 @@ export class PanelBanosCortesComponent implements OnDestroy {
         ]
       };
       this.counterState.cuentasActivas.unshift(nueva);
+      this.counterState.syncGuardarCuentaActiva(nueva);
     }
 
     const totalFinal = this.precioServicioBase + totalExtras;

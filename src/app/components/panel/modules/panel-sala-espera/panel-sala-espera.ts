@@ -1,8 +1,9 @@
-import { Component, Output, EventEmitter, OnInit } from '@angular/core';
+import { Component, Output, EventEmitter, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CounterStateService } from '../../../../services/counter-state.service';
 import { ServiciosAdminService } from '../../../../services/servicios/servicios-admin.service';
+import { ExportContableService } from '../../../../services/export-contable.service';
 import { supabase } from '../../../../services/supabase/supabase.config';
 import { PacienteSalaEspera, ClienteTutor, MascotaRegistro, CuentaActivaCobro } from '../../../../models/counter-panel.models';
 import { ServicioVeterinario } from '../../../../models/servicio.model';
@@ -20,6 +21,7 @@ interface PersonalSalaItem {
   templateUrl: './panel-sala-espera.html'
 })
 export class PanelSalaEsperaComponent implements OnInit {
+  private exportContable = inject(ExportContableService);
   @Output() onNotificar = new EventEmitter<string>();
   @Output() onIrACuentaActiva = new EventEmitter<number>();
 
@@ -440,7 +442,7 @@ export class PanelSalaEsperaComponent implements OnInit {
 
   guardarNuevoClienteSala(): void {
     if (!this.nuevoClienteForm.nombres.trim() || !this.nuevoClienteForm.apellidos.trim() || !this.nuevoClienteForm.telefono.trim()) {
-      alert('Ingresa nombre, apellido y teléfono móvil del cliente.');
+      this.onNotificar.emit('Ingresa nombre, apellido y teléfono móvil del cliente.');
       return;
     }
     const nuevoCliente: ClienteTutor = {
@@ -460,6 +462,7 @@ export class PanelSalaEsperaComponent implements OnInit {
       colorAsignado: this.nuevoClienteForm.colorAsignado || '#0F9EDA'
     };
     this.counterState.clientes.unshift(nuevoCliente);
+    this.counterState.syncGuardarCliente(nuevoCliente);
     this.seleccionarCliente(nuevoCliente);
     this.modalSalaStep = 'sala';
     this.onNotificar.emit(`Cliente "${nuevoCliente.nombres} ${nuevoCliente.apellidos}" registrado y seleccionado.`);
@@ -479,7 +482,7 @@ export class PanelSalaEsperaComponent implements OnInit {
 
   abrirModalNuevaMascotaSala(): void {
     if (!this.clienteSeleccionado) {
-      alert('Primero selecciona un cliente.');
+      this.onNotificar.emit('Primero selecciona un cliente.');
       return;
     }
     this.subTabNuevaMascotaSala = 'datos';
@@ -513,7 +516,7 @@ export class PanelSalaEsperaComponent implements OnInit {
 
   guardarNuevaMascotaSala(): void {
     if (!this.clienteSeleccionado || !this.nuevaMascotaForm.nombre.trim()) {
-      alert('Ingresa el nombre de la mascota.');
+      this.onNotificar.emit('Ingresa el nombre de la mascota.');
       return;
     }
     const tutorNombre = `${this.clienteSeleccionado.nombres} ${this.clienteSeleccionado.apellidos}`.trim();
@@ -538,6 +541,7 @@ export class PanelSalaEsperaComponent implements OnInit {
       colorAsignado: '#0F9EDA'
     };
     this.counterState.mascotas.unshift(nuevaMascota);
+    this.counterState.syncGuardarMascota(nuevaMascota);
     this.clienteSeleccionado.cantMascotas = (this.clienteSeleccionado.cantMascotas || 0) + 1;
     this.mascotasDelCliente = [nuevaMascota, ...this.mascotasDelCliente];
     this.seleccionarMascota(nuevaMascota);
@@ -701,11 +705,11 @@ export class PanelSalaEsperaComponent implements OnInit {
 
   generarIngresoSala(): void {
     if (!this.formSala.cliente || !this.formSala.mascota) {
-      alert('Por favor selecciona primero el cliente y luego su mascota.');
+      this.onNotificar.emit('Por favor selecciona primero el cliente y luego su mascota.');
       return;
     }
     if (this.serviciosSeleccionados.length === 0) {
-      alert('Por favor selecciona al menos un servicio.');
+      this.onNotificar.emit('Por favor selecciona al menos un servicio.');
       return;
     }
 
@@ -729,6 +733,7 @@ export class PanelSalaEsperaComponent implements OnInit {
           salaAsignada: this.formSala.salaAsignada,
           notas: this.formSala.notas
         };
+        this.counterState.syncActualizarSalaEspera(prev.id, prev.estado, this.formSala.notas);
       }
       this.editandoSalaId = null;
       this.showModalAgregar = false;
@@ -754,12 +759,14 @@ export class PanelSalaEsperaComponent implements OnInit {
     };
 
     this.counterState.salaEspera.push(nuevo);
+    this.counterState.syncGuardarSalaEspera(nuevo);
     this.showModalAgregar = false;
     this.onNotificar.emit(`Paciente "${nuevo.paciente}" ingresado a Sala de Espera (Turno #${nuevo.ordenLlegada}).`);
   }
 
   cambiarEstado(p: PacienteSalaEspera, nuevoEstado: 'En espera' | 'En atención' | 'Atendido'): void {
     p.estado = nuevoEstado;
+    this.counterState.syncActualizarSalaEspera(p.id, nuevoEstado, p.notas);
     this.menuOpcionesId = null;
     this.onNotificar.emit(`Paciente "${p.paciente}" cambiado a estado: ${nuevoEstado}`);
   }
@@ -804,6 +811,7 @@ export class PanelSalaEsperaComponent implements OnInit {
         detalles
       };
       this.counterState.cuentasActivas.unshift(cuenta);
+      this.counterState.syncGuardarCuentaActiva(cuenta);
     }
 
     this.onIrACuentaActiva.emit(cuenta.id_orden);
@@ -811,6 +819,7 @@ export class PanelSalaEsperaComponent implements OnInit {
 
   eliminarDeSala(p: PacienteSalaEspera): void {
     this.counterState.salaEspera = this.counterState.salaEspera.filter(item => item.id !== p.id);
+    this.counterState.syncEliminarSalaEspera(p.id);
     this.menuOpcionesId = null;
     this.onNotificar.emit(`Paciente "${p.paciente}" retirado de la Sala de Espera.`);
   }
@@ -850,6 +859,26 @@ export class PanelSalaEsperaComponent implements OnInit {
 
   exportar(tipo: 'PDF' | 'EXCEL'): void {
     this.closeAllDropdowns();
-    this.onNotificar.emit(`Exportando listado de Sala de Espera en ${tipo}...`);
+    const lista = this.salaFiltrada;
+    const enEspera = lista.filter(p => p.estado === 'En espera').length;
+    const enAtencion = lista.filter(p => p.estado === 'En atención').length;
+    const atendidos = lista.filter(p => p.estado === 'Atendido').length;
+    this.exportContable.exportar({
+      titulo: 'Cuadro Comparativo Contable — Sala de Espera',
+      subtitulo: 'Control de flujo de pacientes en clínica, grooming y espera',
+      modulo: 'RECEPCIÓN · SALA DE ESPERA',
+      archivoBase: 'sala_espera_contable',
+      formato: tipo,
+      resumenComparativo: [
+        { concepto: 'Total Pacientes en Sala (Filtrados)', actual: lista.length, anterior: lista.length, variacionPct: '0.0%', participacionPct: '100.0%', observacion: 'Flujo del día' },
+        { concepto: 'En Espera', actual: enEspera, anterior: enEspera, variacionPct: '0.0%', participacionPct: lista.length ? `${((enEspera / lista.length) * 100).toFixed(1)}%` : '0.0%', observacion: 'Pendientes de ingreso' },
+        { concepto: 'En Atención Activa', actual: enAtencion, anterior: enAtencion, variacionPct: '0.0%', participacionPct: lista.length ? `${((enAtencion / lista.length) * 100).toFixed(1)}%` : '0.0%', observacion: 'Consultorio / Tina' },
+        { concepto: 'Atendidos Completados', actual: atendidos, anterior: atendidos, variacionPct: '0.0%', participacionPct: lista.length ? `${((atendidos / lista.length) * 100).toFixed(1)}%` : '0.0%', observacion: 'Listos para caja' }
+      ],
+      detalleHeaders: ['Orden', 'Fecha/Hora', 'Paciente', 'Especie', 'Tutor', 'Teléfono', 'Área/Servicio', 'Responsable', 'Estado'],
+      detalleRows: lista.map(p => [p.ordenLlegada, p.fechaRegistro, p.paciente, p.especie, p.propietario, p.telefono || '—', p.tipoAtencion, p.medicoAsignado, p.estado]),
+      detalleTotales: ['TOTAL SALA DE ESPERA', '', `${lista.length} pacientes`, '', '', '', `${enEspera} espera`, `${enAtencion} atenc.`, `${atendidos} fin.`]
+    });
+    this.onNotificar.emit(`Sala de Espera exportada en ${tipo === 'EXCEL' ? 'Excel (.xlsx)' : 'PDF'} contable.`);
   }
 }

@@ -354,9 +354,12 @@ export class PanelChoferRutaComponent {
 
     if (cuenta) {
       cuenta.estado = 'PAGADA';
+      this.counterState.syncEstadoCuentaActiva(cuenta.id_orden, 'PAGADA');
     }
 
-    this.counterState.comprobantes.unshift({
+    this.counterState.syncActualizarParadaRuta(parada.id_parada, parada);
+
+    const nuevoComp = {
       id: Date.now(),
       tipo: this.posTipoComprobante,
       serie,
@@ -366,23 +369,27 @@ export class PanelChoferRutaComponent {
       fecha: new Date().toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
       total,
       metodoPago: metodoFinal,
-      estado: 'EMITIDO'
-    });
+      estado: 'EMITIDO' as const
+    };
+    this.counterState.comprobantes.unshift(nuevoComp);
+    this.counterState.syncGuardarComprobante(nuevoComp, cuenta?.id_orden);
 
     const canalPrincipal = metodoFinal.includes('YAPE') ? 'YAPE'
       : (metodoFinal.includes('PLIN') ? 'PLIN'
       : (metodoFinal.includes('POS') || metodoFinal.includes('TARJETA') || metodoFinal.includes('TRANSFERENCIA') ? 'POS' : 'EFECTIVO'));
 
-    this.counterState.movimientosCaja.unshift({
+    const nuevoMov = {
       id: Date.now(),
-      tipo: 'INGRESO',
-      canal: canalPrincipal,
+      tipo: 'INGRESO' as const,
+      canal: canalPrincipal as 'EFECTIVO' | 'YAPE' | 'PLIN' | 'POS' | 'TRANSFERENCIA',
       motivo: `Cobro Movilidad: ${parada.paciente} (${parada.tutor})`,
       monto: total,
       hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       usuario: 'Movilidad (Chofer)',
       comprobante: nroSerie
-    });
+    };
+    this.counterState.movimientosCaja.unshift(nuevoMov);
+    this.counterState.syncGuardarMovimientoCaja(nuevoMov);
 
     this.mostrarPagoModal = false;
     this.pagosAplicados = [];
@@ -391,6 +398,7 @@ export class PanelChoferRutaComponent {
 
   cambiarEstadoParada(parada: ParadaHojaRuta, nuevoEstado: 'PENDIENTE' | 'EN_CAMINO' | 'EN_PUERTA' | 'A_BORDO' | 'ENTREGADO'): void {
     parada.estado = nuevoEstado;
+    this.counterState.syncActualizarParadaRuta(parada.id_parada, { estado: nuevoEstado });
     if (nuevoEstado === 'ENTREGADO') {
       parada.hora_real = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       this.onNotificar.emit(`Parada #${parada.orden} completada para ${parada.paciente}.`);

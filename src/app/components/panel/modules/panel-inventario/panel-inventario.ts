@@ -208,10 +208,13 @@ export class PanelInventarioComponent {
       const idx = this.counterState.proveedores.findIndex(p => p.id === this.proveedorForm.id);
       if (idx !== -1) {
         this.counterState.proveedores[idx] = { ...this.proveedorForm };
+        this.counterState.syncActualizarProveedor(this.counterState.proveedores[idx]);
         this.onNotificar.emit(`Proveedor "${this.proveedorForm.razonSocial}" actualizado correctamente.`);
       }
     } else {
-      this.counterState.proveedores.unshift({ ...this.proveedorForm });
+      const nuevo = { ...this.proveedorForm };
+      this.counterState.proveedores.unshift(nuevo);
+      this.counterState.syncGuardarProveedor(nuevo);
       this.onNotificar.emit(`Nuevo proveedor "${this.proveedorForm.razonSocial}" registrado.`);
     }
 
@@ -225,7 +228,9 @@ export class PanelInventarioComponent {
 
   eliminarProveedor(): void {
     if (this.proveedorToDelete) {
-      this.counterState.proveedores = this.counterState.proveedores.filter(p => p.id !== this.proveedorToDelete!.id);
+      const idEliminar = this.proveedorToDelete.id;
+      this.counterState.proveedores = this.counterState.proveedores.filter(p => p.id !== idEliminar);
+      this.counterState.syncEliminarProveedor(idEliminar);
       this.onNotificar.emit(`Proveedor "${this.proveedorToDelete.razonSocial}" eliminado.`);
       this.showDeleteProveedorModal = false;
       this.proveedorToDelete = null;
@@ -299,10 +304,13 @@ export class PanelInventarioComponent {
       const idx = this.counterState.ordenesCompra.findIndex(o => o.id === this.ordenForm.id);
       if (idx !== -1) {
         this.counterState.ordenesCompra[idx] = { ...this.ordenForm };
+        this.counterState.syncActualizarOrdenCompra(this.counterState.ordenesCompra[idx]);
         this.onNotificar.emit(`Orden ${this.ordenForm.nroOrden} actualizada.`);
       }
     } else {
-      this.counterState.ordenesCompra.unshift({ ...this.ordenForm });
+      const nueva = { ...this.ordenForm };
+      this.counterState.ordenesCompra.unshift(nueva);
+      this.counterState.syncGuardarOrdenCompra(nueva);
       this.onNotificar.emit(`Orden de Compra ${this.ordenForm.nroOrden} generada por S/ ${this.ordenForm.total.toFixed(2)}.`);
     }
 
@@ -316,7 +324,9 @@ export class PanelInventarioComponent {
 
   eliminarOrden(): void {
     if (this.ordenToDelete) {
-      this.counterState.ordenesCompra = this.counterState.ordenesCompra.filter(o => o.id !== this.ordenToDelete!.id);
+      const idEliminar = this.ordenToDelete.id;
+      this.counterState.ordenesCompra = this.counterState.ordenesCompra.filter(o => o.id !== idEliminar);
+      this.counterState.syncEliminarOrdenCompra(idEliminar);
       this.onNotificar.emit(`Orden ${this.ordenToDelete.nroOrden} eliminada.`);
       this.showDeleteOrdenModal = false;
       this.ordenToDelete = null;
@@ -325,6 +335,7 @@ export class PanelInventarioComponent {
 
   cambiarEstadoOrden(o: OrdenCompraItem): void {
     o.estado = o.estado === 'RECIBIDO' ? 'PENDIENTE' : 'RECIBIDO';
+    this.counterState.syncActualizarOrdenCompra(o);
     this.onNotificar.emit(`Estado de Orden ${o.nroOrden} cambiado a ${o.estado}`);
   }
 }

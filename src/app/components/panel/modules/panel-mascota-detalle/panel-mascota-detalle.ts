@@ -672,6 +672,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
 
   guardarEdicionDatosGenerales(): void {
     Object.assign(this.mascota, this.mascotaEditForm);
+    this.counterState.syncActualizarMascota(this.mascota);
     this.editandoDatosGenerales = false;
     this.onNotificar.emit(`Datos generales de ${this.mascota.nombre} actualizados`);
   }
@@ -693,6 +694,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
       frecuenciaGrooming: this.mascotaEditForm.frecuenciaGrooming,
       diaPreferidoGrooming: this.mascotaEditForm.diaPreferidoGrooming
     });
+    this.counterState.syncActualizarMascota(this.mascota);
     this.editandoConfiguracionMascota = false;
     this.onNotificar.emit(`Configuración de ${this.mascota.nombre} guardada`);
   }
@@ -1188,7 +1190,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
 
     let nextLabId = this.counterState.examenesLaboratorioHCE.reduce((acc, e) => Math.max(acc, e.id_examen), 0) + 1;
     for (const ex of this.examenesAuxSeleccionados) {
-      this.counterState.examenesLaboratorioHCE.unshift({
+      const nuevoEx = {
         id_examen: nextLabId++,
         id_atencion: 1,
         paciente: this.mascota?.nombre || 'Paciente',
@@ -1198,12 +1200,14 @@ export class PanelMascotaDetalleComponent implements OnInit {
         institucion_derivada: ex.especificaciones || 'Historia Clínica',
         ordenado_por: 'Dr. Carlos Mendoza',
         fecha_solicitud: this.consultaForm.fechaHora,
-        estado: 'SOLICITADO'
-      });
+        estado: 'SOLICITADO' as const
+      };
+      this.counterState.examenesLaboratorioHCE.unshift(nuevoEx);
+      this.counterState.syncGuardarExamenLab(nuevoEx);
     }
 
     if (this.consultaForm.motivo === 'Orden de exámenes' && this.examenesAuxSeleccionados.length === 0 && this.consultaForm.examenClinico.trim()) {
-      this.counterState.examenesLaboratorioHCE.unshift({
+      const nuevoEx = {
         id_examen: nextLabId++,
         id_atencion: 1,
         paciente: this.mascota?.nombre || 'Paciente',
@@ -1212,8 +1216,51 @@ export class PanelMascotaDetalleComponent implements OnInit {
         categoria: inferirCategoria(this.consultaForm.examenClinico),
         institucion_derivada: 'Historia Clínica',
         fecha_solicitud: this.consultaForm.fechaHora,
-        estado: 'SOLICITADO'
-      });
+        estado: 'SOLICITADO' as const
+      };
+      this.counterState.examenesLaboratorioHCE.unshift(nuevoEx);
+      this.counterState.syncGuardarExamenLab(nuevoEx);
+    }
+
+    this.counterState.syncGuardarAtencionMedica({
+      id_atencion: Date.now(),
+      id_cita: 0,
+      id_veterinario: 3,
+      veterinarioNombre: 'Dr. Carlos Mendoza',
+      colegiaturaCMVP: 'CMVP',
+      paciente: this.mascota?.nombre || 'Paciente',
+      especie: this.mascota?.especie || 'Perro',
+      raza: this.mascota?.raza || '',
+      tutor: this.mascota?.tutorNombre || 'Tutor',
+      telefono: this.mascota?.tutorTelefono || '',
+      anamnesis: this.consultaForm.anamnesis,
+      examen_fisico: this.consultaForm.examenClinico,
+      diagnostico_presuntivo: this.diagnosticosSeleccionados.join(', '),
+      tratamiento_evolucion: this.tratamientosSeleccionados.map(t => t.concepto).join(', '),
+      inicio: this.consultaForm.fechaHora,
+      estado: 'ABIERTA'
+    });
+
+    if (this.recetaItems.length > 0) {
+      const nuevaReceta = {
+        id_receta: Date.now(),
+        id_atencion: 0,
+        paciente: this.mascota?.nombre || 'Paciente',
+        tutor: this.mascota?.tutorNombre || 'Tutor',
+        veterinario: 'Dr. Carlos Mendoza',
+        colegiaturaCMVP: 'CMVP',
+        fecha: this.consultaForm.fechaHora,
+        indicaciones_generales: this.consultaForm.comentarios || '',
+        detalles: this.recetaItems.map(r => ({
+          producto: r.medicamento,
+          dosis: r.cantidadToma || '1',
+          frecuencia: r.frecuencia || 'Según indicación',
+          duracion_dias: parseInt(r.duracion, 10) || 7,
+          via: (r.via || 'ORAL') as any
+        }))
+      };
+      this.counterState.recetasMedicasHCE.unshift(nuevaReceta);
+      this.counterState.syncGuardarReceta(nuevaReceta);
     }
 
     this.registrandoConsulta = false;
@@ -1223,6 +1270,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
   guardarNotaMascota(): void {
     if (this.mascota && this.notaMascotaTexto.trim()) {
       this.mascota.notas = this.notaMascotaTexto.trim();
+      this.counterState.syncActualizarMascota(this.mascota);
       this.mostrarInputNotaMascota = false;
       this.notaMascotaTexto = '';
       this.onNotificar.emit('Nota guardada correctamente');

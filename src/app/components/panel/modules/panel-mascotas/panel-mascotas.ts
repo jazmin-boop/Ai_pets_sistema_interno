@@ -1,7 +1,8 @@
-import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CounterStateService } from '../../../../services/counter-state.service';
+import { ExportContableService } from '../../../../services/export-contable.service';
 import { MascotaRegistro, ClienteTutor } from '../../../../models/counter-panel.models';
 import { PanelMascotaDetalleComponent } from '../panel-mascota-detalle/panel-mascota-detalle';
 
@@ -13,6 +14,8 @@ import { PanelMascotaDetalleComponent } from '../panel-mascota-detalle/panel-mas
 })
 export class PanelMascotasComponent implements OnInit, OnChanges {
   readonly Math = Math;
+  private exportContable = inject(ExportContableService);
+  vistaCompactaMascotas = false;
   @Input() modoGrooming = false;
   @Input() modoMedico = false;
   @Input() modoHistoriasDia = false;
@@ -232,7 +235,27 @@ export class PanelMascotasComponent implements OnInit, OnChanges {
 
   exportar(tipo: 'PDF' | 'EXCEL'): void {
     this.showExportarDropdown = false;
-    this.onNotificar.emit(`Exportando listado de mascotas a ${tipo}...`);
+    const lista = this.mascotasFiltradas;
+    const caninos = lista.filter(m => (m.especie || '').toLowerCase().includes('perr') || (m.especie || '').toLowerCase().includes('can')).length;
+    const felinos = lista.filter(m => (m.especie || '').toLowerCase().includes('gat') || (m.especie || '').toLowerCase().includes('fel')).length;
+    const esterilizados = lista.filter(m => m.esterilizado).length;
+    this.exportContable.exportar({
+      titulo: 'Cuadro Comparativo Contable — Padrón de Mascotas',
+      subtitulo: 'Registro de pacientes, especies y cobertura clínica/grooming',
+      modulo: 'MASCOTAS / PACIENTES',
+      archivoBase: 'mascotas_padron_contable',
+      formato: tipo,
+      resumenComparativo: [
+        { concepto: 'Total Pacientes Filtrados', actual: lista.length, anterior: lista.length, variacionPct: '0.0%', participacionPct: '100.0%', observacion: 'Base activa' },
+        { concepto: 'Pacientes Caninos', actual: caninos, anterior: caninos, variacionPct: '0.0%', participacionPct: lista.length ? `${((caninos / lista.length) * 100).toFixed(1)}%` : '0.0%', observacion: 'Canino' },
+        { concepto: 'Pacientes Felinos', actual: felinos, anterior: felinos, variacionPct: '0.0%', participacionPct: lista.length ? `${((felinos / lista.length) * 100).toFixed(1)}%` : '0.0%', observacion: 'Felino' },
+        { concepto: 'Pacientes Esterilizados', actual: esterilizados, anterior: esterilizados, variacionPct: '0.0%', participacionPct: lista.length ? `${((esterilizados / lista.length) * 100).toFixed(1)}%` : '0.0%', observacion: 'Control preventivo' }
+      ],
+      detalleHeaders: ['HC', 'Nombre', 'Especie', 'Raza', 'Sexo', 'Peso (kg)', 'Tutor', 'Teléfono', 'Estado'],
+      detalleRows: lista.map(m => [m.nroHistoria || m.hc || m.id, m.nombre, m.especie, m.raza, m.sexo, m.pesoKg || 0, m.tutorNombre, m.tutorTelefono, m.estado]),
+      detalleTotales: ['TOTAL PACIENTES', `${lista.length} mascotas`, `${caninos} Can.`, `${felinos} Fel.`, '', '', '', '', '']
+    });
+    this.onNotificar.emit(`Mascotas exportadas en ${tipo === 'EXCEL' ? 'Excel (.xlsx)' : 'PDF'} contable.`);
   }
 
   abrirOpcionesTabla(opcion: string): void {
@@ -333,6 +356,7 @@ export class PanelMascotasComponent implements OnInit, OnChanges {
     atencion.diagnostico_presuntivo = this.historiaEditForm.diagnosticoPresuntivo;
     atencion.diagnostico_definitivo = this.historiaEditForm.diagnosticoDefinitivo;
     atencion.tratamiento_evolucion = this.historiaEditForm.tratamiento;
+    this.counterState.syncGuardarAtencionMedica(atencion);
 
     this.showModalEditarHistoria = false;
     this.historiaMascotaEditando = null;
@@ -347,7 +371,9 @@ export class PanelMascotasComponent implements OnInit, OnChanges {
 
   eliminarMascota(): void {
     if (!this.mascotaToDelete) return;
-    this.counterState.mascotas = this.counterState.mascotas.filter(m => m.id !== this.mascotaToDelete!.id);
+    const idEliminar = this.mascotaToDelete!.id;
+    this.counterState.mascotas = this.counterState.mascotas.filter(m => m.id !== idEliminar);
+    this.counterState.syncEliminarMascota(idEliminar);
     this.onNotificar.emit(`Mascota "${this.mascotaToDelete.nombre}" eliminada del registro`);
     this.showDeleteMascotaModal = false;
     this.mascotaToDelete = null;
@@ -406,11 +432,11 @@ export class PanelMascotasComponent implements OnInit, OnChanges {
 
   guardarMascota(): void {
     if (!this.mascotaForm.nombre.trim()) {
-      alert('Por favor ingresa el nombre de la mascota');
+      this.onNotificar.emit('Por favor ingresa el nombre de la mascota');
       return;
     }
     if (!this.mascotaForm.tutorNombre.trim()) {
-      alert('Por favor selecciona o escribe el cliente / tutor');
+      this.onNotificar.emit('Por favor selecciona o escribe el cliente / tutor');
       return;
     }
 
@@ -418,10 +444,13 @@ export class PanelMascotasComponent implements OnInit, OnChanges {
       const idx = this.counterState.mascotas.findIndex(m => m.id === this.mascotaForm.id);
       if (idx !== -1) {
         this.counterState.mascotas[idx] = { ...this.mascotaForm };
+        this.counterState.syncActualizarMascota(this.counterState.mascotas[idx]);
       }
       this.onNotificar.emit(`Mascota "${this.mascotaForm.nombre}" actualizada`);
     } else {
-      this.counterState.mascotas.unshift({ ...this.mascotaForm });
+      const nueva = { ...this.mascotaForm };
+      this.counterState.mascotas.unshift(nueva);
+      this.counterState.syncGuardarMascota(nueva);
       this.onNotificar.emit(`Nueva mascota "${this.mascotaForm.nombre}" registrada`);
     }
     this.showModalMascota = false;

@@ -85,13 +85,16 @@ export class PanelMedicoInstitucionesComponent {
       return;
     }
 
-    this.counterState.institucionesReferencia.unshift({ ...this.institucionForm });
+    const nuevaInst = { ...this.institucionForm };
+    this.counterState.institucionesReferencia.unshift(nuevaInst);
+    this.counterState.syncGuardarInstitucion(nuevaInst);
     this.showModalNuevaInstitucion = false;
     this.onNotificar.emit(`Institución aliada ${this.institucionForm.nombre} agregada a la red de derivación.`);
   }
 
   toggleActivo(inst: InstitucionReferencia): void {
     inst.activo = !inst.activo;
+    this.counterState.syncActualizarInstitucion(inst);
     this.onNotificar.emit(`Estado de convenio con ${inst.nombre} actualizado a: ${inst.activo ? 'ACTIVO' : 'INACTIVO'}.`);
   }
 

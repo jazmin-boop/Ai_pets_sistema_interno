@@ -100,7 +100,9 @@ export class PanelChoferCalendarioComponent {
       return;
     }
 
-    this.counterState.citas.unshift({ ...this.movilidadForm });
+    const nueva = { ...this.movilidadForm };
+    this.counterState.citas.unshift(nueva);
+    this.counterState.syncGuardarCita(nueva);
     this.showModalNuevaMovilidad = false;
     this.onNotificar.emit(`Traslado agendado con éxito para ${this.movilidadForm.paciente}.`);
   }

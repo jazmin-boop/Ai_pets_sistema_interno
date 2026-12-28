@@ -12,7 +12,7 @@
     <!-- ============================================== -->
   <!-- BARRA SUPERIOR PARA MÓVILES (HAMBURGUESA)      -->
   <!-- ============================================== -->
-  <div class="md:hidden bg-white border-b border-gray-200 text-gray-800 px-4 py-3 flex items-center justify-between sticky top-0 z-20 shadow-xs">
+  <div class="aipets-mobile-topbar md:hidden bg-white border-b border-gray-200 text-gray-800 px-4 py-3 flex items-center justify-between sticky top-0 z-20 shadow-xs">
     <div class="flex items-center gap-2.5">
       <img src="logo.png" alt="AI Pets" class="h-8 w-auto object-contain bg-white rounded-lg p-0.5 shadow-2xs border border-gray-100">
       <div>
@@ -1255,7 +1255,7 @@
   <!-- ============================================== -->
   <!-- ÁREA DE CONTENIDO PRINCIPAL                    -->
   <!-- ============================================== -->
-  <main class="flex-1 flex flex-col min-w-0 min-h-screen">
+  <main class="aipets-main-shell flex-1 flex flex-col min-w-0 min-h-screen">
     
     <!-- BARRA SUPERIOR DESKTOP (HEADER BLANCO CON COUNTER ACTIVO EN EL EXTREMO DERECHO E ICONOS RÁPIDOS) -->
     <header class="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-xs px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
@@ -1448,11 +1448,11 @@
                   <span class="text-[10px]">▾</span>
                 </button>
                 <div *ngIf="showProdExportarDropdown" class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-xl p-2 z-40 space-y-1 text-xs animate-in fade-in">
-                  <button type="button" (click)="showProdExportarDropdown = false; showToast('Exportando productos a PDF...')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
+                  <button type="button" (click)="exportarProductos('PDF')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
                     <svg class="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                     <span>Exportar PDF</span>
                   </button>
-                  <button type="button" (click)="showProdExportarDropdown = false; showToast('Exportando productos a Excel...')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
+                  <button type="button" (click)="exportarProductos('EXCEL')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
                     <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     <span>Exportar Excel</span>
                   </button>
@@ -1472,8 +1472,8 @@
                   <span class="text-[10px]">▾</span>
                 </button>
                 <div *ngIf="showProdOpcionesDropdown" class="absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-40 space-y-0.5 text-xs animate-in fade-in">
-                  <button type="button" (click)="showProdOpcionesDropdown = false; showToast('Configurando columnas...')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 font-medium cursor-pointer">Mostrar/Ocultar columnas</button>
-                  <button type="button" (click)="showProdOpcionesDropdown = false; showToast('Abriendo papelera de productos...')" class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-medium cursor-pointer">Ir a la papelera</button>
+                  <button type="button" (click)="showProdOpcionesDropdown = false; pageSize = pageSize === 12 ? 25 : 12; currentPage = 1; showToast('Mostrando ' + pageSize + ' productos por página')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 font-medium cursor-pointer">Cambiar densidad ({{ pageSize === 12 ? '25' : '12' }} filas)</button>
+                  <button type="button" (click)="showProdOpcionesDropdown = false; selectedStockFilter = 'AGOTADOS'; currentPage = 1; showToast('Mostrando productos agotados')" class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-medium cursor-pointer">Ver productos agotados</button>
                 </div>
               </div>
             </div>
@@ -1851,8 +1851,11 @@
               <div *ngIf="showGroomingDashExportar"
                    (click)="$event.stopPropagation()"
                    class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-30 text-xs font-medium">
-                <button type="button" (click)="exportarGroomingDashCSV()" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 cursor-pointer">
-                  Exportar Excel (CSV)
+                <button type="button" (click)="exportarGroomingDashCSV('PDF')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 cursor-pointer">
+                  Exportar PDF
+                </button>
+                <button type="button" (click)="exportarGroomingDashCSV('EXCEL')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-700 cursor-pointer">
+                  Exportar Excel (.xlsx)
                 </button>
               </div>
             </div>
@@ -2222,11 +2225,11 @@
                   <span class="text-[10px]">▾</span>
                 </button>
                 <div *ngIf="showServExportarDropdown" class="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-xl p-2 z-40 space-y-1 text-xs animate-in fade-in">
-                  <button type="button" (click)="showServExportarDropdown = false; showToast('Exportando servicios a PDF...')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
+                  <button type="button" (click)="exportarServicios('PDF')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
                     <svg class="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                     <span>Exportar PDF</span>
                   </button>
-                  <button type="button" (click)="showServExportarDropdown = false; showToast('Exportando servicios a Excel...')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
+                  <button type="button" (click)="exportarServicios('EXCEL')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 font-medium flex items-center gap-2 cursor-pointer">
                     <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     <span>Exportar Excel</span>
                   </button>
@@ -2246,8 +2249,8 @@
                   <span class="text-[10px]">▾</span>
                 </button>
                 <div *ngIf="showServOpcionesDropdown" class="absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-40 space-y-0.5 text-xs animate-in fade-in">
-                  <button type="button" (click)="showServOpcionesDropdown = false; showToast('Configurando columnas...')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 font-medium cursor-pointer">Mostrar/Ocultar columnas</button>
-                  <button type="button" (click)="showServOpcionesDropdown = false; showToast('Abriendo papelera de servicios...')" class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-medium cursor-pointer">Ir a la papelera</button>
+                  <button type="button" (click)="showServOpcionesDropdown = false; serviciosPageSize = serviciosPageSize === 12 ? 25 : 12; serviciosCurrentPage = 1; showToast('Mostrando ' + serviciosPageSize + ' servicios por página')" class="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 font-medium cursor-pointer">Cambiar densidad ({{ serviciosPageSize === 12 ? '25' : '12' }} filas)</button>
+                  <button type="button" (click)="showServOpcionesDropdown = false; selectedServicioStockFilter = 'PAUSADOS'; serviciosCurrentPage = 1; showToast('Mostrando servicios pausados')" class="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-medium cursor-pointer">Ver servicios pausados</button>
                 </div>
               </div>
             </div>

@@ -263,6 +263,7 @@ export class PanelObservacionesComponent {
         inc.tipo = this.editTipo;
         inc.severidad = this.editSeveridad;
         inc.descripcion = this.editDescripcion.trim();
+        this.counterState.syncActualizarIncidenciaGrooming(inc.id_incidencia, inc);
       }
     } else {
       const ficha = this.counterState.fichasGrooming.find(f => f.id_ficha === target.id_ficha);
@@ -290,6 +291,7 @@ export class PanelObservacionesComponent {
       this.counterState.incidenciasGrooming = this.counterState.incidenciasGrooming.filter(
         i => i.id_incidencia !== target.id
       );
+      this.counterState.syncEliminarIncidenciaGrooming(target.id);
     } else {
       const ficha = this.counterState.fichasGrooming.find(f => f.id_ficha === target.id_ficha);
       if (ficha?.historialMedico) {
@@ -336,6 +338,7 @@ export class PanelObservacionesComponent {
     };
 
     this.counterState.incidenciasGrooming.unshift(nueva);
+    this.counterState.syncGuardarIncidenciaGrooming(nueva);
 
     if (!ficha.historialMedico) ficha.historialMedico = [];
     ficha.historialMedico.unshift({

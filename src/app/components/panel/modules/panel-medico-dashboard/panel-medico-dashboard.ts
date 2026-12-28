@@ -176,6 +176,7 @@ export class PanelMedicoDashboardComponent {
   iniciarTriajeParaCita(cita: any): void {
     if (cita && cita.estado !== 'FINALIZADA' && cita.estado !== 'CANCELADA') {
       cita.estado = 'EN_ATENCION';
+      this.counterState.syncActualizarCita(cita.id, { estado: 'EN_ATENCION' });
     }
     this.menuOpcionesCitaId = null;
     this.onAtenderPaciente.emit(cita);
@@ -193,12 +194,14 @@ export class PanelMedicoDashboardComponent {
   finalizarCita(cita: any): void {
     this.menuOpcionesCitaId = null;
     cita.estado = 'FINALIZADA';
+    this.counterState.syncActualizarCita(cita.id, { estado: 'FINALIZADA' });
     this.onNotificar.emit(`Consulta de ${cita.paciente} marcada como terminada`);
   }
 
   cancelarCita(cita: any): void {
     this.menuOpcionesCitaId = null;
     cita.estado = 'CANCELADA';
+    this.counterState.syncActualizarCita(cita.id, { estado: 'CANCELADA' });
     this.onNotificar.emit(`Cita de ${cita.paciente} cancelada`);
   }
 

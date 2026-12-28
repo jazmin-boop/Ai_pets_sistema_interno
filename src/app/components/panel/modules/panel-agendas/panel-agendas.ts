@@ -104,10 +104,13 @@ export class PanelAgendasComponent {
       const idx = this.counterState.citas.findIndex((c: CitaAgendaCounter) => c.id === this.citaForm.id);
       if (idx !== -1) {
         this.counterState.citas[idx] = { ...this.citaForm };
+        this.counterState.syncActualizarCita(this.citaForm.id, this.citaForm);
         this.onNotificar.emit(`Cita de ${this.citaForm.paciente} actualizada.`);
       }
     } else {
-      this.counterState.citas.unshift({ ...this.citaForm });
+      const nueva = { ...this.citaForm };
+      this.counterState.citas.unshift(nueva);
+      this.counterState.syncGuardarCita(nueva);
       this.onNotificar.emit(`Cita agendada para ${this.citaForm.paciente} (${this.citaForm.servicio})`);
     }
     this.showModalAgendarCita = false;
@@ -117,11 +120,13 @@ export class PanelAgendasComponent {
     const ahora = new Date();
     cita.horaLlegada = ahora.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     cita.estado = 'LLEGO';
+    this.counterState.syncActualizarCita(cita.id, { estado: 'LLEGO', horaLlegada: cita.horaLlegada });
     this.onNotificar.emit(`Llegada confirmada: ${cita.paciente} en sala de espera. Notificado.`);
   }
 
   cancelarCitaAgenda(cita: CitaAgendaCounter): void {
     cita.estado = 'CANCELADA';
+    this.counterState.syncActualizarCita(cita.id, { estado: 'CANCELADA' });
     this.onNotificar.emit(`Cita de ${cita.paciente} cancelada. Horario liberado.`);
   }
 }

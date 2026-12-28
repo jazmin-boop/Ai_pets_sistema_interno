@@ -198,19 +198,24 @@ export class PanelChoferEntregasComponent {
     const cta = this.getCuentaActiva(this.paradaParaCobro);
     if (cta && cta.estado === 'PRECARGADA') {
       cta.estado = 'PAGADA';
+      this.counterState.syncEstadoCuentaActiva(cta.id_orden, 'PAGADA');
     }
 
+    this.counterState.syncActualizarParadaRuta(this.paradaParaCobro.id_parada, this.paradaParaCobro);
+
     // Registrar en movimientos de caja como ingreso recaudado en ruta
-    this.counterState.movimientosCaja.unshift({
+    const nuevoMov = {
       id: Date.now(),
-      tipo: 'INGRESO',
-      canal: this.metodoSeleccionado === 'EFECTIVO' ? 'EFECTIVO' : (this.metodoSeleccionado === 'YAPE' ? 'YAPE' : (this.metodoSeleccionado === 'PLIN' ? 'PLIN' : 'POS')),
+      tipo: 'INGRESO' as const,
+      canal: (this.metodoSeleccionado === 'EFECTIVO' ? 'EFECTIVO' : (this.metodoSeleccionado === 'YAPE' ? 'YAPE' : (this.metodoSeleccionado === 'PLIN' ? 'PLIN' : 'POS'))) as 'EFECTIVO' | 'YAPE' | 'PLIN' | 'POS',
       motivo: `Cobro Movilidad: ${this.paradaParaCobro.paciente} (${this.paradaParaCobro.tutor})`,
       monto,
       hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       usuario: 'Movilidad (Chofer)',
       comprobante: this.paradaParaCobro.nro_operacion
-    });
+    };
+    this.counterState.movimientosCaja.unshift(nuevoMov);
+    this.counterState.syncGuardarMovimientoCaja(nuevoMov);
 
     this.showModalCobro = false;
     this.onNotificar.emit(`Cobro de S/. ${monto.toFixed(2)} registrado por ${this.metodoSeleccionado}.`);
@@ -221,6 +226,7 @@ export class PanelChoferEntregasComponent {
     if (estado === 'ENTREGADO') {
       p.hora_real = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
+    this.counterState.syncActualizarParadaRuta(p.id_parada, { estado });
     this.menuOpcionesId = null;
     this.onNotificar.emit(`${p.paciente}: estado actualizado a ${this.getEstadoEntregaLabel(estado)}.`);
   }
@@ -233,6 +239,7 @@ export class PanelChoferEntregasComponent {
   marcarEntregado(p: ParadaHojaRuta): void {
     p.estado = 'ENTREGADO';
     p.hora_real = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.counterState.syncActualizarParadaRuta(p.id_parada, { estado: 'ENTREGADO' });
     this.onNotificar.emit(`Entrega de ${p.paciente} completada en su domicilio.`);
   }
 
@@ -262,6 +269,7 @@ export class PanelChoferEntregasComponent {
     this.entregaEnEdicion.hora_estimada = this.formEdicionEntrega.hora_estimada;
     this.entregaEnEdicion.monto_cobro = Number(this.formEdicionEntrega.monto_cobro) || 0;
     this.entregaEnEdicion.estado = this.formEdicionEntrega.estado;
+    this.counterState.syncActualizarParadaRuta(this.entregaEnEdicion.id_parada, this.entregaEnEdicion);
     this.onNotificar.emit(`Entrega de ${this.entregaEnEdicion.paciente} actualizada.`);
     this.entregaEnEdicion = null;
   }
@@ -274,6 +282,7 @@ export class PanelChoferEntregasComponent {
   eliminarEntrega(p: ParadaHojaRuta): void {
     this.menuOpcionesId = null;
     this.counterState.hojaRutaChofer = this.counterState.hojaRutaChofer.filter(item => item.id_parada !== p.id_parada);
+    this.counterState.syncEliminarParadaRuta(p.id_parada);
     this.onNotificar.emit(`Entrega de ${p.paciente} eliminada.`);
   }
 }

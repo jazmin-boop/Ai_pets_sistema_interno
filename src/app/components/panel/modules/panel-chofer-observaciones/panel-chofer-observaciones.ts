@@ -177,6 +177,7 @@ export class PanelChoferObservacionesComponent {
     this.counterState.calificacionesInDrive = this.counterState.calificacionesInDrive.filter(
       x => x.id_calificacion !== c.id_calificacion
     );
+    this.counterState.syncEliminarCalificacionViaje(c.id_calificacion);
     this.menuOpcionesId = null;
     this.onNotificar.emit(`Registro de ${c.paciente} (${c.tutor}) eliminado de la lista.`);
   }
@@ -230,12 +231,15 @@ export class PanelChoferObservacionesComponent {
       );
       if (idx >= 0) {
         this.counterState.calificacionesInDrive[idx] = { ...this.calificacionForm };
+        this.counterState.syncActualizarCalificacionViaje(this.counterState.calificacionesInDrive[idx]);
       }
       this.showModalCalificar = false;
       this.onNotificar.emit(`Calificación actualizada para ${this.calificacionForm.paciente}.`);
       return;
     }
-    this.counterState.calificacionesInDrive.unshift({ ...this.calificacionForm });
+    const nueva = { ...this.calificacionForm };
+    this.counterState.calificacionesInDrive.unshift(nueva);
+    this.counterState.syncGuardarCalificacionViaje(nueva);
     this.showModalCalificar = false;
     this.onNotificar.emit(`Calificación guardada para ${this.calificacionForm.paciente} y su tutor.`);
   }

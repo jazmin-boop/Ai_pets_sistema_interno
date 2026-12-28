@@ -111,6 +111,7 @@ export class PanelMedicoPacientesComponent {
 
     const nuevaMascota = { ...this.pacienteForm };
     this.counterState.mascotas.unshift(nuevaMascota);
+    this.counterState.syncGuardarMascota(nuevaMascota);
 
     // Si el tutor no está en la lista de clientes, agregarlo
     const existeCliente = this.counterState.clientes.find(c => c.nroDoc === nuevaMascota.tutorDni);
@@ -130,6 +131,7 @@ export class PanelMedicoPacientesComponent {
         creadoEn: '12/11/2026'
       };
       this.counterState.clientes.unshift(nuevoCliente);
+      this.counterState.syncGuardarCliente(nuevoCliente);
     }
 
     this.showModalNuevoPaciente = false;

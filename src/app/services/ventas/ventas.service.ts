@@ -86,29 +86,8 @@ export class VentasService {
     try {
       const rawRanking = localStorage.getItem(this.STORAGE_KEY_RANKING);
       const rawHistorial = localStorage.getItem(this.STORAGE_KEY_VENTAS);
-
-      if (rawRanking) {
-        this.salesMap = JSON.parse(rawRanking);
-      } else {
-        // Inicializar con ventas base realistas para los productos estrella del catálogo
-        this.salesMap = {
-          'nexgard': 58,
-          'prevecta': 52,
-          'bravecto': 46,
-          'ricocan': 42,
-          'canbo': 39,
-          'simparica': 35,
-          'hills': 31,
-          'pro plan': 28,
-          'croquetas': 25,
-          'antiparasitario': 34
-        };
-        this.guardarRanking();
-      }
-
-      if (rawHistorial) {
-        this.historial = JSON.parse(rawHistorial);
-      }
+      if (rawRanking) this.salesMap = JSON.parse(rawRanking);
+      if (rawHistorial) this.historial = JSON.parse(rawHistorial);
     } catch (e) {
       console.warn('Error al leer historial de ventas en localStorage:', e);
     }

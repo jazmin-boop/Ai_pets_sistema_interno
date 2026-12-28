@@ -269,12 +269,14 @@ export class PanelMedicoAgendaComponent {
 
   atenderCita(c: CitaAgendaCounter): void {
     c.estado = 'EN_ATENCION';
+    this.counterState.syncActualizarCita(c.id, { estado: 'EN_ATENCION' });
     this.onAtenderPaciente.emit(c);
   }
 
   marcarLlegada(c: CitaAgendaCounter): void {
     c.estado = 'LLEGO';
     c.horaLlegada = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.counterState.syncActualizarCita(c.id, { estado: 'LLEGO', horaLlegada: c.horaLlegada });
     this.onNotificar.emit(` ${c.paciente} ingresó a sala de espera/triaje.`);
   }
 
@@ -305,7 +307,9 @@ export class PanelMedicoAgendaComponent {
       return;
     }
 
-    this.counterState.citas.unshift({ ...this.citaForm });
+    const nuevaCita = { ...this.citaForm };
+    this.counterState.citas.unshift(nuevaCita);
+    this.counterState.syncGuardarCita(nuevaCita);
     this.showModalNuevaCita = false;
     this.onNotificar.emit(`Cita médica agendada para ${this.citaForm.paciente} (${this.citaForm.hora}).`);
   }
