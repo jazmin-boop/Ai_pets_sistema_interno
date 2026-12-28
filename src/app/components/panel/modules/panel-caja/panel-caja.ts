@@ -1181,7 +1181,7 @@ export class PanelCajaComponent implements OnInit, OnChanges {
     this.showExportarPresupuestoMenu = false;
     const lista = this.presupuestosFiltrados;
     const total = +lista.reduce((s, p) => s + (Number(p.total) || 0), 0).toFixed(2);
-    const aprobados = lista.filter(p => p.estado === 'APROBADO' || p.estado === 'PAGADO').reduce((s, p) => s + (Number(p.total) || 0), 0);
+    const aprobados = lista.filter(p => p.estado === 'APROBADO' || p.estado === 'ACEPTADO').reduce((s, p) => s + (Number(p.total) || 0), 0);
     const pendientes = lista.filter(p => p.estado === 'PENDIENTE').reduce((s, p) => s + (Number(p.total) || 0), 0);
     this.exportContable.exportar({
       titulo: 'Cuadro Comparativo de Presupuestos y Cotizaciones',

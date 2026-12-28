@@ -859,7 +859,7 @@ export class PanelSalaEsperaComponent implements OnInit {
 
   exportar(tipo: 'PDF' | 'EXCEL'): void {
     this.closeAllDropdowns();
-    const lista = this.salaFiltrada;
+    const lista = this.pacientesFiltrados;
     const enEspera = lista.filter(p => p.estado === 'En espera').length;
     const enAtencion = lista.filter(p => p.estado === 'En atención').length;
     const atendidos = lista.filter(p => p.estado === 'Atendido').length;

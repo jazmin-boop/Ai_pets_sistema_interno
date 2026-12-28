@@ -451,6 +451,7 @@ export class SupabaseInternalService implements OnDestroy {
 
     if (error) {
       const { data: anySess } = await supabase.from('caja_sesion').select('id_caja_sesion').order('apertura', { ascending: false }).limit(1).single();
+      if (!anySess?.id_caja_sesion) throw error;
       return anySess.id_caja_sesion;
     }
     return created.id_caja_sesion;
