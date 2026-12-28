@@ -1,6 +1,7 @@
-import { Component, Output, EventEmitter, HostListener } from '@angular/core';
+import { Component, Output, EventEmitter, HostListener, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { CounterStateService } from '../../../../services/counter-state.service';
 
 @Component({
@@ -9,7 +10,7 @@ import { CounterStateService } from '../../../../services/counter-state.service'
   imports: [CommonModule, FormsModule],
   templateUrl: './panel-medico-dashboard.html'
 })
-export class PanelMedicoDashboardComponent {
+export class PanelMedicoDashboardComponent implements OnInit, OnDestroy {
   @Output() onNavegar = new EventEmitter<string>();
   @Output() onVerHistoriaPaciente = new EventEmitter<string>();
   @Output() onAtenderPaciente = new EventEmitter<any>();
@@ -25,9 +26,28 @@ export class PanelMedicoDashboardComponent {
   showExportarDropdown = false;
   showOpcionesDropdown = false;
   mesMiniCursor = new Date();
-  hoyISO = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+  private stateSub?: Subscription;
 
-  constructor(public counterState: CounterStateService) {}
+  get hoyISO(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  constructor(
+    public counterState: CounterStateService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit(): void {
+    this.counterState.hidratarDesdeSupabase();
+    this.stateSub = this.counterState.stateUpdated$.subscribe(() => {
+      this.cdr.markForCheck();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.stateSub?.unsubscribe();
+  }
 
   @HostListener('document:click')
   closeDropdowns(): void {
@@ -85,7 +105,22 @@ export class PanelMedicoDashboardComponent {
   }
 
   private get citasMedicasCombinadas() {
-    const base = this.counterState.citas.filter(c => c.tipo === 'MEDICA');
+    const base = this.counterState.citas
+      .filter(c => c.tipo === 'MEDICA')
+      .map(c => {
+        const pacKey = (c.paciente || '').trim().toLowerCase();
+        const salaMatch = this.counterState.salaEspera.find(s => {
+          const area = (s.salaAsignada || '').toLowerCase();
+          return !area.includes('baño') && !area.includes('movil') && (s.paciente || '').trim().toLowerCase() === pacKey;
+        });
+        let estado = c.estado;
+        if (salaMatch && estado !== 'CANCELADA' && estado !== 'FINALIZADA') {
+          if (salaMatch.estado === 'En atención') estado = 'EN_ATENCION';
+          else if (salaMatch.estado === 'Atendido') estado = 'FINALIZADA';
+          else if (salaMatch.estado === 'Cancelado') estado = 'CANCELADA';
+        }
+        return { ...c, estado, origen: 'CITA' as const, idSala: salaMatch?.id };
+      });
     const keys = new Set(base.map(c => (c.paciente || '').trim().toLowerCase()));
     const extra: any[] = [];
     for (const s of this.counterState.salaEspera) {
@@ -94,6 +129,8 @@ export class PanelMedicoDashboardComponent {
       if (!keys.has((s.paciente || '').trim().toLowerCase())) {
         extra.push({
           id: s.id,
+          origen: 'SALA' as const,
+          idSala: s.id,
           tipo: 'MEDICA',
           fecha: this.hoyISO,
           hora: (s.fechaRegistro || '').split(' ').slice(1).join(' ') || '09:00',
@@ -185,7 +222,7 @@ export class PanelMedicoDashboardComponent {
 
       const matchFecha = !this.filtroFecha || c.fecha === this.filtroFecha;
       const matchEstado =
-        this.filtroEstado === 'TODOS' ||
+        (this.filtroEstado === 'TODOS' && c.estado !== 'CANCELADA') ||
         (this.filtroEstado === 'ESPERA' && (c.estado === 'PROGRAMADA' || c.estado === 'LLEGO')) ||
         c.estado === this.filtroEstado;
 
@@ -229,8 +266,33 @@ export class PanelMedicoDashboardComponent {
   cancelarCita(cita: any): void {
     this.menuOpcionesCitaId = null;
     cita.estado = 'CANCELADA';
-    this.counterState.syncActualizarCita(cita.id, { estado: 'CANCELADA' });
+    if (cita.origen === 'SALA') {
+      this.counterState.syncActualizarSalaEspera(cita.id, 'Cancelado');
+    } else {
+      this.counterState.syncActualizarCita(cita.id, { estado: 'CANCELADA' });
+      if (cita.idSala) {
+        this.counterState.syncActualizarSalaEspera(cita.idSala, 'Cancelado');
+      }
+    }
     this.onNotificar.emit(`Cita de ${cita.paciente} cancelada`);
+  }
+
+  async eliminarCita(cita: any): Promise<void> {
+    this.menuOpcionesCitaId = null;
+    if (!confirm(`¿Eliminar la cita de ${cita.paciente}? Esta acción la quitará de la base de datos.`)) return;
+
+    let ok = true;
+    if (cita.origen === 'SALA') {
+      ok = await this.counterState.syncEliminarSalaEspera(cita.id);
+    } else {
+      ok = await this.counterState.syncEliminarCita(cita.id);
+      if (ok && cita.idSala) {
+        await this.counterState.syncEliminarSalaEspera(cita.idSala);
+      }
+    }
+    if (ok) {
+      this.onNotificar.emit(`Cita de ${cita.paciente} eliminada`);
+    }
   }
 
   verHistoriaClinica(cita?: any): void {

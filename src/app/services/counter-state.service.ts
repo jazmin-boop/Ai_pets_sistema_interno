@@ -301,6 +301,7 @@ export class CounterStateService {
   async syncEliminarCita(id: number): Promise<boolean> {
     try {
       await this.supabaseInternal.eliminarCita(id);
+      this.citas = this.citas.filter(c => c.id !== id);
       this.stateUpdated$.next();
       return true;
     } catch (e) {
@@ -332,6 +333,7 @@ export class CounterStateService {
   async syncEliminarSalaEspera(id: number): Promise<boolean> {
     try {
       await this.supabaseInternal.eliminarSalaEspera(id);
+      this.salaEspera = this.salaEspera.filter(s => s.id !== id);
       this.stateUpdated$.next();
       return true;
     } catch (e) {
