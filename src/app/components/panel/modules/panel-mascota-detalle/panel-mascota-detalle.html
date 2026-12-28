@@ -602,30 +602,14 @@
     <!-- VISTA LISTADO HISTORIA CLÍNICA -->
     <div *ngIf="!registrandoConsulta" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <!-- + Nuevo ▾ (13 opciones - solo Doctor) -->
-        <div *ngIf="modoMedico" class="relative">
-          <button
-            type="button"
-            (click)="$event.stopPropagation(); showNuevoHistoriaDropdown = !showNuevoHistoriaDropdown"
-            class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white text-xs font-bold inline-flex items-center gap-2 shadow-xs cursor-pointer transition">
-            <span>+ Nuevo</span>
-            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-
-          <div *ngIf="showNuevoHistoriaDropdown"
-               (click)="$event.stopPropagation()"
-               class="absolute left-0 mt-1 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs font-semibold text-slate-700 max-h-72 overflow-y-auto">
-            <button
-              *ngFor="let tipo of tiposEntradaClinica"
-              type="button"
-              (click)="abrirRegistroConsulta(tipo)"
-              class="w-full text-left px-3.5 py-2 hover:bg-cyan-50 hover:text-[#0F9EDA] transition cursor-pointer">
-              {{ tipo }}
-            </button>
-          </div>
-        </div>
+        <!-- + Nuevo (entra directo al registro - solo Doctor) -->
+        <button
+          *ngIf="modoMedico"
+          type="button"
+          (click)="abrirRegistroConsulta('Consulta')"
+          class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white text-xs font-bold inline-flex items-center gap-2 shadow-xs cursor-pointer transition">
+          <span>+ Nuevo</span>
+        </button>
 
         <div class="flex items-center gap-2">
           <select
@@ -717,7 +701,9 @@
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1.5">Motivo de Atención</label>
-          <input type="text" [(ngModel)]="consultaForm.motivo" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-slate-800 font-semibold outline-none focus:border-[#0F9EDA]" />
+          <select [(ngModel)]="consultaForm.motivo" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white text-slate-800 font-semibold outline-none focus:border-[#0F9EDA] cursor-pointer">
+            <option *ngFor="let tipo of tiposEntradaClinica" [value]="tipo">{{ tipo }}</option>
+          </select>
         </div>
       </div>
 

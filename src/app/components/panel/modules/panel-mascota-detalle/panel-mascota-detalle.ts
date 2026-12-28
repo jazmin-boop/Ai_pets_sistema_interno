@@ -949,7 +949,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
     if (!this.modoMedico) return;
     this.showNuevoHistoriaDropdown = false;
     this.consultaForm = {
-      fechaHora: '12-11-2026 ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      fechaHora: new Date().toLocaleDateString('es-PE') + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       motivo: tipo || 'Consulta',
       anamnesis: '',
       examenClinico: '',
