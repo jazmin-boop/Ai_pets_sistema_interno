@@ -867,20 +867,23 @@ export class PanelMascotaDetalleComponent implements OnInit {
         : catUpper.includes('MOVIL')
           ? 'MOVILIDAD'
           : 'MEDICA';
+      const especieCita: 'Perro' | 'Gato' = (this.mascota.especie || '').toLowerCase().includes('gat') ? 'Gato' : 'Perro';
       const nuevaCita = {
         id: Date.now(),
-        paciente: this.mascota.nombre,
-        especie: this.mascota.especie || 'Perro',
-        raza: this.mascota.raza || '',
-        tutor: this.nombreTutor,
-        motivo: tituloFinal,
+        tipo: tipoCita,
         fecha: fechaIso,
         hora: this.eventoCalendarioForm.horaInicio || '09:00',
-        sala: tipoCita === 'GROOMING' ? 'Área Grooming' : tipoCita === 'MOVILIDAD' ? 'Movilidad / Traslado' : 'Área Médica',
-        usuario: 'Dr. Carlos Mendoza',
+        paciente: this.mascota.nombre,
+        especie: especieCita,
+        raza: this.mascota.raza || '',
+        tutor: this.nombreTutor,
+        telefono: this.telefonoTutor || '',
+        servicio: tituloFinal,
+        responsable: 'Dr. Carlos Mendoza',
         estado: 'PROGRAMADA' as const,
-        tipo: tipoCita,
-        notas: this.eventoCalendarioForm.descripcion?.trim() || ''
+        precio: 0,
+        requiereMovilidad: tipoCita === 'MOVILIDAD',
+        observacion: this.eventoCalendarioForm.descripcion?.trim() || ''
       };
       this.counterState.citas.unshift(nuevaCita);
       this.counterState.syncGuardarCita(nuevaCita);

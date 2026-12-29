@@ -7,14 +7,13 @@
   <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-2">
       <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-        {{ subTab === 'ordenes' ? 'Órdenes de Laboratorio' : 'Resultados de Laboratorio' }}
+        Órdenes de Laboratorio
       </h1>
       <span class="text-xs text-slate-400">• Gestión de Exámenes & Diagnóstico</span>
     </div>
     <div class="flex items-center gap-2">
       <span class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-100">
-        {{ (subTab === 'ordenes' ? ordenesFiltradas : resultadosFiltrados).length }}
-        {{ subTab === 'ordenes' ? 'órdenes registradas' : 'resultados disponibles' }}
+        {{ ordenesFiltradas.length }} órdenes registradas
       </span>
       <button
         type="button"
@@ -175,7 +174,7 @@
         <thead>
           <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-600 font-bold select-none text-[11px]">
             <th class="py-3 px-3 text-center w-10">N°</th>
-            <th class="py-3 px-3 whitespace-nowrap">{{ subTab === 'ordenes' ? 'Fecha Solicitud' : 'Fecha Entrega' }}</th>
+            <th class="py-3 px-3 whitespace-nowrap">Fecha Solicitud</th>
             <th class="py-3 px-3 whitespace-nowrap">Paciente</th>
             <th class="py-3 px-3 whitespace-nowrap">Examen</th>
             <th class="py-3 px-3 whitespace-nowrap text-center">Estado</th>
@@ -184,14 +183,14 @@
         </thead>
         <tbody class="divide-y divide-slate-100 text-slate-700">
           <tr
-            *ngFor="let ex of (subTab === 'ordenes' ? ordenesFiltradas : resultadosFiltrados); let i = index"
+            *ngFor="let ex of ordenesFiltradas; let i = index"
             (click)="abrirModalDetalle(ex, false)"
             class="hover:bg-cyan-50/40 transition cursor-pointer group">
 
             <td class="py-3 px-3 text-center font-bold text-slate-500">{{ i + 1 }}</td>
 
             <td class="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">
-              {{ subTab === 'ordenes' ? ex.fecha_solicitud : (ex.fecha_resultado || ex.fecha_solicitud) }}
+              {{ ex.fecha_solicitud }}
             </td>
 
             <td class="py-3 px-3 whitespace-nowrap">
@@ -239,31 +238,7 @@
                   <span>Editar</span>
                 </button>
                 <button
-                  *ngIf="subTab === 'resultados'"
-                  type="button"
-                  (click)="abrirModalDetalle(ex, true)"
-                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-[#0F9EDA] text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
-                  <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
-                  <span>Subir archivo</span>
-                </button>
-                <button
-                  *ngIf="subTab === 'resultados'"
-                  type="button"
-                  (click)="descargarResultado(ex)"
-                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
-                  <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                  <span>Descargar</span>
-                </button>
-                <button
-                  *ngIf="subTab === 'resultados'"
-                  type="button"
-                  (click)="enviarPorWhatsApp(ex)"
-                  class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-emerald-700 flex items-center gap-2 cursor-pointer font-semibold">
-                  <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
-                  <span>Enviar por WhatsApp</span>
-                </button>
-                <button
-                  *ngIf="subTab === 'ordenes' && ex.estado === 'SOLICITADO'"
+                  *ngIf="ex.estado === 'SOLICITADO'"
                   type="button"
                   (click)="cambiarEstado(ex, 'EN_PROCESO')"
                   class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-slate-700 flex items-center gap-2 cursor-pointer font-medium">
@@ -282,9 +257,9 @@
             </td>
           </tr>
 
-          <tr *ngIf="(subTab === 'ordenes' ? ordenesFiltradas : resultadosFiltrados).length === 0">
+          <tr *ngIf="ordenesFiltradas.length === 0">
             <td colspan="6" class="py-10 text-center text-xs text-slate-400">
-              {{ subTab === 'ordenes' ? 'No hay órdenes de laboratorio registradas.' : 'No hay resultados de laboratorio disponibles.' }}
+              No hay órdenes de laboratorio registradas.
             </td>
           </tr>
         </tbody>
@@ -482,10 +457,10 @@
 
           <div>
             <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">
-              {{ subTab === 'resultados' ? 'Fecha de entrega' : 'Fecha de solicitud' }}
+              Fecha de solicitud
             </span>
             <span class="font-bold text-slate-800">
-              {{ subTab === 'resultados' ? (examenSeleccionado.fecha_resultado || 'Pendiente') : examenSeleccionado.fecha_solicitud }}
+              {{ examenSeleccionado.fecha_solicitud }}
             </span>
           </div>
         </div>
@@ -678,94 +653,20 @@
             </div>
           </div>
         </div>
-
-        <!-- 3. ARCHIVOS ADJUNTOS + OBSERVACIONES DEL RESULTADO (SOLO EN RESULTADOS) -->
-        <ng-container *ngIf="subTab === 'resultados' && modoModal !== 'nuevo'">
-          <!-- Archivos adjuntos (Diseño Mascota) -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3 text-xs">
-            <div class="flex items-center justify-between">
-              <h4 class="font-extrabold text-slate-900">Archivos adjuntos</h4>
-            </div>
-
-            <div class="space-y-2.5">
-              <p *ngIf="!archivoUrlTemp" class="text-slate-500">Sin archivos adjuntos</p>
-
-              <div *ngIf="archivoUrlTemp" class="space-y-2">
-                <div *ngIf="archivoTipoTemp.startsWith('image/')" class="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center max-h-48">
-                  <img [src]="archivoUrlTemp" [alt]="archivoNombreTemp" class="max-h-48 object-contain" />
-                </div>
-
-                <div class="flex items-center justify-between px-3 py-2.5 bg-slate-50 rounded-xl border border-slate-200">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-8 h-8 rounded-xl bg-cyan-50 text-[#0F9EDA] flex items-center justify-center shrink-0">
-                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
-                    </span>
-                    <div class="min-w-0">
-                      <span class="font-bold text-slate-800 block truncate">{{ archivoNombreTemp }}</span>
-                      <span class="text-[10px] text-slate-400">{{ archivoTamanoTemp }}</span>
-                    </div>
-                  </div>
-                  <button *ngIf="modoModal === 'editar'" type="button" (click)="quitarArchivoTemp()" class="text-rose-500 hover:text-rose-700 font-bold cursor-pointer shrink-0">Quitar</button>
-                </div>
-              </div>
-
-              <input #fileInputResultado type="file" accept="image/*,.pdf,.doc,.docx" (change)="onArchivoSeleccionado($event)" class="hidden" />
-              <button *ngIf="modoModal === 'editar'" type="button" (click)="fileInputResultado.click()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer inline-flex items-center gap-1.5">
-                <span>+ Adjuntar nuevo archivo</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Observaciones del resultado -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2 text-xs">
-            <label class="block font-extrabold text-slate-900">Observaciones del Resultado</label>
-            <div *ngIf="modoModal === 'ver'" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-700 whitespace-pre-line min-h-[68px]">
-              {{ resultadoTexto || 'Sin observaciones registradas.' }}
-            </div>
-            <textarea
-              *ngIf="modoModal === 'editar'"
-              [(ngModel)]="resultadoTexto"
-              rows="4"
-              placeholder="Registra los hallazgos, valores y conclusiones del examen..."
-              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#0F9EDA]"></textarea>
-          </div>
-        </ng-container>
-
       </div>
 
       <!-- Footer del Modal -->
-      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <button
-            *ngIf="subTab === 'resultados' && modoModal !== 'nuevo' && examenSeleccionado"
-            type="button"
-            (click)="descargarResultado(examenSeleccionado)"
-            class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold inline-flex items-center gap-1.5 cursor-pointer text-xs">
-            <svg class="w-3.5 h-3.5 text-[#0F9EDA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-            <span>Descargar</span>
-          </button>
-          <button
-            *ngIf="subTab === 'resultados' && modoModal !== 'nuevo' && examenSeleccionado"
-            type="button"
-            (click)="enviarPorWhatsApp(examenSeleccionado)"
-            class="px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold inline-flex items-center gap-1.5 cursor-pointer text-xs">
-            <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
-            <span>Enviar por WhatsApp</span>
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button type="button" (click)="showModalUnificado = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer text-xs">
-            {{ modoModal === 'ver' ? 'Cerrar' : 'Cancelar' }}
-          </button>
-          <button
-            *ngIf="modoModal === 'nuevo' || modoModal === 'editar'"
-            type="button"
-            (click)="guardarModalUnificado()"
-            class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold cursor-pointer text-xs">
-            {{ modoModal === 'nuevo' ? 'Crear Orden' : (subTab === 'resultados' ? 'Guardar Resultado' : 'Guardar Cambios') }}
-          </button>
-        </div>
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-2">
+        <button type="button" (click)="showModalUnificado = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer text-xs">
+          {{ modoModal === 'ver' ? 'Cerrar' : 'Cancelar' }}
+        </button>
+        <button
+          *ngIf="modoModal === 'nuevo' || modoModal === 'editar'"
+          type="button"
+          (click)="guardarModalUnificado()"
+          class="px-4 py-2 rounded-xl bg-[#0F9EDA] hover:bg-[#0D8CC1] text-white font-bold cursor-pointer text-xs">
+          {{ modoModal === 'nuevo' ? 'Crear Orden' : 'Guardar Cambios' }}
+        </button>
       </div>
 
     </div>
