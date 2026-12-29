@@ -4,12 +4,15 @@
   <div class="flex items-center justify-between">
     <button
       type="button"
-      (click)="onVolver.emit()"
+      (click)="(modoMedico && mascotaTab === 'historia') ? onVolverCitasHoy.emit() : onVolver.emit()"
       class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-xs transition cursor-pointer">
       <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
       </svg>
-      <span *ngIf="backLabel">{{ backLabel }}</span>
+      <span *ngIf="modoMedico && mascotaTab === 'historia'; else backDefaultTpl">Volver a Citas de Hoy</span>
+      <ng-template #backDefaultTpl>
+        <span *ngIf="backLabel">{{ backLabel }}</span>
+      </ng-template>
     </button>
   </div>
 

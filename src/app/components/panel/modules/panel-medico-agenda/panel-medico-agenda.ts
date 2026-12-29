@@ -17,7 +17,7 @@ export class PanelMedicoAgendaComponent implements OnInit, OnDestroy {
   @Output() onNotificar = new EventEmitter<string>();
   agendaSelectedFecha = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
   searchQuery = '';
-  filtroEstado: 'TODOS' | 'LLEGO' | 'PROGRAMADA' | 'EN_ATENCION' | 'FINALIZADA' = 'TODOS';
+  filtroEstado: 'TODOS' | 'LLEGO' | 'PROGRAMADA' | 'EN_ATENCION' = 'TODOS';
 
   // Carrusel de fechas del mes actual (Plantilla Baños Groomer)
   nombreMesActual = '';
@@ -216,12 +216,8 @@ export class PanelMedicoAgendaComponent implements OnInit, OnDestroy {
     }
   }
 
-  getCitasPorEstadoProgramadas(estado: 'PROGRAMADA' | 'LLEGO' | 'EN_ATENCION' | 'FINALIZADA'): CitaAgendaCounter[] {
-    if (estado === 'FINALIZADA') {
-      this.limpiarFinalizadasExpiradas();
-    }
+  getCitasPorEstadoProgramadas(estado: 'PROGRAMADA' | 'LLEGO' | 'EN_ATENCION'): CitaAgendaCounter[] {
     return this.citasMedicas.filter(c => {
-      if (estado === 'FINALIZADA' && this.finalizadasOcultasIds.has(c.id)) return false;
       const matchEstado = c.estado === estado;
       const matchFecha = !this.selectedFechaISO || this.selectedFechaISO === this.hoyISO || c.fecha === this.selectedFechaISO;
       return matchEstado && matchFecha;

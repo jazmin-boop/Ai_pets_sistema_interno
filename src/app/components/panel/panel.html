@@ -1837,6 +1837,7 @@
         [modoMedico]="true"
         [mascotaDirectaNombre]="mascotaDirectaNombreMedico"
         [abrirTabDirecto]="'historia'"
+        (onVolverCitasHoy)="setPanelTab('medico_agenda_hoy')"
         (onNotificar)="showToast($event)">
       </app-panel-mascotas>
 
@@ -1846,6 +1847,7 @@
         [modoMedico]="true"
         [modoHistoriasDia]="true"
         [abrirTabDirecto]="'historia'"
+        (onVolverCitasHoy)="setPanelTab('medico_agenda_hoy')"
         (onNotificar)="showToast($event)">
       </app-panel-mascotas>
 

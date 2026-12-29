@@ -730,6 +730,7 @@
   [initialTab]="modoGrooming ? 'peluqueria' : detalleTabInicial"
   [modoGrooming]="modoGrooming"
   [modoMedico]="modoMedico"
-  (onVolver)="cerrarDetalleMascota()"
+  (onVolver)="cerrarDetalleMascota(false)"
+  (onVolverCitasHoy)="cerrarDetalleMascota(true)"
   (onNotificar)="onNotificar.emit($event)">
 </app-panel-mascota-detalle>

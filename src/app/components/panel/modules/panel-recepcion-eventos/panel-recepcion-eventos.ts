@@ -302,7 +302,43 @@ export class PanelRecepcionEventosComponent implements OnInit {
   // ========================================================
   get eventosFiltradosListado(): CitaAgendaCounter[] {
     const q = this.busquedaListado.trim().toLowerCase();
-    const list = this.counterState.citas.filter(c => {
+    const citasAtendidas = this.counterState.citas.filter(c => c.estado === 'FINALIZADA');
+
+    // Incluir también pacientes marcados como "Atendido" en Sala de Espera que aún no tengan cita FINALIZADA
+    const keysFinalizadas = new Set(
+      citasAtendidas.map(c => `${(c.paciente || '').trim().toLowerCase()}|${(c.tutor || '').trim().toLowerCase()}`)
+    );
+    const extraAtendidos: CitaAgendaCounter[] = [];
+    for (const s of this.counterState.salaEspera) {
+      if (s.estado !== 'Atendido') continue;
+      const key = `${(s.paciente || '').trim().toLowerCase()}|${(s.propietario || '').trim().toLowerCase()}`;
+      if (!keysFinalizadas.has(key)) {
+        const areaLow = (s.salaAsignada || '').toLowerCase();
+        const tipo: 'MEDICA' | 'GROOMING' | 'MOVILIDAD' =
+          areaLow.includes('baño') || areaLow.includes('groom') ? 'GROOMING' : (areaLow.includes('movil') ? 'MOVILIDAD' : 'MEDICA');
+        const rawFecha = (s.fechaRegistro || '').split(' ')[0] || '';
+        const dm = rawFecha.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        const fechaIso = dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : (rawFecha || this.getHoyISO());
+        extraAtendidos.push({
+          id: s.id,
+          tipo,
+          fecha: fechaIso,
+          hora: (s.fechaRegistro || '').split(' ').slice(1).join(' ') || '09:00',
+          paciente: s.paciente,
+          especie: (s.especie || '').toLowerCase().includes('fel') || (s.especie || '').toLowerCase().includes('gat') ? 'Gato' : 'Perro',
+          raza: s.raza || '-',
+          tutor: s.propietario,
+          telefono: s.telefono || '',
+          servicio: s.tipoAtencion || 'Atención en Sala',
+          responsable: s.medicoAsignado || 'Atendido en sala',
+          estado: 'FINALIZADA',
+          precio: 35,
+          observacion: s.notas || ''
+        });
+      }
+    }
+
+    const list = [...citasAtendidas, ...extraAtendidos].filter(c => {
       if (this.filtroFechaListado && c.fecha !== this.filtroFechaListado) return false;
       if (this.filtroTipoListado && c.tipo !== this.filtroTipoListado) return false;
       if (this.filtroEstadoListado && c.estado !== this.filtroEstadoListado) return false;
@@ -404,14 +440,19 @@ export class PanelRecepcionEventosComponent implements OnInit {
 
   async eliminarEvento(c: CitaAgendaCounter): Promise<void> {
     this.showMenuEventoId = null;
-    const prev = this.counterState.citas;
-    this.counterState.citas = this.counterState.citas.filter(item => item.id !== c.id);
-    const ok = await this.counterState.syncEliminarCita(c.id);
-    if (!ok) {
-      this.counterState.citas = prev;
-      return;
+    const existeEnCitas = this.counterState.citas.some(item => item.id === c.id);
+    if (existeEnCitas) {
+      const prev = this.counterState.citas;
+      this.counterState.citas = this.counterState.citas.filter(item => item.id !== c.id);
+      const ok = await this.counterState.syncEliminarCita(c.id);
+      if (!ok) {
+        this.counterState.citas = prev;
+        return;
+      }
+    } else {
+      await this.counterState.syncEliminarSalaEspera(c.id);
     }
-    this.onNotificar.emit(`Evento de ${c.paciente} eliminado de la base de datos.`);
+    this.onNotificar.emit(`Registro de ${c.paciente} eliminado de la base de datos.`);
   }
 
   // ========================================================

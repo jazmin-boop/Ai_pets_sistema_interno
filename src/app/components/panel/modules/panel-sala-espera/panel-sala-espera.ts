@@ -1123,9 +1123,11 @@ export class PanelSalaEsperaComponent implements OnInit {
     this.onNotificar.emit(`"${nuevo.paciente}" registrado en ${this.formSala.salaAsignada} y sincronizado en tiempo real.`);
   }
 
-  cambiarEstado(p: PacienteSalaEspera, nuevoEstado: 'En espera' | 'En atención' | 'Atendido'): void {
+  async cambiarEstado(p: PacienteSalaEspera, nuevoEstado: 'En espera' | 'En atención' | 'Atendido'): Promise<void> {
     p.estado = nuevoEstado;
-    this.counterState.syncActualizarSalaEspera(p.id, nuevoEstado, p.notas);
+    this.menuOpcionesId = null;
+    await this.counterState.syncActualizarSalaEspera(p.id, nuevoEstado, p.notas);
+
     const citasMatch = this.counterState.citas.filter(
       c => c.paciente.toLowerCase() === (p.paciente || '').toLowerCase() &&
            c.tutor.toLowerCase() === (p.propietario || '').toLowerCase() &&
@@ -1134,10 +1136,39 @@ export class PanelSalaEsperaComponent implements OnInit {
     const nuevoEstCita = nuevoEstado === 'En atención' ? 'EN_ATENCION' : (nuevoEstado === 'Atendido' ? 'FINALIZADA' : 'LLEGO');
     for (const citaMatch of citasMatch) {
       citaMatch.estado = nuevoEstCita;
-      this.counterState.syncActualizarCita(citaMatch.id, { estado: nuevoEstCita });
+      await this.counterState.syncActualizarCita(citaMatch.id, { estado: nuevoEstCita });
     }
-    this.menuOpcionesId = null;
-    this.onNotificar.emit(`Paciente "${p.paciente}" cambiado a estado: ${nuevoEstado}`);
+
+    if (nuevoEstado === 'Atendido' && citasMatch.length === 0) {
+      const areaLow = (p.salaAsignada || '').toLowerCase();
+      const tipo: 'MEDICA' | 'GROOMING' | 'MOVILIDAD' =
+        areaLow.includes('baño') || areaLow.includes('groom') ? 'GROOMING' : (areaLow.includes('movil') ? 'MOVILIDAD' : 'MEDICA');
+      const nuevaCitaFinal = {
+        id: Date.now(),
+        tipo,
+        fecha: this.counterState.getFechaHoyISO(),
+        hora: this.extraerHoraSala(p.fechaRegistro) || '09:00',
+        paciente: p.paciente,
+        especie: ((p.especie || '').toLowerCase().includes('fel') || (p.especie || '').toLowerCase().includes('gat') ? 'Gato' : 'Perro') as 'Perro' | 'Gato',
+        raza: p.raza || '-',
+        tutor: p.propietario,
+        telefono: p.telefono || '',
+        servicio: p.tipoAtencion || 'Atención en Sala',
+        responsable: p.medicoAsignado || 'Área de Atención',
+        estado: 'FINALIZADA' as const,
+        precio: 35,
+        observacion: p.notas || ''
+      };
+      this.counterState.citas.unshift(nuevaCitaFinal);
+      await this.counterState.syncGuardarCita(nuevaCitaFinal);
+    }
+
+    this.counterState.stateUpdated$.next();
+    this.onNotificar.emit(
+      nuevoEstado === 'Atendido'
+        ? `"${p.paciente}" marcado como Atendido y enviado a Listado.`
+        : `Paciente "${p.paciente}" cambiado a estado: ${nuevoEstado}`
+    );
   }
 
   abrirCuentaActiva(p: PacienteSalaEspera): void {

@@ -23,6 +23,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
   @Input() modoGrooming = false;
 
   @Output() onVolver = new EventEmitter<void>();
+  @Output() onVolverCitasHoy = new EventEmitter<void>();
   @Output() onNotificar = new EventEmitter<string>();
 
   mascotaTab: 'informacion' | 'historia' | 'calendario' | 'galeria' | 'compras' | 'peluqueria' | 'auditoria' = 'informacion';
@@ -1579,22 +1580,29 @@ export class PanelMascotaDetalleComponent implements OnInit {
       }
     }
 
-    // Pasar la cita a FINALIZADA y sala de espera a Atendido para cobro en Counter
+    // Pasar la cita a FINALIZADA (desaparece automáticamente de En Consultorio) y actualizar sala si no hay otra área pendiente
     const nombrePac = (this.mascota?.nombre || '').trim().toLowerCase();
-    const citaMatch = this.counterState.citas.find(
-      c => c.tipo === 'MEDICA' && c.estado !== 'CANCELADA' && (c.paciente || '').trim().toLowerCase() === nombrePac
+    const citasMedMatch = this.counterState.citas.filter(
+      c => c.tipo === 'MEDICA' && c.estado !== 'CANCELADA' && c.estado !== 'FINALIZADA' && (c.paciente || '').trim().toLowerCase() === nombrePac
     );
-    if (citaMatch) {
+    for (const citaMatch of citasMedMatch) {
       citaMatch.estado = 'FINALIZADA';
       this.counterState.syncActualizarCita(citaMatch.id, { estado: 'FINALIZADA' });
     }
+    const otroPendiente = this.counterState.citas.some(
+      o => (o.paciente || '').trim().toLowerCase() === nombrePac &&
+           (o.tipo === 'GROOMING' || o.tipo === 'MOVILIDAD') &&
+           o.estado !== 'FINALIZADA' &&
+           o.estado !== 'CANCELADA'
+    );
     const salaMatch = this.counterState.salaEspera.find(
       s => s.estado !== 'Cancelado' && (s.paciente || '').trim().toLowerCase() === nombrePac
     );
-    if (salaMatch) {
+    if (salaMatch && !otroPendiente) {
       salaMatch.estado = 'Atendido';
       this.counterState.syncActualizarSalaEspera(salaMatch.id, 'Atendido', salaMatch.notas);
     }
+    this.counterState.stateUpdated$.next();
 
     // Enviar conceptos cobrables a Cuenta Activa en Counter
     const itemsCobro = [

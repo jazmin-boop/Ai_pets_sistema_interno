@@ -280,7 +280,7 @@
     <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-baseline gap-2">
         <h2 class="geom-bold text-lg sm:text-xl font-extrabold text-slate-900">Listado</h2>
-        <span class="text-xs text-slate-400 font-semibold">• Control de Citas & Agenda</span>
+        <span class="text-xs text-slate-400 font-semibold">• Pacientes Atendidos & Culminados</span>
       </div>
       <div class="flex items-center gap-2">
         <span class="px-3 py-1 rounded-full bg-cyan-50 border border-cyan-100 text-[#0F9EDA] text-xs font-bold">
@@ -317,8 +317,8 @@
             <button type="button" (click)="showMasFiltrosListado = !showMasFiltrosListado; showExportarListadoMenu = false"
               class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer">
               <span>Más filtros</span>
-              <span *ngIf="filtroTipoListado || filtroEstadoListado" class="w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
-                {{ (filtroTipoListado ? 1 : 0) + (filtroEstadoListado ? 1 : 0) }}
+              <span *ngIf="filtroTipoListado" class="w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                1
               </span>
               <span class="text-[10px]">▾</span>
             </button>
@@ -330,17 +330,6 @@
                   <option value="MEDICA">Consulta Médica</option>
                   <option value="GROOMING">Grooming</option>
                   <option value="MOVILIDAD">Movilidad</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1">Estado</label>
-                <select [(ngModel)]="filtroEstadoListado" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-xs">
-                  <option value="">Todos</option>
-                  <option value="PROGRAMADA">Programada</option>
-                  <option value="LLEGO">Llegó</option>
-                  <option value="EN_ATENCION">En atención</option>
-                  <option value="FINALIZADA">Finalizada</option>
-                  <option value="CANCELADA">Cancelada</option>
                 </select>
               </div>
             </div>
@@ -403,13 +392,8 @@
                 <span class="text-[11px] text-slate-500">{{ c.responsable }}</span>
               </td>
               <td class="py-3.5 px-4 text-center">
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold"
-                  [ngClass]="{
-                    'bg-cyan-50 text-[#0F9EDA]': c.estado === 'PROGRAMADA',
-                    'bg-[#e6f8f0] text-[#12a150]': c.estado === 'LLEGO' || c.estado === 'EN_ATENCION' || c.estado === 'FINALIZADA',
-                    'bg-rose-50 text-rose-600': c.estado === 'CANCELADA'
-                  }">
-                  {{ c.estado }}
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#e6f8f0] text-[#12a150]">
+                  Atendido
                 </span>
               </td>
               <td class="py-3.5 px-4 text-right pr-5 relative">
@@ -442,7 +426,7 @@
 
             <tr *ngIf="eventosFiltradosListado.length === 0">
               <td colspan="6" class="py-12 text-center text-slate-400">
-                Sin resultados. Haz clic en <strong>+ Nuevo</strong> para agendar un evento.
+                Aún no hay pacientes atendidos en el listado.
               </td>
             </tr>
           </tbody>

@@ -22,6 +22,7 @@ export class PanelMascotasComponent implements OnInit, OnChanges {
   @Input() mascotaDirectaNombre: string | null = null;
   @Input() abrirTabDirecto: 'informacion' | 'historia' | null = null;
   @Output() onVerCliente = new EventEmitter<string>();
+  @Output() onVolverCitasHoy = new EventEmitter<void>();
   @Output() onNotificar = new EventEmitter<string>();
 
   detalleTabInicial: 'informacion' | 'historia' = 'informacion';
@@ -290,8 +291,11 @@ export class PanelMascotasComponent implements OnInit, OnChanges {
     }
   }
 
-  cerrarDetalleMascota(): void {
+  cerrarDetalleMascota(irACitasHoy = false): void {
     this.mascotaSeleccionada = null;
+    if (irACitasHoy && this.modoMedico) {
+      this.onVolverCitasHoy.emit();
+    }
   }
 
   abrirEditarMascota(m: MascotaRegistro): void {
