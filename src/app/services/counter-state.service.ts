@@ -476,6 +476,18 @@ export class CounterStateService {
     } catch (e) { console.warn('Sync update presupuesto error:', e); }
   }
 
+  async syncActualizarPresupuesto(p: PresupuestoCirugia): Promise<void> {
+    try {
+      await this.supabaseInternal.actualizarPresupuesto(p.id, p);
+    } catch (e) { console.warn('Sync update presupuesto full error:', e); }
+  }
+
+  async syncEliminarPresupuesto(id: number): Promise<void> {
+    try {
+      await this.supabaseInternal.eliminarPresupuesto(id);
+    } catch (e) { console.warn('Sync delete presupuesto error:', e); }
+  }
+
   async syncGuardarProveedor(p: ProveedorEmpresa): Promise<void> {
     try {
       const saved = await this.supabaseInternal.guardarProveedor(p);

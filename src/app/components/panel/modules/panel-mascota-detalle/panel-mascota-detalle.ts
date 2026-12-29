@@ -729,6 +729,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
   eventosCalendarioMascota: {
     id: number;
     dia: number;
+    fechaTexto?: string;
     tipo: 'evento' | 'tarea';
     titulo: string;
     horaInicio: string;
@@ -736,26 +737,15 @@ export class PanelMascotaDetalleComponent implements OnInit {
     categoria: string;
     color: string;
     descripcion: string;
-  }[] = [
-    {
-      id: 1,
-      dia: 12,
-      tipo: 'evento',
-      titulo: 'Control',
-      horaInicio: '10:00',
-      horaFin: '10:30',
-      categoria: 'Control',
-      color: '#0F9EDA',
-      descripcion: 'Control clínico programado'
-    }
-  ];
+  }[] = [];
 
   showModalEventoCalendario = false;
   eventoCalendarioForm = {
-    dia: 12,
+    dia: new Date().getDate(),
     tipo: 'evento' as 'evento' | 'tarea',
     titulo: '',
-    fecha: '2026-11-12',
+    tituloCustom: '',
+    fecha: new Date().toISOString().slice(0, 10),
     horaInicio: '09:00',
     horaFin: '09:30',
     categoria: 'CONSULTAS',
@@ -764,9 +754,15 @@ export class PanelMascotaDetalleComponent implements OnInit {
   };
 
   get categoriasAgendaDisponibles(): string[] {
+    const base = this.serviciosCatalogo.length > 0
+      ? this.serviciosCatalogo
+      : this.counterState.serviciosDisponiblesCita.map(s => ({
+          nombre: s.nombre,
+          categoria: s.area === 'GROOMING' ? 'GROOMING' : s.area === 'MOVILIDAD' ? 'MOVILIDAD' : 'CONSULTAS'
+        }));
     const cats = Array.from(
       new Set(
-        this.serviciosCatalogo
+        base
           .map(s => (s.categoria || '').trim().toUpperCase())
           .filter(Boolean)
       )
@@ -774,26 +770,48 @@ export class PanelMascotaDetalleComponent implements OnInit {
     return cats.length > 0 ? cats : ['CONSULTAS', 'CIRUGIAS', 'GROOMING', 'MOVILIDAD'];
   }
 
-  get serviciosAgendaPorCategoria(): ServicioVeterinario[] {
+  get serviciosAgendaPorCategoria(): { nombre: string; categoria?: string }[] {
     const cat = (this.eventoCalendarioForm.categoria || '').trim().toUpperCase();
-    return this.serviciosCatalogo.filter(
+    const fuente = this.serviciosCatalogo.length > 0
+      ? this.serviciosCatalogo
+      : this.counterState.serviciosDisponiblesCita.map(s => ({
+          nombre: s.nombre,
+          categoria: s.area === 'GROOMING' ? 'GROOMING' : s.area === 'MOVILIDAD' ? 'MOVILIDAD' : 'CONSULTAS'
+        }));
+    const filtrados = fuente.filter(
       s => (s.categoria || '').trim().toUpperCase() === cat
     );
+    if (filtrados.length > 0) return filtrados;
+    return [
+      { nombre: 'CONTROL CLÍNICO', categoria: cat },
+      { nombre: 'SEGUIMIENTO POST-OPERATORIO', categoria: cat },
+      { nombre: 'VACUNACIÓN / REFUERZO', categoria: cat },
+      { nombre: 'CONSULTA MÉDICA', categoria: cat }
+    ];
   }
 
   onCategoriaAgendaChange(): void {
     const list = this.serviciosAgendaPorCategoria;
     this.eventoCalendarioForm.titulo = list.length > 0 ? list[0].nombre : '';
+    this.eventoCalendarioForm.tituloCustom = '';
   }
 
-  abrirModalCalendarioDia(dia: number): void {
-    const dd = dia < 10 ? '0' + dia : String(dia);
+  abrirModalCalendarioDia(dia?: number): void {
+    const hoy = new Date();
+    let fechaStr = hoy.toISOString().slice(0, 10);
+    let diaNum = hoy.getDate();
+    if (typeof dia === 'number') {
+      diaNum = dia;
+      const dd = dia < 10 ? '0' + dia : String(dia);
+      fechaStr = `2026-11-${dd}`;
+    }
     const catInicial = this.categoriasAgendaDisponibles[0] || 'CONSULTAS';
     this.eventoCalendarioForm = {
-      dia,
+      dia: diaNum,
       tipo: 'evento',
       titulo: '',
-      fecha: `2026-11-${dd}`,
+      tituloCustom: '',
+      fecha: fechaStr,
       horaInicio: '09:00',
       horaFin: '09:30',
       categoria: catInicial,
@@ -808,26 +826,68 @@ export class PanelMascotaDetalleComponent implements OnInit {
     return this.eventosCalendarioMascota.filter(e => e.dia === dia);
   }
 
+  eliminarEventoCalendario(id: number): void {
+    this.eventosCalendarioMascota = this.eventosCalendarioMascota.filter(e => e.id !== id);
+    this.onNotificar.emit('Evento eliminado del calendario de la mascota');
+  }
+
   guardarEventoCalendario(): void {
-    if (!this.eventoCalendarioForm.titulo.trim()) {
-      this.onNotificar.emit('Selecciona un servicio para agendar');
+    const tituloFinal = this.eventoCalendarioForm.titulo === '__OTRO__'
+      ? this.eventoCalendarioForm.tituloCustom.trim()
+      : (this.eventoCalendarioForm.titulo || this.eventoCalendarioForm.tituloCustom).trim();
+
+    if (!tituloFinal) {
+      this.onNotificar.emit('Selecciona o escribe un servicio para agendar');
       return;
     }
-    const parsedDay = parseInt((this.eventoCalendarioForm.fecha || '').split('-')[2] || '', 10);
-    const diaFinal = !isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 30 ? parsedDay : this.eventoCalendarioForm.dia;
-    this.eventosCalendarioMascota.push({
+
+    const fechaIso = (this.eventoCalendarioForm.fecha || new Date().toISOString().slice(0, 10)).trim();
+    const parts = fechaIso.split('-');
+    const parsedDay = parseInt(parts[2] || '', 10);
+    const diaFinal = !isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 31 ? parsedDay : this.eventoCalendarioForm.dia;
+    const fechaBonita = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : fechaIso;
+
+    this.eventosCalendarioMascota.unshift({
       id: Date.now(),
       dia: diaFinal,
+      fechaTexto: fechaBonita,
       tipo: 'evento',
-      titulo: this.eventoCalendarioForm.titulo.trim(),
+      titulo: tituloFinal,
       horaInicio: this.eventoCalendarioForm.horaInicio,
       horaFin: this.eventoCalendarioForm.horaFin,
       categoria: this.eventoCalendarioForm.categoria,
       color: this.eventoCalendarioForm.color,
       descripcion: this.eventoCalendarioForm.descripcion
     });
+
+    if (this.mascota?.nombre) {
+      const catUpper = (this.eventoCalendarioForm.categoria || '').toUpperCase();
+      const tipoCita: 'MEDICA' | 'GROOMING' | 'MOVILIDAD' = catUpper.includes('GROOM')
+        ? 'GROOMING'
+        : catUpper.includes('MOVIL')
+          ? 'MOVILIDAD'
+          : 'MEDICA';
+      const nuevaCita = {
+        id: Date.now(),
+        paciente: this.mascota.nombre,
+        especie: this.mascota.especie || 'Perro',
+        raza: this.mascota.raza || '',
+        tutor: this.nombreTutor,
+        motivo: tituloFinal,
+        fecha: fechaIso,
+        hora: this.eventoCalendarioForm.horaInicio || '09:00',
+        sala: tipoCita === 'GROOMING' ? 'Área Grooming' : tipoCita === 'MOVILIDAD' ? 'Movilidad / Traslado' : 'Área Médica',
+        usuario: 'Dr. Carlos Mendoza',
+        estado: 'PROGRAMADA' as const,
+        tipo: tipoCita,
+        notas: this.eventoCalendarioForm.descripcion?.trim() || ''
+      };
+      this.counterState.citas.unshift(nuevaCita);
+      this.counterState.syncGuardarCita(nuevaCita);
+    }
+
     this.showModalEventoCalendario = false;
-    this.onNotificar.emit('Agenda registrada en el calendario');
+    this.onNotificar.emit(`Evento "${tituloFinal}" registrado en el calendario`);
   }
 
   // Modales detallados (Examen clínico extendido y Anamnesis detallada)

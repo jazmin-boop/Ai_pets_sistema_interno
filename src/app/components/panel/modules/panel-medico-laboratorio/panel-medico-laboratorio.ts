@@ -2,7 +2,7 @@ import { Component, Input, Output, EventEmitter, HostListener } from '@angular/c
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CounterStateService } from '../../../../services/counter-state.service';
-import { ExamenLaboratorioHCE, InstitucionReferencia } from '../../../../models/counter-panel.models';
+import { ExamenLaboratorioHCE, InstitucionReferencia, PresupuestoCirugia, PresupuestoItem } from '../../../../models/counter-panel.models';
 
 @Component({
   selector: 'app-panel-medico-laboratorio',
@@ -11,8 +11,12 @@ import { ExamenLaboratorioHCE, InstitucionReferencia } from '../../../../models/
   templateUrl: './panel-medico-laboratorio.html'
 })
 export class PanelMedicoLaboratorioComponent {
-  @Input() subTab: 'ordenes' | 'resultados' | 'instituciones' = 'ordenes';
+  @Input() subTab: 'ordenes' | 'resultados' | 'presupuestos' | 'instituciones' = 'ordenes';
   @Output() onNotificar = new EventEmitter<string>();
+
+  get isPresupuestoTab(): boolean {
+    return this.subTab === 'presupuestos' || this.subTab === 'resultados';
+  }
 
   searchQuery = '';
   filtroEstado: 'TODOS' | 'SOLICITADO' | 'EN_PROCESO' | 'COMPLETADO' = 'TODOS';
@@ -113,6 +117,78 @@ export class PanelMedicoLaboratorioComponent {
   showOpcionesLabDropdown = false;
 
   // ==========================================
+  // ESTADO: PRESUPUESTO (COTIZACIÓN MÉDICA)
+  // ==========================================
+  presupuestoSearchQuery = '';
+  presupuestoFiltroEstado: 'TODOS' | 'EMITIDO' | 'ACEPTADO' | 'RECHAZADO' = 'TODOS';
+  presupuestoFiltroTipo: 'TODOS' | 'CIRUGIA' | 'INTERNAMIENTO' | 'OTROS' = 'TODOS';
+  menuPresupuestoId: number | null = null;
+  showModalPresupuesto = false;
+  modoModalPresupuesto: 'nuevo' | 'ver' | 'editar' = 'nuevo';
+  presupuestoSeleccionado: PresupuestoCirugia | null = null;
+  presupuestoAEliminar: PresupuestoCirugia | null = null;
+  busquedaPacientePresupuesto = '';
+  showPacientesPresupuestoDropdown = false;
+  busquedaConceptoPresupuesto = '';
+  showConceptosPresupuestoDropdown = false;
+
+  catalogoConceptosPresupuesto: { concepto: string; categoria: string; precio: number }[] = [
+    { concepto: 'CIRUGÍA MAYOR (TEJIDOS BLANDOS)', categoria: 'Cirugía', precio: 450.00 },
+    { concepto: 'CIRUGÍA TRAUMATOLÓGICA / ORTOPÉDICA', categoria: 'Cirugía', precio: 850.00 },
+    { concepto: 'ESTERILIZACIÓN / OVARIOHISTERECTOMÍA CANINA', categoria: 'Cirugía', precio: 280.00 },
+    { concepto: 'ESTERILIZACIÓN FELINA', categoria: 'Cirugía', precio: 180.00 },
+    { concepto: 'CESÁREA DE EMERGENCIA', categoria: 'Cirugía', precio: 550.00 },
+    { concepto: 'EXTRACCIÓN DE CUERPO EXTRAÑO', categoria: 'Cirugía', precio: 480.00 },
+    { concepto: 'INTERNAMIENTO 24 HORAS (HOSPITALIZACIÓN / DÍA)', categoria: 'Internamiento', precio: 120.00 },
+    { concepto: 'INTERNAMIENTO UCI / MONITOREO INTENSIVO (DÍA)', categoria: 'Internamiento', precio: 200.00 },
+    { concepto: 'ANESTESIA INHALATORIA / ISOFLURANO', categoria: 'Cirugía', precio: 150.00 },
+    { concepto: 'MONITOREO ANESTÉSICO + FLUIDOTERAPIA', categoria: 'Internamiento', precio: 95.00 },
+    { concepto: 'EXÁMENES PRE-QUIRÚRGICOS (HEMOGRAMA + BIOQUÍMICA)', categoria: 'Procedimientos', precio: 130.00 },
+    { concepto: 'MEDICACIÓN POST-OPERATORIA / ANALGESIA', categoria: 'Farmacia', precio: 75.00 },
+    { concepto: 'CURACIÓN DE HERIDA Y RETIRO DE PUNTOS', categoria: 'Procedimientos', precio: 60.00 },
+    { concepto: 'PROFILAXIS DENTAL CON ULTRASONIDO', categoria: 'Cirugía', precio: 180.00 },
+    { concepto: 'TRANSFUSIÓN SANGUÍNEA / ESTABILIZACIÓN', categoria: 'Internamiento', precio: 240.00 }
+  ];
+
+  presupuestoForm: {
+    id: number;
+    paciente: string;
+    tutor: string;
+    tutorDni: string;
+    telefonos: string;
+    especie: string;
+    pesoKg: number;
+    categoriaTipo: string;
+    procedimiento: string;
+    veterinario: string;
+    fecha: string;
+    validoHasta: string;
+    estado: 'EMITIDO' | 'ACEPTADO' | 'RECHAZADO';
+    descuentoGlobal: number;
+    observaciones: string;
+    terminosCondiciones: string;
+    items: { concepto: string; cantidad: number; valorUnitario: number; descuento: number }[];
+  } = {
+    id: 0,
+    paciente: '',
+    tutor: '',
+    tutorDni: '',
+    telefonos: '',
+    especie: 'Perro',
+    pesoKg: 0,
+    categoriaTipo: 'Cirugía',
+    procedimiento: '',
+    veterinario: 'Dr. Carlos Mendoza',
+    fecha: '',
+    validoHasta: '',
+    estado: 'EMITIDO',
+    descuentoGlobal: 0,
+    observaciones: '',
+    terminosCondiciones: 'Validez del presupuesto: 7 días calendario. Sujeto a evaluación clínica previa.',
+    items: []
+  };
+
+  // ==========================================
   // ESTADO: INSTITUCIONES (PLANTILLA ESTILO CLIENTES)
   // ==========================================
   instSearchQuery = '';
@@ -145,10 +221,13 @@ export class PanelMedicoLaboratorioComponent {
   @HostListener('document:click')
   cerrarMenus(): void {
     this.menuOpcionesId = null;
+    this.menuPresupuestoId = null;
     this.instFilaMenuId = null;
     this.showExamenesDropdown = false;
     this.showPacientesDropdown = false;
     this.showDiagnosticosDropdown = false;
+    this.showPacientesPresupuestoDropdown = false;
+    this.showConceptosPresupuestoDropdown = false;
     this.showFiltrosLabDropdown = false;
     this.showAgruparLabDropdown = false;
     this.showExportarLabDropdown = false;
@@ -168,20 +247,23 @@ export class PanelMedicoLaboratorioComponent {
   }
 
   refrescarLista(): void {
-    this.onNotificar.emit(`Módulo de ${this.subTab === 'ordenes' ? 'órdenes' : 'resultados'} actualizado.`);
+    const label = this.isPresupuestoTab ? 'presupuestos' : 'órdenes';
+    this.onNotificar.emit(`Módulo de ${label} actualizado.`);
   }
 
   exportar(tipo: string): void {
     this.showExportarLabDropdown = false;
-    this.onNotificar.emit(`Exportando ${this.subTab === 'ordenes' ? 'órdenes' : 'resultados'} en formato ${tipo}...`);
+    const label = this.isPresupuestoTab ? 'presupuestos' : 'órdenes';
+    this.onNotificar.emit(`Exportando ${label} en formato ${tipo}...`);
   }
 
   abrirOpciones(opcion: string): void {
     this.showOpcionesLabDropdown = false;
+    const label = this.isPresupuestoTab ? 'presupuestos' : 'órdenes';
     if (opcion === 'columnas') {
       this.onNotificar.emit('Personalización de columnas activada.');
     } else if (opcion === 'papelera') {
-      this.onNotificar.emit(`Navegando a la papelera de ${this.subTab === 'ordenes' ? 'órdenes' : 'resultados'}.`);
+      this.onNotificar.emit(`Navegando a la papelera de ${label}.`);
     }
   }
 
@@ -711,6 +793,580 @@ export class PanelMedicoLaboratorioComponent {
     const url = `https://wa.me/${numero}?text=${encodeURIComponent(lineas.join('\n'))}`;
     window.open(url, '_blank', 'noopener,noreferrer');
     this.onNotificar.emit(`Abriendo WhatsApp para ${ex.tutor} (${rawTel})`);
+  }
+
+  // ==========================================
+  // CRUD PRESUPUESTOS (CIRUGÍA, INTERNAMIENTO Y PROCEDIMIENTOS)
+  // ==========================================
+  private fechaMasDiasIso(dias: number): string {
+    const d = new Date(Date.now() + dias * 86400000);
+    return d.toISOString().slice(0, 10);
+  }
+
+  getTutorDniPresupuesto(p: PresupuestoCirugia): string {
+    const pac = (p.paciente || '').toLowerCase();
+    const tut = (p.tutor || '').toLowerCase();
+    const m = this.counterState.mascotas.find(
+      x => x.nombre.toLowerCase() === pac || x.tutorNombre.toLowerCase() === tut
+    );
+    if (m?.tutorDni) return m.tutorDni;
+    const c = this.counterState.clientes.find(
+      x => `${x.nombres} ${x.apellidos}`.trim().toLowerCase() === tut
+    );
+    return c?.nroDoc || '—';
+  }
+
+  getTutorTelefonoPresupuesto(p: PresupuestoCirugia): string {
+    if (p.telefonos && p.telefonos.replace(/\D/g, '').length > 0) return p.telefonos;
+    const pac = (p.paciente || '').toLowerCase();
+    const tut = (p.tutor || '').toLowerCase();
+    const m = this.counterState.mascotas.find(
+      x => x.nombre.toLowerCase() === pac || x.tutorNombre.toLowerCase() === tut
+    );
+    if (m?.tutorTelefono) return m.tutorTelefono;
+    const c = this.counterState.clientes.find(
+      x => `${x.nombres} ${x.apellidos}`.trim().toLowerCase() === tut
+    );
+    return c?.telefono || '—';
+  }
+
+  get presupuestosFiltrados(): PresupuestoCirugia[] {
+    const q = this.presupuestoSearchQuery.toLowerCase().trim();
+    return this.counterState.presupuestos.filter(p => {
+      const proc = (p.procedimiento || p.cirugia || '').toLowerCase();
+      const matchEst = this.presupuestoFiltroEstado === 'TODOS' || p.estado === this.presupuestoFiltroEstado;
+      const matchTipo =
+        this.presupuestoFiltroTipo === 'TODOS' ||
+        (this.presupuestoFiltroTipo === 'CIRUGIA' && proc.includes('cirug')) ||
+        (this.presupuestoFiltroTipo === 'INTERNAMIENTO' && (proc.includes('intern') || proc.includes('hospit') || proc.includes('uci'))) ||
+        (this.presupuestoFiltroTipo === 'OTROS' && !proc.includes('cirug') && !proc.includes('intern') && !proc.includes('hospit') && !proc.includes('uci'));
+      const matchQ =
+        !q ||
+        p.paciente.toLowerCase().includes(q) ||
+        p.tutor.toLowerCase().includes(q) ||
+        proc.includes(q) ||
+        this.getTutorDniPresupuesto(p).toLowerCase().includes(q) ||
+        this.getTutorTelefonoPresupuesto(p).toLowerCase().includes(q) ||
+        String(p.id).includes(q);
+      return matchEst && matchTipo && matchQ;
+    });
+  }
+
+  get pacientesFiltradosPresupuesto() {
+    const q = this.busquedaPacientePresupuesto.toLowerCase().trim();
+    if (!q) return this.counterState.mascotas;
+    return this.counterState.mascotas.filter(m =>
+      m.nombre.toLowerCase().includes(q) ||
+      m.tutorNombre.toLowerCase().includes(q) ||
+      (m.tutorDni || '').toLowerCase().includes(q) ||
+      (m.tutorTelefono || '').toLowerCase().includes(q)
+    );
+  }
+
+  get conceptosPresupuestoFiltrados(): { concepto: string; categoria: string; precio: number }[] {
+    const extras = (this.counterState.serviciosDisponiblesCita || []).map(s => ({
+      concepto: (s.nombre || '').toUpperCase(),
+      categoria: s.area || 'Servicio',
+      precio: Number(s.precio) || 0
+    }));
+    const mapa = new Map<string, { concepto: string; categoria: string; precio: number }>();
+    for (const item of [...this.catalogoConceptosPresupuesto, ...extras]) {
+      if (item.concepto && !mapa.has(item.concepto)) {
+        mapa.set(item.concepto, item);
+      }
+    }
+    const todos = Array.from(mapa.values());
+    const q = this.busquedaConceptoPresupuesto.toLowerCase().trim();
+    if (!q) return todos;
+    return todos.filter(c => c.concepto.toLowerCase().includes(q) || c.categoria.toLowerCase().includes(q));
+  }
+
+  seleccionarPacientePresupuesto(m: any): void {
+    this.presupuestoForm.paciente = m.nombre || '';
+    this.presupuestoForm.tutor = m.tutorNombre || '';
+    this.presupuestoForm.tutorDni = m.tutorDni || '';
+    const cliMatch = this.counterState.clientes.find(
+      c => `${c.nombres} ${c.apellidos}`.trim().toLowerCase() === (m.tutorNombre || '').toLowerCase() ||
+           (m.tutorDni && c.nroDoc === m.tutorDni)
+    );
+    this.presupuestoForm.telefonos = m.tutorTelefono || cliMatch?.telefono || '';
+    this.presupuestoForm.especie = m.especie || 'Perro';
+    this.presupuestoForm.pesoKg = Number(m.pesoKg) || 0;
+    this.busquedaPacientePresupuesto = m.tutorDni ? `${m.nombre} (${m.tutorNombre} - DNI: ${m.tutorDni})` : `${m.nombre} (${m.tutorNombre})`;
+    this.showPacientesPresupuestoDropdown = false;
+  }
+
+  seleccionarCategoriaTipoPresupuesto(tipo: string): void {
+    this.presupuestoForm.categoriaTipo = tipo;
+    if (!this.presupuestoForm.procedimiento.trim() || ['Cirugía', 'Internamiento', 'Cirugía + Internamiento', 'Procedimiento / Otros'].includes(this.presupuestoForm.procedimiento.trim())) {
+      this.presupuestoForm.procedimiento = tipo;
+    }
+  }
+
+  agregarConceptoPresupuesto(item: { concepto: string; precio: number }): void {
+    this.presupuestoForm.items.push({
+      concepto: item.concepto,
+      cantidad: 1,
+      valorUnitario: Number(item.precio) || 0,
+      descuento: 0
+    });
+    this.busquedaConceptoPresupuesto = '';
+    this.showConceptosPresupuestoDropdown = false;
+  }
+
+  agregarConceptoManualPresupuesto(): void {
+    const nombre = this.busquedaConceptoPresupuesto.trim().toUpperCase();
+    this.presupuestoForm.items.push({
+      concepto: nombre,
+      cantidad: 1,
+      valorUnitario: 0,
+      descuento: 0
+    });
+    this.busquedaConceptoPresupuesto = '';
+    this.showConceptosPresupuestoDropdown = false;
+  }
+
+  quitarConceptoPresupuesto(idx: number): void {
+    this.presupuestoForm.items.splice(idx, 1);
+  }
+
+  getItemSubtotalPresupuesto(it: { cantidad: number; valorUnitario: number; descuento: number }): number {
+    const cant = Math.max(1, Number(it.cantidad) || 1);
+    const unit = Math.max(0, Number(it.valorUnitario) || 0);
+    const desc = Math.max(0, Number(it.descuento) || 0);
+    return +Math.max(0, unit * cant - desc).toFixed(2);
+  }
+
+  get presupuestoSubtotal(): number {
+    return +this.presupuestoForm.items
+      .reduce((acc, it) => acc + this.getItemSubtotalPresupuesto(it), 0)
+      .toFixed(2);
+  }
+
+  get presupuestoTotalFinal(): number {
+    return +Math.max(0, this.presupuestoSubtotal - (Number(this.presupuestoForm.descuentoGlobal) || 0)).toFixed(2);
+  }
+
+  toggleMenuPresupuesto(id: number, e: Event): void {
+    e.stopPropagation();
+    this.menuPresupuestoId = this.menuPresupuestoId === id ? null : id;
+  }
+
+  abrirModalNuevoPresupuesto(): void {
+    this.modoModalPresupuesto = 'nuevo';
+    this.presupuestoSeleccionado = null;
+    this.busquedaPacientePresupuesto = '';
+    this.showPacientesPresupuestoDropdown = false;
+    this.busquedaConceptoPresupuesto = '';
+    this.showConceptosPresupuestoDropdown = false;
+    this.presupuestoForm = {
+      id: 0,
+      paciente: '',
+      tutor: '',
+      tutorDni: '',
+      telefonos: '',
+      especie: 'Perro',
+      pesoKg: 0,
+      categoriaTipo: 'Cirugía',
+      procedimiento: 'Cirugía',
+      veterinario: 'Dr. Carlos Mendoza',
+      fecha: this.hoyIso(),
+      validoHasta: this.fechaMasDiasIso(7),
+      estado: 'EMITIDO',
+      descuentoGlobal: 0,
+      observaciones: 'Se solicita ayuno de 8 horas previas en caso de procedimiento con anestesia general.',
+      terminosCondiciones: 'Validez del presupuesto: 7 días calendario. Cualquier procedimiento o día adicional de internamiento será informado previamente al tutor.',
+      items: []
+    };
+    this.showModalPresupuesto = true;
+  }
+
+  abrirModalDetallePresupuesto(p: PresupuestoCirugia, editar = false): void {
+    this.menuPresupuestoId = null;
+    this.presupuestoSeleccionado = p;
+    this.modoModalPresupuesto = editar ? 'editar' : 'ver';
+    this.busquedaPacientePresupuesto = p.paciente ? `${p.paciente} (${p.tutor})` : '';
+    this.showPacientesPresupuestoDropdown = false;
+    this.busquedaConceptoPresupuesto = '';
+    this.showConceptosPresupuestoDropdown = false;
+
+    const rawItems = (p.items && p.items.length > 0 ? p.items : (p.rubros || [])).map((it: any) => ({
+      concepto: it.concepto || 'Concepto médico',
+      cantidad: Number(it.cantidad) || 1,
+      valorUnitario: Number(it.valorUnitario ?? it.costo ?? 0) || 0,
+      descuento: Number(it.descuento) || 0
+    }));
+
+    const procLower = (p.procedimiento || p.cirugia || '').toLowerCase();
+    const catDetectada = procLower.includes('cirug') && procLower.includes('intern')
+      ? 'Cirugía + Internamiento'
+      : procLower.includes('intern') || procLower.includes('hospit')
+        ? 'Internamiento'
+        : procLower.includes('cirug')
+          ? 'Cirugía'
+          : 'Procedimiento / Otros';
+
+    this.presupuestoForm = {
+      id: p.id,
+      paciente: p.paciente,
+      tutor: p.tutor,
+      tutorDni: this.getTutorDniPresupuesto(p) === '—' ? '' : this.getTutorDniPresupuesto(p),
+      telefonos: this.getTutorTelefonoPresupuesto(p) === '—' ? '' : this.getTutorTelefonoPresupuesto(p),
+      especie: p.especie || 'Perro',
+      pesoKg: Number(p.pesoKg) || 0,
+      categoriaTipo: catDetectada,
+      procedimiento: p.procedimiento || p.cirugia || catDetectada,
+      veterinario: p.veterinario || 'Dr. Carlos Mendoza',
+      fecha: p.fecha || this.hoyIso(),
+      validoHasta: p.validoHasta || this.fechaMasDiasIso(7),
+      estado: (p.estado === 'ACEPTADO' || p.estado === 'RECHAZADO' || p.estado === 'EMITIDO') ? p.estado : 'EMITIDO',
+      descuentoGlobal: Number(p.descuentoGlobal) || 0,
+      observaciones: p.observaciones || '',
+      terminosCondiciones: p.terminosCondiciones || 'Validez del presupuesto: 7 días calendario.',
+      items: rawItems
+    };
+    this.showModalPresupuesto = true;
+  }
+
+  private construirObjetoPresupuesto(): PresupuestoCirugia {
+    const itemsFormateados: PresupuestoItem[] = this.presupuestoForm.items
+      .filter(it => (it.concepto || '').trim().length > 0)
+      .map(it => {
+        const cant = Math.max(1, Number(it.cantidad) || 1);
+        const unit = Math.max(0, Number(it.valorUnitario) || 0);
+        const desc = Math.max(0, Number(it.descuento) || 0);
+        const sub = +Math.max(0, unit * cant - desc).toFixed(2);
+        return {
+          concepto: it.concepto.trim().toUpperCase(),
+          cantidad: cant,
+          valorUnitario: unit,
+          descuento: desc,
+          subtotal: sub,
+          costo: sub
+        };
+      });
+
+    return {
+      id: this.presupuestoForm.id || Date.now(),
+      paciente: this.presupuestoForm.paciente.trim(),
+      tutor: this.presupuestoForm.tutor.trim() || 'Tutor',
+      telefonos: this.presupuestoForm.telefonos.trim() || undefined,
+      especie: this.presupuestoForm.especie,
+      pesoKg: this.presupuestoForm.pesoKg || undefined,
+      procedimiento: (this.presupuestoForm.procedimiento || this.presupuestoForm.categoriaTipo || 'Presupuesto Médico').trim(),
+      veterinario: this.presupuestoForm.veterinario.trim() || 'Dr. Carlos Mendoza',
+      fecha: this.presupuestoForm.fecha || this.hoyIso(),
+      validoHasta: this.presupuestoForm.validoHasta || this.fechaMasDiasIso(7),
+      total: this.presupuestoTotalFinal,
+      descuentoGlobal: Number(this.presupuestoForm.descuentoGlobal) || 0,
+      estado: this.presupuestoForm.estado || 'EMITIDO',
+      observaciones: this.presupuestoForm.observaciones.trim(),
+      terminosCondiciones: this.presupuestoForm.terminosCondiciones.trim(),
+      items: itemsFormateados,
+      rubros: itemsFormateados.map(it => ({ concepto: it.concepto, costo: it.costo }))
+    };
+  }
+
+  guardarPresupuestoModal(cerrarAlGuardar = true): PresupuestoCirugia | null {
+    if (!this.presupuestoForm.paciente.trim() && this.busquedaPacientePresupuesto.trim()) {
+      const q = this.busquedaPacientePresupuesto.trim().toLowerCase();
+      const match = this.counterState.mascotas.find(
+        m => m.nombre.toLowerCase() === q || (m.tutorDni || '').toLowerCase() === q
+      );
+      if (match) {
+        this.seleccionarPacientePresupuesto(match);
+      } else {
+        this.presupuestoForm.paciente = this.busquedaPacientePresupuesto.trim();
+        this.presupuestoForm.tutor = this.presupuestoForm.tutor || 'Tutor';
+      }
+    }
+
+    if (!this.presupuestoForm.paciente.trim()) {
+      this.onNotificar.emit('Selecciona o ingresa un paciente para el presupuesto');
+      return null;
+    }
+
+    const itemsValidos = this.presupuestoForm.items.filter(i => (i.concepto || '').trim().length > 0);
+    if (itemsValidos.length === 0) {
+      this.onNotificar.emit('Agrega al menos un concepto (cirugía, internamiento, examen o insumo) al presupuesto');
+      return null;
+    }
+
+    const obj = this.construirObjetoPresupuesto();
+
+    if (this.modoModalPresupuesto === 'nuevo') {
+      this.counterState.presupuestos.unshift(obj);
+      this.counterState.syncGuardarPresupuesto(obj);
+      this.presupuestoSeleccionado = obj;
+      if (cerrarAlGuardar) {
+        this.showModalPresupuesto = false;
+      }
+      this.onNotificar.emit(`Presupuesto registrado para ${obj.paciente} (S/ ${obj.total.toFixed(2)})`);
+      return obj;
+    }
+
+    if (this.modoModalPresupuesto === 'editar' && this.presupuestoSeleccionado) {
+      obj.id = this.presupuestoSeleccionado.id;
+      Object.assign(this.presupuestoSeleccionado, obj);
+      this.counterState.syncActualizarPresupuesto(this.presupuestoSeleccionado);
+      if (cerrarAlGuardar) {
+        this.showModalPresupuesto = false;
+      }
+      this.onNotificar.emit(`Presupuesto #${obj.id} actualizado`);
+      return this.presupuestoSeleccionado;
+    }
+
+    return this.presupuestoSeleccionado || obj;
+  }
+
+  cambiarEstadoPresupuesto(p: PresupuestoCirugia, estado: 'EMITIDO' | 'ACEPTADO' | 'RECHAZADO'): void {
+    this.menuPresupuestoId = null;
+    p.estado = estado;
+    this.counterState.syncEstadoPresupuesto(p.id, estado);
+    this.onNotificar.emit(`Presupuesto #${p.id} marcado como ${estado}`);
+  }
+
+  confirmarEliminarPresupuesto(p: PresupuestoCirugia): void {
+    this.menuPresupuestoId = null;
+    this.presupuestoAEliminar = p;
+  }
+
+  eliminarPresupuestoConfirmado(): void {
+    if (!this.presupuestoAEliminar) return;
+    const target = this.presupuestoAEliminar;
+    this.counterState.presupuestos = this.counterState.presupuestos.filter(p => p.id !== target.id);
+    this.counterState.syncEliminarPresupuesto(target.id);
+    this.presupuestoAEliminar = null;
+    this.onNotificar.emit(`Presupuesto #${target.id} eliminado`);
+  }
+
+  private normalizePdfText(str: string): string {
+    return (str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^\x20-\x7E]/g, ' ')
+      .replace(/\\/g, '\\\\')
+      .replace(/\(/g, '\\(')
+      .replace(/\)/g, '\\)');
+  }
+
+  private wrapLines(text: string, maxChars: number): string[] {
+    const clean = (text || '').trim();
+    if (!clean) return [];
+    const words = clean.split(/\s+/);
+    const lines: string[] = [];
+    let current = '';
+    for (const w of words) {
+      if ((current + ' ' + w).trim().length <= maxChars) {
+        current = (current + ' ' + w).trim();
+      } else {
+        if (current) lines.push(current);
+        current = w.slice(0, maxChars);
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  }
+
+  generarPdfPresupuestoBlob(p: PresupuestoCirugia): Blob {
+    const items = (p.items && p.items.length > 0 ? p.items : (p.rubros || []).map(r => ({
+      concepto: r.concepto,
+      cantidad: 1,
+      valorUnitario: r.costo,
+      descuento: 0,
+      subtotal: r.costo,
+      costo: r.costo
+    })));
+    const dni = this.getTutorDniPresupuesto(p);
+    const tel = this.getTutorTelefonoPresupuesto(p);
+    const cmds: string[] = [];
+
+    const drawText = (x: number, y: number, size: number, bold: boolean, txt: string, rgb = '0.07 0.11 0.18') => {
+      cmds.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${rgb} rg 1 0 0 1 ${x} ${y} Tm (${this.normalizePdfText(txt)}) Tj ET`);
+    };
+
+    // Header bar
+    cmds.push('0.06 0.62 0.85 rg 40 755 515 52 re f');
+    drawText(55, 785, 16, true, 'AI PETS - CENTRO VETERINARIO', '1 1 1');
+    drawText(55, 767, 10, false, `PRESUPUESTO MEDICO #${p.id}  |  ${p.procedimiento || 'COTIZACION'}`, '0.92 0.98 1');
+
+    // Patient & Client info box
+    cmds.push('0.96 0.98 0.99 rg 40 658 515 84 re f');
+    cmds.push('0.85 0.89 0.93 RG 0.8 w 40 658 515 84 re S');
+    drawText(52, 724, 9, true, `PACIENTE: ${(p.paciente || '-').toUpperCase()}`);
+    drawText(310, 724, 9, true, `FECHA EMISION: ${p.fecha || this.hoyIso()}`);
+    drawText(52, 707, 9, false, `PROPIETARIO: ${p.tutor || '-'}`);
+    drawText(310, 707, 9, false, `VALIDO HASTA: ${p.validoHasta || '-'}`);
+    drawText(52, 690, 9, false, `DNI: ${dni}   |   TEL: ${tel}`);
+    drawText(310, 690, 9, false, `MEDICO: ${p.veterinario || 'Dr. Carlos Mendoza'}`);
+    drawText(52, 673, 9, true, `MOTIVO / PROCEDIMIENTO: ${p.procedimiento || 'Cirugia / Internamiento'}`);
+
+    // Table header
+    let y = 632;
+    cmds.push('0.94 0.96 0.98 rg 40 624 515 22 re f');
+    drawText(48, y, 9, true, 'CONCEPTO');
+    drawText(325, y, 9, true, 'CANT.');
+    drawText(385, y, 9, true, 'P. UNIT');
+    drawText(445, y, 9, true, 'DESC.');
+    drawText(500, y, 9, true, 'SUBTOTAL');
+    y -= 22;
+
+    for (const it of items) {
+      if (y < 140) break;
+      const cant = Math.max(1, Number((it as any).cantidad) || 1);
+      const unit = Number((it as any).valorUnitario ?? it.costo ?? 0) || 0;
+      const desc = Number((it as any).descuento) || 0;
+      const sub = Number((it as any).subtotal ?? it.costo ?? Math.max(0, unit * cant - desc)) || 0;
+      const lines = this.wrapLines(it.concepto || 'Concepto', 44);
+      drawText(48, y, 9, true, lines[0] || 'Concepto');
+      drawText(332, y, 9, false, String(cant));
+      drawText(385, y, 9, false, `S/ ${unit.toFixed(2)}`);
+      drawText(445, y, 9, false, `S/ ${desc.toFixed(2)}`);
+      drawText(498, y, 9, true, `S/ ${sub.toFixed(2)}`);
+      if (lines.length > 1) {
+        y -= 12;
+        drawText(48, y, 8, false, lines.slice(1).join(' '));
+      }
+      y -= 8;
+      cmds.push(`0.90 0.92 0.95 RG 0.5 w 40 ${y} m 555 ${y} l S`);
+      y -= 14;
+    }
+
+    // Total box
+    y = Math.max(y - 6, 120);
+    cmds.push(`0.06 0.62 0.85 rg 355 ${y - 26} 200 32 re f`);
+    drawText(368, y - 14, 11, true, `TOTAL PRESUPUESTO: S/ ${Number(p.total || 0).toFixed(2)}`, '1 1 1');
+
+    // Observaciones & Terminos
+    let obsY = y - 50;
+    if (p.observaciones && obsY > 75) {
+      drawText(42, obsY, 9, true, 'OBSERVACIONES:');
+      obsY -= 13;
+      for (const l of this.wrapLines(p.observaciones, 85).slice(0, 3)) {
+        drawText(42, obsY, 8.5, false, l);
+        obsY -= 11;
+      }
+    }
+    if (p.terminosCondiciones && obsY > 55) {
+      obsY -= 4;
+      drawText(42, obsY, 9, true, 'TERMINOS Y CONDICIONES:');
+      obsY -= 13;
+      for (const l of this.wrapLines(p.terminosCondiciones, 85).slice(0, 3)) {
+        drawText(42, obsY, 8.5, false, l);
+        obsY -= 11;
+      }
+    }
+    drawText(42, 36, 8, false, 'Documento emitido por AI Pets - Presupuesto informativo sujeto a evolucion clinica del paciente.', '0.45 0.50 0.58');
+
+    const streamStr = cmds.join('\n');
+    const enc = new TextEncoder();
+    const parts: string[] = [];
+    const offsets: number[] = [0];
+    let byteLen = 0;
+    const pushRaw = (s: string) => {
+      parts.push(s);
+      byteLen += enc.encode(s).length;
+    };
+    const pushObj = (id: number, body: string) => {
+      offsets[id] = byteLen;
+      pushRaw(`${id} 0 obj\n${body}\nendobj\n`);
+    };
+
+    pushRaw('%PDF-1.4\n');
+    pushObj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    pushObj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    pushObj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>');
+    pushObj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+    pushObj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+    const streamBytesLen = enc.encode(streamStr).length;
+    pushObj(6, `<< /Length ${streamBytesLen} >>\nstream\n${streamStr}\nendstream`);
+
+    const xrefOffset = byteLen;
+    pushRaw(`xref\n0 7\n0000000000 65535 f \n`);
+    for (let i = 1; i <= 6; i++) {
+      pushRaw(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+    }
+    pushRaw(`trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+
+    return new Blob([parts.join('')], { type: 'application/pdf' });
+  }
+
+  descargarPdfPresupuesto(p?: PresupuestoCirugia | null): void {
+    this.menuPresupuestoId = null;
+    const target = p || (this.modoModalPresupuesto !== 'ver' ? this.construirObjetoPresupuesto() : this.presupuestoSeleccionado);
+    if (!target) return;
+    const blob = this.generarPdfPresupuestoBlob(target);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safePac = (target.paciente || 'Paciente').replace(/\s+/g, '_');
+    a.download = `Presupuesto_${safePac}_${target.id}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.onNotificar.emit(`PDF descargado: ${a.download}`);
+  }
+
+  enviarPresupuestoPorWhatsApp(p?: PresupuestoCirugia | null, desdeModal = false): void {
+    this.menuPresupuestoId = null;
+    let target = p || null;
+    if (desdeModal) {
+      if (this.modoModalPresupuesto === 'nuevo' || this.modoModalPresupuesto === 'editar') {
+        target = this.guardarPresupuestoModal(false);
+        if (!target) return;
+      } else {
+        target = this.presupuestoSeleccionado;
+      }
+    }
+    if (!target) return;
+
+    const rawTel = (this.presupuestoForm.telefonos && desdeModal)
+      ? this.presupuestoForm.telefonos
+      : this.getTutorTelefonoPresupuesto(target);
+    const digitos = (rawTel || '').replace(/\D/g, '');
+    if (!digitos) {
+      this.onNotificar.emit(`Ingresa o registra el número de teléfono de ${target.tutor} para enviar por WhatsApp`);
+      return;
+    }
+
+    // 1. Generar y descargar automáticamente el PDF del presupuesto para adjuntarlo directo en el chat
+    const blob = this.generarPdfPresupuestoBlob(target);
+    const safePac = (target.paciente || 'Paciente').replace(/\s+/g, '_');
+    const fileName = `Presupuesto_${safePac}_${target.id}.pdf`;
+    const pdfUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = pdfUrl;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(pdfUrl);
+
+    // 2. Abrir chat directo de WhatsApp al número del cliente con el detalle del presupuesto
+    const numero = digitos.length === 9 ? `51${digitos}` : digitos;
+    const items = (target.items && target.items.length > 0 ? target.items : (target.rubros || []));
+    const detalleLineas = items.map(it => {
+      const cant = Number((it as any).cantidad) || 1;
+      const sub = Number((it as any).subtotal ?? it.costo ?? 0) || 0;
+      return `• ${it.concepto}${cant > 1 ? ` (x${cant})` : ''}: S/ ${sub.toFixed(2)}`;
+    });
+
+    const mensaje = [
+      `Hola *${target.tutor}*, le enviamos el presupuesto veterinario de *${target.paciente}* (AI Pets):`,
+      ``,
+      `*Presupuesto:* #${target.id}`,
+      `*Motivo / Procedimiento:* ${target.procedimiento || 'Cirugía / Internamiento'}`,
+      `*Médico:* ${target.veterinario || 'Dr. Carlos Mendoza'}`,
+      `*Válido hasta:* ${target.validoHasta || '-'}`,
+      ``,
+      `*Detalle de costos:*`,
+      ...detalleLineas,
+      ``,
+      `*TOTAL ESTIMADO: S/ ${Number(target.total || 0).toFixed(2)}*`,
+      target.observaciones ? `\n*Indicaciones:* ${target.observaciones}` : '',
+      `\n_(Adjuntamos el archivo PDF: ${fileName})_`
+    ].filter(Boolean).join('\n');
+
+    const waUrl = `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    this.onNotificar.emit(`PDF descargado (${fileName}) y abriendo WhatsApp de ${target.tutor} (${rawTel})`);
   }
 
   // ==========================================

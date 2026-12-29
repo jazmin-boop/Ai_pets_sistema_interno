@@ -1470,6 +1470,35 @@ export class SupabaseInternalService implements OnDestroy {
     this.notifyChange('presupuesto');
   }
 
+  async actualizarPresupuesto(id: number, p: Partial<PresupuestoCirugia>): Promise<void> {
+    const valido = p.validoHasta && /^\d{4}-\d{2}-\d{2}$/.test(p.validoHasta)
+      ? p.validoHasta
+      : new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    const estadoValid = ['EMITIDO', 'ACEPTADO', 'RECHAZADO', 'VENCIDO'].includes((p.estado || '').toUpperCase())
+      ? (p.estado || 'EMITIDO').toUpperCase()
+      : 'EMITIDO';
+    const { error } = await supabase.from('presupuesto').update({
+      vigente_hasta: valido,
+      estado: estadoValid,
+      paciente_nombre: p.paciente || 'Paciente',
+      tutor_nombre: p.tutor || 'Tutor',
+      procedimiento: p.procedimiento || p.cirugia || 'Procedimiento Veterinario',
+      veterinario_nombre: p.veterinario || 'Dr. Veterinario AI Pets',
+      total: Number(p.total) || 0,
+      observaciones: p.observaciones || '',
+      terminos_condiciones: p.terminosCondiciones || '',
+      items_json: p.items || p.rubros || []
+    }).eq('id_presupuesto', id);
+    if (error) throw error;
+    this.notifyChange('presupuesto');
+  }
+
+  async eliminarPresupuesto(id: number): Promise<void> {
+    const { error } = await supabase.from('presupuesto').delete().eq('id_presupuesto', id);
+    if (error) throw error;
+    this.notifyChange('presupuesto');
+  }
+
   // 7. PROVEEDORES Y COMPRAS
   async guardarProveedor(p: Partial<ProveedorEmpresa>): Promise<any> {
     const rucClean = (p.ruc || '').replace(/\D/g, '').padEnd(11, '0').slice(0, 11);
