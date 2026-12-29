@@ -69,14 +69,41 @@ html, body {
 }
 
 /* ============================================================================
- * MODAL ESTÁTICO SIN BARRA LATERAL (PRODUCCIÓN)
- * Cuando se abre cualquier modal en cualquier rol, se oculta la barra lateral
- * y se bloquea el scroll del fondo para mantener el modal 100% estático.
+ * MODAL ESTÁTICO SIN BARRA LATERAL Y SIN SCROLLBAR VISIBLE (PRODUCCIÓN)
+ * Cuando se abre cualquier modal en cualquier rol, se oculta la barra lateral,
+ * se bloquea el scroll del fondo y se ocultan barras de desplazamiento hasta cerrar.
  * ============================================================================ */
 html:has(body.aipets-modal-open),
-body.aipets-modal-open {
+body.aipets-modal-open,
+html:has(.fixed.inset-0.z-50),
+html:has(.fixed.inset-0.z-\[60\]),
+html:has(.fixed.inset-0.z-\[9999\]),
+body:has(.fixed.inset-0.z-50),
+body:has(.fixed.inset-0.z-\[60\]),
+body:has(.fixed.inset-0.z-\[9999\]) {
   overflow: hidden !important;
   height: 100vh !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+html:has(.fixed.inset-0.z-50)::-webkit-scrollbar,
+body:has(.fixed.inset-0.z-50)::-webkit-scrollbar,
+html:has(.fixed.inset-0.z-\[60\])::-webkit-scrollbar,
+body:has(.fixed.inset-0.z-\[60\])::-webkit-scrollbar,
+html:has(.fixed.inset-0.z-\[9999\])::-webkit-scrollbar,
+body:has(.fixed.inset-0.z-\[9999\])::-webkit-scrollbar,
+.fixed.inset-0::-webkit-scrollbar,
+.fixed.inset-0 *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.fixed.inset-0,
+.fixed.inset-0 * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 
 body.aipets-modal-open aside,
@@ -95,25 +122,30 @@ body.aipets-modal-open main.aipets-main-shell {
 .fixed.inset-0.z-\[60\],
 .fixed.inset-0.z-\[9999\] {
   z-index: 9999 !important;
+  overflow: hidden !important;
 }
 
-/* Modales grandes y cómodos en todos los roles */
+/* Modales grandes y cómodos en todos los roles sin desbordarse horizontalmente */
 .fixed.inset-0 > div.max-w-md,
 .fixed.inset-0 > div.max-w-lg,
 .fixed.inset-0 > div.max-w-xl,
 .fixed.inset-0 > div.max-w-2xl,
 .fixed.inset-0 > div.max-w-3xl,
+.fixed.inset-0 > div.max-w-4xl,
+.fixed.inset-0 > div.max-w-5xl,
 .fixed.inset-0 > div[class*="max-w-md"],
 .fixed.inset-0 > div[class*="max-w-lg"],
 .fixed.inset-0 > div[class*="max-w-xl"],
 .fixed.inset-0 > div[class*="max-w-2xl"],
-.fixed.inset-0 > div[class*="max-w-3xl"] {
-  max-width: min(94vw, 60rem) !important;
+.fixed.inset-0 > div[class*="max-w-3xl"],
+.fixed.inset-0 > div[class*="max-w-4xl"],
+.fixed.inset-0 > div[class*="max-w-5xl"] {
+  max-width: min(92vw, 54rem) !important;
   width: 100% !important;
 }
 
 .fixed.inset-0 > div.max-w-sm,
 .fixed.inset-0 > div[class*="max-w-sm"] {
-  max-width: min(92vw, 36rem) !important;
+  max-width: min(92vw, 34rem) !important;
   width: 100% !important;
 }

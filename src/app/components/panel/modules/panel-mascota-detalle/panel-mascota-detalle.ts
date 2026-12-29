@@ -343,6 +343,17 @@ export class PanelMascotaDetalleComponent implements OnInit {
         this.serviciosCatalogo = servs;
       }
     });
+
+    if (
+      this.modoMedico &&
+      this.mascota?.nombre &&
+      this.counterState.medicoMotivoActivo &&
+      this.counterState.medicoMotivoActivo.paciente.trim().toLowerCase() === this.mascota.nombre.trim().toLowerCase()
+    ) {
+      this.mascotaTab = 'historia';
+      this.abrirRegistroConsulta(this.counterState.medicoMotivoActivo.servicios[0] || 'Consulta');
+      this.counterState.medicoMotivoActivo = null;
+    }
   }
 
   get nombreTutor(): string {
@@ -362,6 +373,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
     this.showMasMascotaDropdown = false;
     this.showNuevoHistoriaDropdown = false;
     this.showMenuComprobanteMascota = null;
+    this.showMotivoAtencionDropdown = false;
     this.showDiagnosticosDropdown = false;
     this.showTratamientoDropdown = false;
     this.showRecetaDropdown = false;
@@ -864,18 +876,76 @@ export class PanelMascotaDetalleComponent implements OnInit {
   };
 
   seccionesConsulta = {
-    anamnesis: false,
-    constantes: false,
-    examen: false,
-    examenesAux: false,
-    archivos: false,
-    diagnostico: false,
-    tratamiento: false,
-    receta: false,
-    insumos: false,
-    comentarios: false,
-    eventoCalendario: false
+    anamnesis: true,
+    constantes: true,
+    examen: true,
+    examenesAux: true,
+    archivos: true,
+    diagnostico: true,
+    tratamiento: true,
+    receta: true,
+    insumos: true,
+    comentarios: true,
+    eventoCalendario: true
   };
+
+  motivosAtencionSeleccionados: string[] = [];
+  busquedaMotivoAtencion = '';
+  showMotivoAtencionDropdown = false;
+
+  get motivosAtencionDisponibles(): string[] {
+    const q = this.busquedaMotivoAtencion.toLowerCase().trim();
+    const srvNombres = this.serviciosCatalogo
+      .filter(s => s.disponible !== false && (s.categoria || '').toUpperCase() !== 'GROOMING' && (s.categoria || '').toUpperCase() !== 'MOVILIDAD')
+      .map(s => s.nombre);
+    const todos = Array.from(new Set([...srvNombres, ...this.tiposEntradaClinica]));
+    return q ? todos.filter(m => m.toLowerCase().includes(q)) : todos;
+  }
+
+  agregarMotivoAtencion(motivo: string): void {
+    const clean = (motivo || '').trim();
+    if (!clean) return;
+    if (!this.motivosAtencionSeleccionados.some(m => m.toLowerCase() === clean.toLowerCase())) {
+      this.motivosAtencionSeleccionados = [...this.motivosAtencionSeleccionados, clean];
+    }
+    this.consultaForm.motivo = this.motivosAtencionSeleccionados.join(', ') || 'Consulta';
+    this.busquedaMotivoAtencion = '';
+    this.showMotivoAtencionDropdown = false;
+  }
+
+  eliminarMotivoAtencion(idx: number): void {
+    this.motivosAtencionSeleccionados = this.motivosAtencionSeleccionados.filter((_, i) => i !== idx);
+    this.consultaForm.motivo = this.motivosAtencionSeleccionados.join(', ') || 'Consulta';
+  }
+
+  private obtenerMotivosDesdeCounter(petName: string): string[] {
+    const key = (petName || '').trim().toLowerCase();
+    if (!key) return [];
+    if (
+      this.counterState.medicoMotivoActivo &&
+      this.counterState.medicoMotivoActivo.paciente.trim().toLowerCase() === key &&
+      this.counterState.medicoMotivoActivo.servicios.length > 0
+    ) {
+      return [...this.counterState.medicoMotivoActivo.servicios];
+    }
+    const citaMatch =
+      this.counterState.citas.find(c => c.tipo === 'MEDICA' && c.estado === 'EN_ATENCION' && (c.paciente || '').trim().toLowerCase() === key) ||
+      this.counterState.citas.find(c => c.tipo === 'MEDICA' && c.estado === 'LLEGO' && (c.paciente || '').trim().toLowerCase() === key) ||
+      this.counterState.citas.find(c => c.tipo === 'MEDICA' && c.estado !== 'CANCELADA' && c.estado !== 'FINALIZADA' && (c.paciente || '').trim().toLowerCase() === key);
+    if (citaMatch?.servicio) {
+      return citaMatch.servicio.split(',').map(s => s.trim()).filter(Boolean);
+    }
+    const salaMatch = this.counterState.salaEspera.find(
+      s => (s.paciente || '').trim().toLowerCase() === key && s.estado !== 'Cancelado'
+    );
+    if (salaMatch?.tipoAtencion) {
+      return salaMatch.tipoAtencion
+        .split(',')
+        .map(s => s.trim())
+        .filter(s => s && !s.toLowerCase().includes('traslado') && !s.toLowerCase().includes('baño') && !s.toLowerCase().includes('corte'));
+    }
+    return [];
+  }
 
   busquedaDiagnostico = '';
   showDiagnosticosDropdown = false;
@@ -975,6 +1045,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
           tipo: meta.tipo || 'Consulta',
           fecha: a.inicio || '',
           motivo: meta.tipo || 'Consulta',
+          motivos: Array.isArray(meta.motivos) ? meta.motivos : undefined,
           anamnesis: a.anamnesis || '',
           examenClinico: a.examen_fisico || '',
           veterinario: a.veterinarioNombre || 'Médico Veterinario',
@@ -1008,9 +1079,28 @@ export class PanelMascotaDetalleComponent implements OnInit {
     if (!this.modoMedico) return;
     this.editandoHistoriaId = null;
     this.showNuevoHistoriaDropdown = false;
+    const motivosCounter = this.obtenerMotivosDesdeCounter(this.mascota?.nombre || '');
+    this.motivosAtencionSeleccionados = motivosCounter.length > 0
+      ? motivosCounter
+      : (tipo ? [tipo] : ['Consulta']);
+    this.busquedaMotivoAtencion = '';
+    this.showMotivoAtencionDropdown = false;
+    this.seccionesConsulta = {
+      anamnesis: true,
+      constantes: true,
+      examen: true,
+      examenesAux: true,
+      archivos: true,
+      diagnostico: true,
+      tratamiento: true,
+      receta: true,
+      insumos: true,
+      comentarios: true,
+      eventoCalendario: true
+    };
     this.consultaForm = {
       fechaHora: new Date().toLocaleDateString('es-PE') + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      motivo: tipo || 'Consulta',
+      motivo: this.motivosAtencionSeleccionados.join(', ') || tipo || 'Consulta',
       anamnesis: '',
       examenClinico: '',
       pesoKg: this.mascota?.ultimoTriaje?.peso || this.mascota?.pesoKg || 0,
@@ -1031,9 +1121,28 @@ export class PanelMascotaDetalleComponent implements OnInit {
   editarHistoriaClinica(h: any): void {
     if (!this.modoMedico) return;
     this.editandoHistoriaId = h.id;
+    const motivosGuardados = Array.isArray(h.motivos) && h.motivos.length > 0
+      ? [...h.motivos]
+      : String(h.tipo || h.motivo || 'Consulta').split(',').map((s: string) => s.trim()).filter(Boolean);
+    this.motivosAtencionSeleccionados = motivosGuardados;
+    this.busquedaMotivoAtencion = '';
+    this.showMotivoAtencionDropdown = false;
+    this.seccionesConsulta = {
+      anamnesis: true,
+      constantes: true,
+      examen: true,
+      examenesAux: true,
+      archivos: true,
+      diagnostico: true,
+      tratamiento: true,
+      receta: true,
+      insumos: true,
+      comentarios: true,
+      eventoCalendario: true
+    };
     this.consultaForm = {
       fechaHora: h.fecha || (new Date().toLocaleDateString('es-PE') + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })),
-      motivo: h.tipo || h.motivo || 'Consulta',
+      motivo: this.motivosAtencionSeleccionados.join(', ') || h.tipo || h.motivo || 'Consulta',
       anamnesis: h.anamnesis || '',
       examenClinico: h.examenClinico || '',
       pesoKg: h.triaje?.peso ?? 0,
@@ -1318,7 +1427,8 @@ export class PanelMascotaDetalleComponent implements OnInit {
       inicio: this.consultaForm.fechaHora,
       estado: 'CERRADA',
       triaje: {
-        tipo: this.consultaForm.motivo || 'Consulta',
+        tipo: this.motivosAtencionSeleccionados.join(', ') || this.consultaForm.motivo || 'Consulta',
+        motivos: [...this.motivosAtencionSeleccionados],
         peso_kg: pesoNum || null,
         temperatura_c: tempNum || null,
         diagnosticos: [...this.diagnosticosSeleccionados],

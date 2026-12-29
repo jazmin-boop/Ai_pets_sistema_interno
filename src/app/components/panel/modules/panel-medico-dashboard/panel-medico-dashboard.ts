@@ -244,6 +244,12 @@ export class PanelMedicoDashboardComponent implements OnInit, OnDestroy {
       cita.estado = 'EN_ATENCION';
       this.counterState.syncActualizarCita(cita.id, { estado: 'EN_ATENCION' });
     }
+    if (cita?.paciente) {
+      this.counterState.medicoMotivoActivo = {
+        paciente: cita.paciente,
+        servicios: (cita.servicio || '').split(',').map((s: string) => s.trim()).filter(Boolean)
+      };
+    }
     this.menuOpcionesCitaId = null;
     this.onAtenderPaciente.emit(cita);
   }

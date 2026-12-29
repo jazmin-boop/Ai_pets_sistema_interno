@@ -359,6 +359,10 @@ export class PanelMedicoAgendaComponent implements OnDestroy {
   atenderCita(c: CitaAgendaCounter): void {
     c.estado = 'EN_ATENCION';
     this.counterState.syncActualizarCita(c.id, { estado: 'EN_ATENCION' });
+    this.counterState.medicoMotivoActivo = {
+      paciente: c.paciente,
+      servicios: (c.servicio || '').split(',').map(s => s.trim()).filter(Boolean)
+    };
     this.onAtenderPaciente.emit(c);
   }
 

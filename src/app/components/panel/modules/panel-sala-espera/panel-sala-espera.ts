@@ -111,13 +111,16 @@ export class PanelSalaEsperaComponent implements OnInit {
   showServiciosDropdown = false;
   busquedaServicioSala = '';
 
-  tiposSeleccionados: TipoServicioSala[] = ['MEDICO'];
+  tiposSeleccionados: TipoServicioSala[] = [];
   serviciosMedicoSeleccionados: string[] = [];
   serviciosGroomingSeleccionados: string[] = [];
+  serviciosMovilidadSeleccionados: string[] = [];
   showServiciosMedicoDropdown = false;
   showServiciosGroomingDropdown = false;
+  showServiciosMovilidadDropdown = false;
   busquedaServicioMedico = '';
   busquedaServicioGrooming = '';
+  busquedaServicioMovilidad = '';
 
   // Paso interno del modal de Sala de Espera (sin modales superpuestos)
   modalSalaStep: 'sala' | 'nuevo_cliente' | 'nueva_mascota' = 'sala';
@@ -310,6 +313,7 @@ export class PanelSalaEsperaComponent implements OnInit {
     this.showServiciosDropdown = false;
     this.showServiciosMedicoDropdown = false;
     this.showServiciosGroomingDropdown = false;
+    this.showServiciosMovilidadDropdown = false;
     this.showClientSuggestions = false;
     this.menuOpcionesId = null;
   }
@@ -344,11 +348,13 @@ export class PanelSalaEsperaComponent implements OnInit {
       salaAsignada: 'Área Médica',
       notas: ''
     };
-    this.tiposSeleccionados = ['MEDICO'];
+    this.tiposSeleccionados = [];
     this.serviciosMedicoSeleccionados = [];
     this.serviciosGroomingSeleccionados = [];
+    this.serviciosMovilidadSeleccionados = [];
     this.busquedaServicioMedico = '';
     this.busquedaServicioGrooming = '';
+    this.busquedaServicioMovilidad = '';
     this.actualizarResumenServiciosPorTipos();
     this.clienteSearchText = '';
     this.clienteSeleccionado = null;
@@ -364,17 +370,22 @@ export class PanelSalaEsperaComponent implements OnInit {
 
   toggleTipoServicio(tipo: TipoServicioSala): void {
     if (this.isTipoSeleccionado(tipo)) {
-      if (this.tiposSeleccionados.length <= 1) {
-        this.onNotificar.emit('Debe quedar al menos un tipo de servicio seleccionado.');
-        return;
-      }
       this.tiposSeleccionados = this.tiposSeleccionados.filter(t => t !== tipo);
     } else {
       this.tiposSeleccionados = [...this.tiposSeleccionados, tipo];
     }
     this.showServiciosMedicoDropdown = false;
     this.showServiciosGroomingDropdown = false;
+    this.showServiciosMovilidadDropdown = false;
     this.actualizarResumenServiciosPorTipos();
+  }
+
+  get serviciosMovilidadDisponibles(): { nombre: string; precio: number }[] {
+    const items = [
+      { nombre: 'Traslado (incluye citas y recojo a domicilio)', precio: this.precioTrasladoMovilidad }
+    ];
+    const q = this.busquedaServicioMovilidad.toLowerCase().trim();
+    return q ? items.filter(i => i.nombre.toLowerCase().includes(q)) : items;
   }
 
   get serviciosMedicoDisponibles(): ServicioVeterinario[] {
@@ -423,29 +434,37 @@ export class PanelSalaEsperaComponent implements OnInit {
     return Number(srv?.precio) || 15;
   }
 
-  isServicioTipoSeleccionado(tipo: 'MEDICO' | 'GROOMING', nombre: string): boolean {
-    const arr = tipo === 'MEDICO' ? this.serviciosMedicoSeleccionados : this.serviciosGroomingSeleccionados;
+  isServicioTipoSeleccionado(tipo: 'MEDICO' | 'GROOMING' | 'MOVILIDAD', nombre: string): boolean {
+    const arr = tipo === 'MEDICO'
+      ? this.serviciosMedicoSeleccionados
+      : (tipo === 'GROOMING' ? this.serviciosGroomingSeleccionados : this.serviciosMovilidadSeleccionados);
     return arr.includes(nombre);
   }
 
-  toggleServicioPorTipo(tipo: 'MEDICO' | 'GROOMING', nombre: string): void {
+  toggleServicioPorTipo(tipo: 'MEDICO' | 'GROOMING' | 'MOVILIDAD', nombre: string): void {
     if (tipo === 'MEDICO') {
       this.serviciosMedicoSeleccionados = this.serviciosMedicoSeleccionados.includes(nombre)
         ? this.serviciosMedicoSeleccionados.filter(s => s !== nombre)
         : [...this.serviciosMedicoSeleccionados, nombre];
-    } else {
+    } else if (tipo === 'GROOMING') {
       this.serviciosGroomingSeleccionados = this.serviciosGroomingSeleccionados.includes(nombre)
         ? this.serviciosGroomingSeleccionados.filter(s => s !== nombre)
         : [...this.serviciosGroomingSeleccionados, nombre];
+    } else {
+      this.serviciosMovilidadSeleccionados = this.serviciosMovilidadSeleccionados.includes(nombre)
+        ? this.serviciosMovilidadSeleccionados.filter(s => s !== nombre)
+        : [nombre];
     }
     this.actualizarResumenServiciosPorTipos();
   }
 
-  quitarServicioPorTipo(tipo: 'MEDICO' | 'GROOMING', nombre: string): void {
+  quitarServicioPorTipo(tipo: 'MEDICO' | 'GROOMING' | 'MOVILIDAD', nombre: string): void {
     if (tipo === 'MEDICO') {
       this.serviciosMedicoSeleccionados = this.serviciosMedicoSeleccionados.filter(s => s !== nombre);
-    } else {
+    } else if (tipo === 'GROOMING') {
       this.serviciosGroomingSeleccionados = this.serviciosGroomingSeleccionados.filter(s => s !== nombre);
+    } else {
+      this.serviciosMovilidadSeleccionados = this.serviciosMovilidadSeleccionados.filter(s => s !== nombre);
     }
     this.actualizarResumenServiciosPorTipos();
   }
@@ -456,24 +475,18 @@ export class PanelSalaEsperaComponent implements OnInit {
 
     if (this.isTipoSeleccionado('MEDICO')) {
       areas.push('Área Médica');
-      if (this.serviciosMedicoSeleccionados.length === 0 && this.serviciosMedicoDisponibles.length > 0) {
-        this.serviciosMedicoSeleccionados = [this.serviciosMedicoDisponibles[0].nombre];
-      }
       srvs.push(...this.serviciosMedicoSeleccionados);
     }
     if (this.isTipoSeleccionado('GROOMING')) {
       areas.push('Área de Baño');
-      if (this.serviciosGroomingSeleccionados.length === 0 && this.serviciosGroomingDisponibles.length > 0) {
-        this.serviciosGroomingSeleccionados = [this.serviciosGroomingDisponibles[0].nombre];
-      }
       srvs.push(...this.serviciosGroomingSeleccionados);
     }
     if (this.isTipoSeleccionado('MOVILIDAD')) {
       areas.push('Movilidad');
-      srvs.push('Traslado');
+      srvs.push(...this.serviciosMovilidadSeleccionados);
     }
 
-    this.formSala.salaAsignada = areas.join(' + ') || 'Área Médica';
+    this.formSala.salaAsignada = areas.join(' + ');
     this.serviciosSeleccionados = srvs;
     this.formSala.tipoAtencion = srvs.join(', ');
     this.formSala.medicoAsignado = areas.join(' · ') || 'Por asignar';
@@ -811,6 +824,13 @@ export class PanelSalaEsperaComponent implements OnInit {
 
     this.serviciosMedicoSeleccionados = [];
     this.serviciosGroomingSeleccionados = [];
+    this.serviciosMovilidadSeleccionados = [];
+    this.busquedaServicioMedico = '';
+    this.busquedaServicioGrooming = '';
+    this.busquedaServicioMovilidad = '';
+    this.showServiciosMedicoDropdown = false;
+    this.showServiciosGroomingDropdown = false;
+    this.showServiciosMovilidadDropdown = false;
     const parsedServicios = (p.tipoAtencion || '').split(',').map(s => s.trim()).filter(Boolean);
     const areasDetectadas: TipoServicioSala[] = [];
     const medNames = new Set(this.serviciosMedicoDisponibles.map(s => s.nombre.toLowerCase()));
@@ -820,6 +840,9 @@ export class PanelSalaEsperaComponent implements OnInit {
       const low = srv.toLowerCase();
       if (low.includes('traslado') || low.includes('movilidad')) {
         if (!areasDetectadas.includes('MOVILIDAD')) areasDetectadas.push('MOVILIDAD');
+        if (!this.serviciosMovilidadSeleccionados.length) {
+          this.serviciosMovilidadSeleccionados = ['Traslado (incluye citas y recojo a domicilio)'];
+        }
       } else if (groomNames.has(low) || low.includes('baño') || low.includes('corte') || low.includes('groom')) {
         if (!areasDetectadas.includes('GROOMING')) areasDetectadas.push('GROOMING');
         this.serviciosGroomingSeleccionados.push(srv);
@@ -834,10 +857,15 @@ export class PanelSalaEsperaComponent implements OnInit {
 
     const salaLow = (p.salaAsignada || '').toLowerCase();
     if (salaLow.includes('baño') && !areasDetectadas.includes('GROOMING')) areasDetectadas.push('GROOMING');
-    if (salaLow.includes('movil') && !areasDetectadas.includes('MOVILIDAD')) areasDetectadas.push('MOVILIDAD');
+    if (salaLow.includes('movil') && !areasDetectadas.includes('MOVILIDAD')) {
+      areasDetectadas.push('MOVILIDAD');
+      if (!this.serviciosMovilidadSeleccionados.length) {
+        this.serviciosMovilidadSeleccionados = ['Traslado (incluye citas y recojo a domicilio)'];
+      }
+    }
     if ((salaLow.includes('médica') || salaLow.includes('medica')) && !areasDetectadas.includes('MEDICO')) areasDetectadas.push('MEDICO');
 
-    this.tiposSeleccionados = areasDetectadas.length > 0 ? areasDetectadas : ['MEDICO'];
+    this.tiposSeleccionados = areasDetectadas;
     this.actualizarResumenServiciosPorTipos();
 
     const clienteEncontrado = this.counterState.clientes.find(c =>
@@ -888,6 +916,10 @@ export class PanelSalaEsperaComponent implements OnInit {
     }
     if (this.isTipoSeleccionado('GROOMING') && this.serviciosGroomingSeleccionados.length === 0) {
       this.onNotificar.emit('Selecciona al menos un servicio de grooming.');
+      return;
+    }
+    if (this.isTipoSeleccionado('MOVILIDAD') && this.serviciosMovilidadSeleccionados.length === 0) {
+      this.onNotificar.emit('Selecciona el servicio Traslado en Movilidad.');
       return;
     }
 
@@ -1041,6 +1073,7 @@ export class PanelSalaEsperaComponent implements OnInit {
 
     if (this.isTipoSeleccionado('MOVILIDAD')) {
       const precioTraslado = this.precioTrasladoMovilidad;
+      const srvMovStr = this.serviciosMovilidadSeleccionados[0] || 'Traslado (incluye citas y recojo a domicilio)';
       const citaMov = {
         id: seedId++,
         tipo: 'MOVILIDAD' as const,
@@ -1051,7 +1084,7 @@ export class PanelSalaEsperaComponent implements OnInit {
         raza: this.formSala.raza || '-',
         tutor: this.formSala.cliente,
         telefono: this.formSala.telefono || '',
-        servicio: 'Traslado',
+        servicio: srvMovStr,
         responsable: 'Movilidad',
         estado: 'LLEGO' as const,
         precio: precioTraslado,
@@ -1077,7 +1110,7 @@ export class PanelSalaEsperaComponent implements OnInit {
         referencia: this.clienteSeleccionado?.referenciaDireccion || '',
         hora_estimada: horaCita,
         estado: 'PENDIENTE' as const,
-        servicio_origen: 'Traslado',
+        servicio_origen: srvMovStr,
         monto_cobro: precioTraslado,
         estado_pago: 'PENDIENTE_COBRO' as const,
         indicaciones_counter: this.formSala.notas || ''

@@ -665,7 +665,9 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <h3 class="text-base font-extrabold text-slate-900">Registro de {{ consultaForm.motivo }}</h3>
+          <h3 class="text-base font-extrabold text-slate-900">
+            Registro de {{ motivosAtencionSeleccionados.length > 0 ? motivosAtencionSeleccionados.join(' · ') : consultaForm.motivo }}
+          </h3>
         </div>
 
         <div class="flex items-center gap-2">
@@ -679,8 +681,8 @@
         </div>
       </div>
 
-      <!-- Fecha y hora de atención + Motivo de Atención -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      <!-- Fecha y hora de atención + Motivo de Atención (predeterminado desde Counter, editable y buscador directo) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs grid grid-cols-1 md:grid-cols-2 gap-4 text-xs items-start">
         <div>
           <label class="block font-bold text-slate-700 mb-1.5">Fecha y hora de atención</label>
           <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white">
@@ -692,11 +694,55 @@
             <input type="text" [(ngModel)]="consultaForm.fechaHora" class="w-full px-3 py-2 text-slate-800 font-semibold outline-none" />
           </div>
         </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1.5">Motivo de Atención</label>
-          <select [(ngModel)]="consultaForm.motivo" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white text-slate-800 font-semibold outline-none focus:border-[#0F9EDA] cursor-pointer">
-            <option *ngFor="let tipo of tiposEntradaClinica" [value]="tipo">{{ tipo }}</option>
-          </select>
+        <div class="relative space-y-2" (click)="$event.stopPropagation()">
+          <div class="flex items-center justify-between">
+            <label class="block font-bold text-slate-700">Motivo de Atención</label>
+            <span *ngIf="motivosAtencionSeleccionados.length > 0" class="text-[11px] font-bold text-[#0F9EDA]">
+              {{ motivosAtencionSeleccionados.length }} seleccionado(s)
+            </span>
+          </div>
+
+          <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white focus-within:border-[#0F9EDA]">
+            <span class="px-3 py-2 bg-slate-50 border-r border-slate-200 text-slate-400">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            </span>
+            <input
+              type="text"
+              [(ngModel)]="busquedaMotivoAtencion"
+              (focus)="showMotivoAtencionDropdown = true"
+              (click)="$event.stopPropagation(); showMotivoAtencionDropdown = true"
+              (input)="showMotivoAtencionDropdown = true"
+              (keydown.enter)="$event.preventDefault(); agregarMotivoAtencion(busquedaMotivoAtencion)"
+              placeholder="Buscar o agregar motivo de atención (Enter)..."
+              class="w-full px-3 py-2 text-slate-800 font-semibold outline-none" />
+          </div>
+
+          <div *ngIf="showMotivoAtencionDropdown"
+               class="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-52 overflow-y-auto divide-y divide-slate-100">
+            <button
+              *ngFor="let m of motivosAtencionDisponibles"
+              type="button"
+              (click)="agregarMotivoAtencion(m)"
+              class="w-full text-left px-3.5 py-2 hover:bg-cyan-50 hover:text-[#0F9EDA] font-medium text-slate-700 cursor-pointer flex items-center justify-between">
+              <span>{{ m }}</span>
+              <span *ngIf="motivosAtencionSeleccionados.includes(m)" class="text-[10px] font-bold text-[#0F9EDA]">Agregado</span>
+            </button>
+            <button
+              *ngIf="busquedaMotivoAtencion.trim()"
+              type="button"
+              (click)="agregarMotivoAtencion(busquedaMotivoAtencion)"
+              class="w-full text-left px-3.5 py-2 bg-cyan-50/50 hover:bg-cyan-50 text-[#0F9EDA] font-bold cursor-pointer">
+              + Agregar "{{ busquedaMotivoAtencion.trim() }}"
+            </button>
+          </div>
+
+          <div *ngIf="motivosAtencionSeleccionados.length > 0" class="flex flex-wrap gap-1.5">
+            <span *ngFor="let m of motivosAtencionSeleccionados; let i = index"
+                  class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-50 text-[#0F9EDA] border border-cyan-200 font-bold text-[11px]">
+              <span>{{ m }}</span>
+              <button type="button" (click)="eliminarMotivoAtencion(i)" class="hover:text-rose-600 cursor-pointer font-extrabold">✕</button>
+            </span>
+          </div>
         </div>
       </div>
 

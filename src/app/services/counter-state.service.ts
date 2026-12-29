@@ -38,6 +38,7 @@ export class CounterStateService {
   private lastSnapDigest = '';
   public readonly stateUpdated$ = new Subject<void>();
   public readonly syncError$ = new Subject<string>();
+  public medicoMotivoActivo: { paciente: string; servicios: string[] } | null = null;
 
   // ========================================================
   // 0. CONTROL DIARIO DE APERTURA Y CIERRE DE CAJA (09:00 - 18:00)
