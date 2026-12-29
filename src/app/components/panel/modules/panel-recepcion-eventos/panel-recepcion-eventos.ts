@@ -333,6 +333,7 @@ export class PanelRecepcionEventosComponent implements OnInit {
           responsable: s.medicoAsignado || 'Atendido en sala',
           estado: 'FINALIZADA',
           precio: 35,
+          requiereMovilidad: tipo === 'MOVILIDAD' || (s.salaAsignada || '').toLowerCase().includes('movil'),
           observacion: s.notas || ''
         });
       }

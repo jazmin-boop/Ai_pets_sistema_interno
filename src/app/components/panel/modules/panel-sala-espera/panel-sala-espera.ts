@@ -1157,6 +1157,7 @@ export class PanelSalaEsperaComponent implements OnInit {
         responsable: p.medicoAsignado || 'Área de Atención',
         estado: 'FINALIZADA' as const,
         precio: 35,
+        requiereMovilidad: tipo === 'MOVILIDAD' || areaLow.includes('movil'),
         observacion: p.notas || ''
       };
       this.counterState.citas.unshift(nuevaCitaFinal);
