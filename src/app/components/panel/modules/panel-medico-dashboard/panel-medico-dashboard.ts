@@ -111,7 +111,8 @@ export class PanelMedicoDashboardComponent implements OnInit, OnDestroy {
         const pacKey = (c.paciente || '').trim().toLowerCase();
         const salaMatch = this.counterState.salaEspera.find(s => {
           const area = (s.salaAsignada || '').toLowerCase();
-          return !area.includes('baño') && !area.includes('movil') && (s.paciente || '').trim().toLowerCase() === pacKey;
+          const esMedica = area.includes('médica') || area.includes('medica') || (!area.includes('baño') && !area.includes('grooming') && !area.includes('movil'));
+          return esMedica && s.estado !== 'Cancelado' && (s.paciente || '').trim().toLowerCase() === pacKey;
         });
         let estado = c.estado;
         if (salaMatch && estado !== 'CANCELADA' && estado !== 'FINALIZADA') {
@@ -288,15 +289,13 @@ export class PanelMedicoDashboardComponent implements OnInit, OnDestroy {
     this.menuOpcionesCitaId = null;
     if (!confirm(`¿Eliminar la cita de ${cita.paciente}? Esta acción la quitará de la base de datos.`)) return;
 
-    let ok = true;
-    if (cita.origen === 'SALA') {
-      ok = await this.counterState.syncEliminarSalaEspera(cita.id);
-    } else {
-      ok = await this.counterState.syncEliminarCita(cita.id);
-      if (ok && cita.idSala) {
-        await this.counterState.syncEliminarSalaEspera(cita.idSala);
-      }
-    }
+    const ok = await this.counterState.syncEliminarCitaMedicaCompleta({
+      id: cita.id,
+      paciente: cita.paciente,
+      tutor: cita.tutor,
+      origen: cita.origen,
+      idSala: cita.idSala
+    });
     if (ok) {
       this.onNotificar.emit(`Cita de ${cita.paciente} eliminada`);
     }

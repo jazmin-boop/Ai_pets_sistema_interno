@@ -1170,8 +1170,24 @@ export class SupabaseInternalService implements OnDestroy {
   }
 
   async eliminarCita(id: number): Promise<void> {
-    const { error } = await supabase.from('cita').delete().eq('id_cita', id);
-    if (error) throw error;
+    const { data, error } = await supabase.from('cita').delete().eq('id_cita', id).select('id_cita');
+    if (error) {
+      // Si existe atención médica u otro vínculo por id_cita, desvincular/limpiar antes de reintentar
+      if ((error as any)?.code === '23503') {
+        await supabase.from('triage').delete().eq('id_cita', id);
+        await supabase.from('parada_ruta').update({ id_cita: null }).eq('id_cita', id);
+        await supabase.from('ficha_grooming').update({ id_cita: null }).eq('id_cita', id);
+        await supabase.from('atencion_medica').update({ id_cita: null }).eq('id_cita', id);
+        const retry = await supabase.from('cita').delete().eq('id_cita', id).select('id_cita');
+        if (retry.error) throw retry.error;
+        this.notifyChange('cita');
+        return;
+      }
+      throw error;
+    }
+    if (!data || data.length === 0) {
+      throw new Error('No se pudo eliminar la cita de la base de datos (sin permisos o no encontrada).');
+    }
     this.notifyChange('cita');
   }
 
@@ -1235,8 +1251,11 @@ export class SupabaseInternalService implements OnDestroy {
   }
 
   async eliminarSalaEspera(id: number): Promise<void> {
-    const { error } = await supabase.from('sala_espera').delete().eq('id_espera', id);
+    const { data, error } = await supabase.from('sala_espera').delete().eq('id_espera', id).select('id_espera');
     if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new Error('No se pudo eliminar el registro de sala de espera (sin permisos o no encontrado).');
+    }
     this.notifyChange('sala_espera');
   }
 

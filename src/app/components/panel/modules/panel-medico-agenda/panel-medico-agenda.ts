@@ -1,6 +1,7 @@
-import { Component, Input, Output, EventEmitter, HostListener, OnDestroy } from '@angular/core';
+import { Component, Input, Output, EventEmitter, HostListener, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { CounterStateService } from '../../../../services/counter-state.service';
 import { CitaAgendaCounter, PacienteSalaEspera } from '../../../../models/counter-panel.models';
 
@@ -10,7 +11,7 @@ import { CitaAgendaCounter, PacienteSalaEspera } from '../../../../models/counte
   imports: [CommonModule, FormsModule],
   templateUrl: './panel-medico-agenda.html'
 })
-export class PanelMedicoAgendaComponent implements OnDestroy {
+export class PanelMedicoAgendaComponent implements OnInit, OnDestroy {
   @Input() subTab: 'hoy' | 'programadas' = 'hoy';
   @Output() onAtenderPaciente = new EventEmitter<CitaAgendaCounter>();
   @Output() onNotificar = new EventEmitter<string>();
@@ -61,15 +62,26 @@ export class PanelMedicoAgendaComponent implements OnDestroy {
   private finalizadasOcultasIds = new Set<number>();
   private finalizadasTsMap = new Map<number, number>();
   private autoHideTimer: any = null;
+  private stateSub?: Subscription;
 
-  constructor(public counterState: CounterStateService) {
+  constructor(
+    public counterState: CounterStateService,
+    private cdr: ChangeDetectorRef
+  ) {
     this.inicializarCarruselMesActual();
     this.cargarEstadoFinalizadas();
     this.autoHideTimer = setInterval(() => this.limpiarFinalizadasExpiradas(), 15000);
   }
 
+  ngOnInit(): void {
+    this.stateSub = this.counterState.stateUpdated$.subscribe(() => {
+      this.cdr.markForCheck();
+    });
+  }
+
   ngOnDestroy(): void {
     if (this.autoHideTimer) clearInterval(this.autoHideTimer);
+    this.stateSub?.unsubscribe();
   }
 
   private cargarEstadoFinalizadas(): void {
@@ -398,14 +410,16 @@ export class PanelMedicoAgendaComponent implements OnDestroy {
   async eliminarCita(c: CitaAgendaCounter): Promise<void> {
     this.menuOpcionesCitaId = null;
     if (!confirm(`¿Eliminar la cita de ${c.paciente}?`)) return;
-    const prev = this.counterState.citas;
-    this.counterState.citas = this.counterState.citas.filter(item => item.id !== c.id);
-    const ok = await this.counterState.syncEliminarCita(c.id);
-    if (!ok) {
-      this.counterState.citas = prev;
-      return;
+    const esDeSala = !this.counterState.citas.some(item => item.id === c.id && item.tipo === 'MEDICA');
+    const ok = await this.counterState.syncEliminarCitaMedicaCompleta({
+      id: c.id,
+      paciente: c.paciente,
+      tutor: c.tutor,
+      origen: esDeSala ? 'SALA' : 'CITA'
+    });
+    if (ok) {
+      this.onNotificar.emit(`Cita de ${c.paciente} eliminada de la base de datos.`);
     }
-    this.onNotificar.emit(`Cita de ${c.paciente} eliminada de la base de datos.`);
   }
 
   abrirModalNueva(): void {

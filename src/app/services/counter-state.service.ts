@@ -347,6 +347,65 @@ export class CounterStateService {
     }
   }
 
+  /**
+   * Elimina una cita médica y limpia o ajusta su respaldo en Sala de Espera
+   * para que desaparezca de Dashboard Médico y Citas de Hoy sin afectar Grooming/Movilidad.
+   */
+  async syncEliminarCitaMedicaCompleta(target: {
+    id: number;
+    paciente: string;
+    tutor?: string;
+    origen?: 'CITA' | 'SALA';
+    idSala?: number;
+  }): Promise<boolean> {
+    const pacKey = (target.paciente || '').trim().toLowerCase();
+    const tutKey = (target.tutor || '').trim().toLowerCase();
+
+    if (target.origen !== 'SALA') {
+      const ok = await this.syncEliminarCita(target.id);
+      if (!ok) return false;
+    }
+
+    const citasExtra = this.citas.filter(
+      c => c.id !== target.id &&
+           c.tipo === 'MEDICA' &&
+           (c.paciente || '').trim().toLowerCase() === pacKey &&
+           (!tutKey || (c.tutor || '').trim().toLowerCase() === tutKey)
+    );
+    for (const ce of citasExtra) {
+      await this.syncEliminarCita(ce.id);
+    }
+
+    const salasMatch = this.salaEspera.filter(s => {
+      if (target.origen === 'SALA' && s.id === target.id) return true;
+      if (target.idSala && s.id === target.idSala) return true;
+      const area = (s.salaAsignada || '').toLowerCase();
+      const esMedica = area.includes('médica') || area.includes('medica') || (!area.includes('baño') && !area.includes('grooming') && !area.includes('movil'));
+      return esMedica &&
+        (s.paciente || '').trim().toLowerCase() === pacKey &&
+        (!tutKey || (s.propietario || '').trim().toLowerCase() === tutKey);
+    });
+
+    for (const s of salasMatch) {
+      const area = (s.salaAsignada || '').toLowerCase();
+      const tieneOtraArea = area.includes('baño') || area.includes('grooming') || area.includes('movil');
+      if (tieneOtraArea) {
+        const partesArea = (s.salaAsignada || '')
+          .split('+')
+          .map(x => x.trim())
+          .filter(x => x && !x.toLowerCase().includes('médica') && !x.toLowerCase().includes('medica'));
+        const nuevaSala = partesArea.join(' + ') || (area.includes('baño') ? 'Área de Baño' : 'Movilidad');
+        s.salaAsignada = nuevaSala;
+        await this.syncActualizarSalaEspera(s.id, s.estado, s.notas, { salaAsignada: nuevaSala });
+      } else {
+        await this.syncEliminarSalaEspera(s.id);
+      }
+    }
+
+    this.stateUpdated$.next();
+    return true;
+  }
+
   async syncGuardarCuentaActiva(cuenta: CuentaActivaCobro): Promise<void> {
     try {
       const saved = await this.supabaseInternal.crearOrdenCobro(cuenta);
