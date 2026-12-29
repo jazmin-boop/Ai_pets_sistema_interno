@@ -876,6 +876,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
   };
 
   seccionesConsulta = {
+    motivoAtencion: true,
     anamnesis: true,
     constantes: true,
     examen: true,
@@ -889,33 +890,59 @@ export class PanelMascotaDetalleComponent implements OnInit {
     eventoCalendario: true
   };
 
+  motivosAtencionItems: { concepto: string; cantidad: number; precio: number; cobrar: boolean }[] = [];
   motivosAtencionSeleccionados: string[] = [];
   busquedaMotivoAtencion = '';
   showMotivoAtencionDropdown = false;
 
-  get motivosAtencionDisponibles(): string[] {
-    const q = this.busquedaMotivoAtencion.toLowerCase().trim();
-    const srvNombres = this.serviciosCatalogo
-      .filter(s => s.disponible !== false && (s.categoria || '').toUpperCase() !== 'GROOMING' && (s.categoria || '').toUpperCase() !== 'MOVILIDAD')
-      .map(s => s.nombre);
-    const todos = Array.from(new Set([...srvNombres, ...this.tiposEntradaClinica]));
-    return q ? todos.filter(m => m.toLowerCase().includes(q)) : todos;
+  private buscarPrecioServicio(nombre: string): number {
+    const key = (nombre || '').trim().toLowerCase();
+    if (!key) return 0;
+    const srv = this.serviciosCatalogo.find(s => (s.nombre || '').trim().toLowerCase() === key);
+    if (srv) return Number(srv.precio) || 0;
+    const prod = this.productosCatalogo.find(p => (p.nombre || '').trim().toLowerCase() === key);
+    if (prod) return Number(prod.precio) || 0;
+    return 0;
   }
 
-  agregarMotivoAtencion(motivo: string): void {
-    const clean = (motivo || '').trim();
-    if (!clean) return;
-    if (!this.motivosAtencionSeleccionados.some(m => m.toLowerCase() === clean.toLowerCase())) {
-      this.motivosAtencionSeleccionados = [...this.motivosAtencionSeleccionados, clean];
-    }
+  get motivosAtencionDisponibles(): { concepto: string; precio: number }[] {
+    const q = this.busquedaMotivoAtencion.toLowerCase().trim();
+    const srvItems = this.serviciosCatalogo
+      .filter(s => s.disponible !== false && (s.categoria || '').toUpperCase() !== 'GROOMING' && (s.categoria || '').toUpperCase() !== 'MOVILIDAD')
+      .map(s => ({ concepto: s.nombre, precio: Number(s.precio) || 0 }));
+    const vistos = new Set(srvItems.map(i => i.concepto.toLowerCase()));
+    const extras = this.tiposEntradaClinica
+      .filter(t => !vistos.has(t.toLowerCase()))
+      .map(t => ({ concepto: t, precio: this.buscarPrecioServicio(t) }));
+    const todos = [...srvItems, ...extras];
+    return q ? todos.filter(m => m.concepto.toLowerCase().includes(q)).slice(0, 40) : todos.slice(0, 40);
+  }
+
+  private sincronizarMotivosTexto(): void {
+    this.motivosAtencionSeleccionados = this.motivosAtencionItems.map(m => m.concepto);
     this.consultaForm.motivo = this.motivosAtencionSeleccionados.join(', ') || 'Consulta';
+  }
+
+  agregarMotivoAtencion(item: string | { concepto: string; precio?: number }): void {
+    const concepto = typeof item === 'string' ? item.trim() : (item.concepto || '').trim();
+    if (!concepto) return;
+    const precio = typeof item === 'string'
+      ? this.buscarPrecioServicio(concepto)
+      : (Number(item.precio) || this.buscarPrecioServicio(concepto));
+    this.motivosAtencionItems.push({
+      concepto,
+      cantidad: 1,
+      precio,
+      cobrar: true
+    });
+    this.sincronizarMotivosTexto();
     this.busquedaMotivoAtencion = '';
     this.showMotivoAtencionDropdown = false;
   }
 
   eliminarMotivoAtencion(idx: number): void {
-    this.motivosAtencionSeleccionados = this.motivosAtencionSeleccionados.filter((_, i) => i !== idx);
-    this.consultaForm.motivo = this.motivosAtencionSeleccionados.join(', ') || 'Consulta';
+    this.motivosAtencionItems.splice(idx, 1);
+    this.sincronizarMotivosTexto();
   }
 
   private obtenerMotivosDesdeCounter(petName: string): string[] {
@@ -1046,6 +1073,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
           fecha: a.inicio || '',
           motivo: meta.tipo || 'Consulta',
           motivos: Array.isArray(meta.motivos) ? meta.motivos : undefined,
+          motivosDetalle: Array.isArray(meta.motivosDetalle) ? meta.motivosDetalle : undefined,
           anamnesis: a.anamnesis || '',
           examenClinico: a.examen_fisico || '',
           veterinario: a.veterinarioNombre || 'Médico Veterinario',
@@ -1080,12 +1108,18 @@ export class PanelMascotaDetalleComponent implements OnInit {
     this.editandoHistoriaId = null;
     this.showNuevoHistoriaDropdown = false;
     const motivosCounter = this.obtenerMotivosDesdeCounter(this.mascota?.nombre || '');
-    this.motivosAtencionSeleccionados = motivosCounter.length > 0
-      ? motivosCounter
-      : (tipo ? [tipo] : ['Consulta']);
+    const listaBase = motivosCounter.length > 0 ? motivosCounter : (tipo ? [tipo] : ['Consulta']);
+    this.motivosAtencionItems = listaBase.map(nombre => ({
+      concepto: nombre,
+      cantidad: 1,
+      precio: this.buscarPrecioServicio(nombre),
+      cobrar: true
+    }));
+    this.sincronizarMotivosTexto();
     this.busquedaMotivoAtencion = '';
     this.showMotivoAtencionDropdown = false;
     this.seccionesConsulta = {
+      motivoAtencion: true,
       anamnesis: true,
       constantes: true,
       examen: true,
@@ -1121,13 +1155,29 @@ export class PanelMascotaDetalleComponent implements OnInit {
   editarHistoriaClinica(h: any): void {
     if (!this.modoMedico) return;
     this.editandoHistoriaId = h.id;
-    const motivosGuardados = Array.isArray(h.motivos) && h.motivos.length > 0
-      ? [...h.motivos]
-      : String(h.tipo || h.motivo || 'Consulta').split(',').map((s: string) => s.trim()).filter(Boolean);
-    this.motivosAtencionSeleccionados = motivosGuardados;
+    if (Array.isArray(h.motivosDetalle) && h.motivosDetalle.length > 0) {
+      this.motivosAtencionItems = h.motivosDetalle.map((m: any) => ({
+        concepto: m.concepto,
+        cantidad: Number(m.cantidad) || 1,
+        precio: Number(m.precio) || this.buscarPrecioServicio(m.concepto),
+        cobrar: true
+      }));
+    } else {
+      const motivosGuardados = Array.isArray(h.motivos) && h.motivos.length > 0
+        ? [...h.motivos]
+        : String(h.tipo || h.motivo || 'Consulta').split(',').map((s: string) => s.trim()).filter(Boolean);
+      this.motivosAtencionItems = motivosGuardados.map((nombre: string) => ({
+        concepto: nombre,
+        cantidad: 1,
+        precio: this.buscarPrecioServicio(nombre),
+        cobrar: true
+      }));
+    }
+    this.sincronizarMotivosTexto();
     this.busquedaMotivoAtencion = '';
     this.showMotivoAtencionDropdown = false;
     this.seccionesConsulta = {
+      motivoAtencion: true,
       anamnesis: true,
       constantes: true,
       examen: true,
@@ -1409,6 +1459,11 @@ export class PanelMascotaDetalleComponent implements OnInit {
     }));
 
     const isEditing = this.editandoHistoriaId !== null && this.editandoHistoriaId > 0 && this.editandoHistoriaId < 1000000000;
+    const motivosMeta = this.motivosAtencionItems.map(m => ({
+      concepto: m.concepto,
+      cantidad: Number(m.cantidad) || 1,
+      precio: Number(m.precio) || 0
+    }));
     const recordObj: any = {
       id_atencion: isEditing ? this.editandoHistoriaId! : Date.now(),
       id_cita: 0,
@@ -1429,6 +1484,7 @@ export class PanelMascotaDetalleComponent implements OnInit {
       triaje: {
         tipo: this.motivosAtencionSeleccionados.join(', ') || this.consultaForm.motivo || 'Consulta',
         motivos: [...this.motivosAtencionSeleccionados],
+        motivosDetalle: motivosMeta,
         peso_kg: pesoNum || null,
         temperatura_c: tempNum || null,
         diagnosticos: [...this.diagnosticosSeleccionados],
@@ -1542,6 +1598,9 @@ export class PanelMascotaDetalleComponent implements OnInit {
 
     // Enviar conceptos cobrables a Cuenta Activa en Counter
     const itemsCobro = [
+      ...this.motivosAtencionItems
+        .filter(m => m.cobrar && (Number(m.precio) || 0) > 0)
+        .map(m => ({ item: m.concepto, tipo: 'servicio', precio: Number(m.precio) || 0, cantidad: Number(m.cantidad) || 1 })),
       ...this.tratamientosSeleccionados
         .filter(t => t.cobrar)
         .map(t => ({ item: t.concepto, tipo: 'servicio', precio: Number(t.precio) || 0, cantidad: Number(t.cantidad) || 1 })),
