@@ -1172,16 +1172,34 @@ export class SupabaseInternalService implements OnDestroy {
   async eliminarCita(id: number): Promise<void> {
     const { data, error } = await supabase.from('cita').delete().eq('id_cita', id).select('id_cita');
     if (error) {
-      // Si existe atención médica u otro vínculo por id_cita, desvincular/limpiar antes de reintentar
       if ((error as any)?.code === '23503') {
         await supabase.from('triage').delete().eq('id_cita', id);
         await supabase.from('parada_ruta').update({ id_cita: null }).eq('id_cita', id);
         await supabase.from('ficha_grooming').update({ id_cita: null }).eq('id_cita', id);
-        await supabase.from('atencion_medica').update({ id_cita: null }).eq('id_cita', id);
+
+        const updAt = await supabase.from('atencion_medica').update({ id_cita: null }).eq('id_cita', id);
+        if (updAt.error) {
+          // Si id_cita es NOT NULL, borrar solo si no tiene historia clínica escrita
+          await supabase
+            .from('atencion_medica')
+            .delete()
+            .eq('id_cita', id)
+            .eq('estado', 'ABIERTA');
+        }
+
         const retry = await supabase.from('cita').delete().eq('id_cita', id).select('id_cita');
-        if (retry.error) throw retry.error;
-        this.notifyChange('cita');
-        return;
+        if (!retry.error) {
+          this.notifyChange('cita');
+          return;
+        }
+        // Si aún existe HCE cerrada vinculada con id_cita NOT NULL, cancelar la cita para conservar HCE sin error
+        if ((retry.error as any)?.code === '23503') {
+          const cancelRes = await supabase.from('cita').update({ estado: 'CANCELADA' }).eq('id_cita', id);
+          if (cancelRes.error) throw cancelRes.error;
+          this.notifyChange('cita');
+          return;
+        }
+        throw retry.error;
       }
       throw error;
     }
