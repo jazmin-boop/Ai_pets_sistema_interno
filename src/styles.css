@@ -96,3 +96,24 @@ body.aipets-modal-open main.aipets-main-shell {
 .fixed.inset-0.z-\[9999\] {
   z-index: 9999 !important;
 }
+
+/* Modales grandes y cómodos en todos los roles */
+.fixed.inset-0 > div.max-w-md,
+.fixed.inset-0 > div.max-w-lg,
+.fixed.inset-0 > div.max-w-xl,
+.fixed.inset-0 > div.max-w-2xl,
+.fixed.inset-0 > div.max-w-3xl,
+.fixed.inset-0 > div[class*="max-w-md"],
+.fixed.inset-0 > div[class*="max-w-lg"],
+.fixed.inset-0 > div[class*="max-w-xl"],
+.fixed.inset-0 > div[class*="max-w-2xl"],
+.fixed.inset-0 > div[class*="max-w-3xl"] {
+  max-width: min(94vw, 60rem) !important;
+  width: 100% !important;
+}
+
+.fixed.inset-0 > div.max-w-sm,
+.fixed.inset-0 > div[class*="max-w-sm"] {
+  max-width: min(92vw, 36rem) !important;
+  width: 100% !important;
+}

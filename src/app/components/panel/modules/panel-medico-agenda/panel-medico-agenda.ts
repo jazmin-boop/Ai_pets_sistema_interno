@@ -284,7 +284,8 @@ export class PanelMedicoAgendaComponent implements OnDestroy {
     const extraSala: CitaAgendaCounter[] = [];
     for (const s of this.counterState.salaEspera) {
       const area = (s.salaAsignada || '').toLowerCase();
-      if (area.includes('baño') || area.includes('movil') || s.estado === 'Cancelado') continue;
+      const esMedica = area.includes('médica') || area.includes('medica') || (!area.includes('baño') && !area.includes('grooming') && !area.includes('movil'));
+      if (!esMedica || s.estado === 'Cancelado') continue;
       const key = `${(s.paciente || '').toLowerCase()}|${this.hoyISO}`;
       if (!existingKeys.has(key)) {
         extraSala.push({
@@ -364,11 +365,19 @@ export class PanelMedicoAgendaComponent implements OnDestroy {
   finalizarCita(c: CitaAgendaCounter): void {
     c.estado = 'FINALIZADA';
     this.counterState.syncActualizarCita(c.id, { estado: 'FINALIZADA' });
+    const pacKey = (c.paciente || '').trim().toLowerCase();
+    const otroPendiente = this.counterState.citas.some(
+      o => o.id !== c.id &&
+           (o.paciente || '').trim().toLowerCase() === pacKey &&
+           o.tipo === 'GROOMING' &&
+           o.estado !== 'FINALIZADA' &&
+           o.estado !== 'CANCELADA'
+    );
     const salaMatch = this.counterState.salaEspera.find(
-      s => (s.paciente || '').trim().toLowerCase() === (c.paciente || '').trim().toLowerCase() &&
+      s => (s.paciente || '').trim().toLowerCase() === pacKey &&
            s.estado !== 'Cancelado'
     );
-    if (salaMatch) {
+    if (salaMatch && !otroPendiente) {
       salaMatch.estado = 'Atendido';
       this.counterState.syncActualizarSalaEspera(salaMatch.id, 'Atendido', salaMatch.notas);
     }

@@ -320,9 +320,14 @@ export class CounterStateService {
     }
   }
 
-  async syncActualizarSalaEspera(id: number, estado: PacienteSalaEspera['estado'], notas?: string): Promise<boolean> {
+  async syncActualizarSalaEspera(
+    id: number,
+    estado: PacienteSalaEspera['estado'],
+    notas?: string,
+    extra?: { tipoAtencion?: string; salaAsignada?: string; medicoAsignado?: string }
+  ): Promise<boolean> {
     try {
-      await this.supabaseInternal.actualizarEstadoSalaEspera(id, estado, notas);
+      await this.supabaseInternal.actualizarEstadoSalaEspera(id, estado, notas, extra);
       this.stateUpdated$.next();
       return true;
     } catch (e) {

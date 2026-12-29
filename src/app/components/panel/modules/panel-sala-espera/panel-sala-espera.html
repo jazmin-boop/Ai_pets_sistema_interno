@@ -168,7 +168,12 @@
             <!-- Mascota -->
             <td class="py-3 px-4 whitespace-nowrap">
               <span class="font-extrabold text-slate-900 block text-sm uppercase">{{ p.paciente }}</span>
-              <span class="text-[11px] text-slate-400">{{ p.especie }} • {{ p.raza || 'Sin raza' }}</span>
+              <span class="text-[11px] text-slate-400 block">{{ p.especie }} • {{ p.raza || 'Sin raza' }}</span>
+              <div *ngIf="obtenerServiciosListaSala(p).length > 0" class="flex flex-wrap gap-1 mt-1 max-w-xs whitespace-normal">
+                <span *ngFor="let srv of obtenerServiciosListaSala(p)" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                  {{ srv }}
+                </span>
+              </div>
             </td>
 
             <!-- Estado -->
@@ -181,10 +186,13 @@
 
             <!-- Área -->
             <td class="py-3 px-4 whitespace-nowrap">
-              <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-semibold"
-                    [ngClass]="obtenerAreaSala(p) === 'Área de Baño' ? 'bg-cyan-50 text-[#0F9EDA] border border-cyan-200' : (obtenerAreaSala(p) === 'Movilidad' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200')">
-                {{ obtenerAreaSala(p) }}
-              </span>
+              <div class="flex flex-wrap gap-1">
+                <span *ngFor="let ar of obtenerAreasSala(p)"
+                      class="inline-block px-2.5 py-1 rounded-lg text-xs font-semibold"
+                      [ngClass]="ar === 'Grooming' ? 'bg-cyan-50 text-[#0F9EDA] border border-cyan-200' : (ar === 'Movilidad' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200')">
+                  {{ ar }}
+                </span>
+              </div>
             </td>
 
             <!-- Opciones Dropdown (Estilo Clientes / Recepción) -->
@@ -302,7 +310,12 @@
             <td class="py-3 px-4 whitespace-nowrap text-slate-700 font-mono font-semibold">{{ extraerHoraSala(p.fechaRegistro) }}</td>
             <td class="py-3 px-4 whitespace-nowrap">
               <span class="font-extrabold text-slate-900 block text-sm uppercase">{{ p.paciente }}</span>
-              <span class="text-[11px] text-slate-400">{{ p.especie }} • {{ p.raza || 'Sin raza' }}</span>
+              <span class="text-[11px] text-slate-400 block">{{ p.especie }} • {{ p.raza || 'Sin raza' }}</span>
+              <div *ngIf="obtenerServiciosListaSala(p).length > 0" class="flex flex-wrap gap-1 mt-1 max-w-xs whitespace-normal">
+                <span *ngFor="let srv of obtenerServiciosListaSala(p)" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                  {{ srv }}
+                </span>
+              </div>
             </td>
             <td class="py-3 px-4 whitespace-nowrap text-center">
               <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -310,10 +323,13 @@
               </span>
             </td>
             <td class="py-3 px-4 whitespace-nowrap">
-              <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-semibold"
-                    [ngClass]="obtenerAreaSala(p) === 'Área de Baño' ? 'bg-cyan-50 text-[#0F9EDA] border border-cyan-200' : (obtenerAreaSala(p) === 'Movilidad' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200')">
-                {{ obtenerAreaSala(p) }}
-              </span>
+              <div class="flex flex-wrap gap-1">
+                <span *ngFor="let ar of obtenerAreasSala(p)"
+                      class="inline-block px-2.5 py-1 rounded-lg text-xs font-semibold"
+                      [ngClass]="ar === 'Grooming' ? 'bg-cyan-50 text-[#0F9EDA] border border-cyan-200' : (ar === 'Movilidad' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200')">
+                  {{ ar }}
+                </span>
+              </div>
             </td>
             <td class="py-3 px-4 whitespace-nowrap text-center relative" (click)="$event.stopPropagation()">
               <button
@@ -379,9 +395,8 @@
   <!-- MODAL + AGREGAR PACIENTE A LA SALA DE ESPERA (SCREENSHOT 5)-->
   <!-- ======================================================== -->
   <div *ngIf="showModalAgregar" 
-       class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
-    <div [ngClass]="modalSalaStep !== 'sala' ? 'max-w-4xl' : 'max-w-2xl'"
-         class="bg-white rounded-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] transition-all">
+       class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150">
+    <div class="bg-white rounded-3xl max-w-5xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] transition-all">
       
       <!-- Cabecera Modal (con paso interno para Nuevo Cliente / Nueva Mascota) -->
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white">
@@ -411,41 +426,66 @@
       </div>
 
       <!-- PASO 1: FORMULARIO SALA DE ESPERA -->
-      <div *ngIf="modalSalaStep === 'sala'" class="p-6 overflow-y-auto space-y-4 text-xs text-slate-800">
+      <div *ngIf="modalSalaStep === 'sala'" class="p-6 overflow-y-auto space-y-5 text-xs text-slate-800">
         
-        <!-- Fila 1: Fecha y hora | Personal asignado -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Fecha y hora</label>
-            <div class="grid grid-cols-2 gap-2">
+        <!-- Fila 1: Fecha y hora | Tipo de servicio (Médico / Grooming / Movilidad) -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+          <div class="md:col-span-5">
+            <label class="block font-bold text-slate-700 mb-1.5">Fecha y hora</label>
+            <div class="grid grid-cols-2 gap-2.5">
               <input
                 type="date"
                 [(ngModel)]="formSala.fechaSolo"
-                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+                class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
               <input
                 type="time"
                 [(ngModel)]="formSala.horaSolo"
-                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+                class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
             </div>
           </div>
 
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Personal asignado</label>
-            <select 
-              [(ngModel)]="formSala.medicoAsignado"
-              (ngModelChange)="onPersonalAsignadoChange()"
-              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
-              <option *ngFor="let p of personalDisponibles" [value]="p.nombre">{{ p.etiqueta }}</option>
-            </select>
+          <div class="md:col-span-7">
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block font-bold text-slate-700">Tipo de servicio <span class="text-slate-400 font-normal">(puedes elegir uno o más)</span></label>
+              <span class="text-[11px] font-bold text-[#0F9EDA]">{{ tiposSeleccionados.length }} área(s)</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                (click)="toggleTipoServicio('MEDICO')"
+                [ngClass]="isTipoSeleccionado('MEDICO') ? 'bg-emerald-50 border-emerald-500 text-emerald-800 ring-2 ring-emerald-500/20' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'"
+                class="px-3 py-2.5 border rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full" [ngClass]="isTipoSeleccionado('MEDICO') ? 'bg-emerald-500' : 'bg-slate-300'"></span>
+                <span>Médico</span>
+              </button>
+
+              <button
+                type="button"
+                (click)="toggleTipoServicio('GROOMING')"
+                [ngClass]="isTipoSeleccionado('GROOMING') ? 'bg-cyan-50 border-[#0F9EDA] text-[#0D8CC1] ring-2 ring-[#0F9EDA]/20' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'"
+                class="px-3 py-2.5 border rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full" [ngClass]="isTipoSeleccionado('GROOMING') ? 'bg-[#0F9EDA]' : 'bg-slate-300'"></span>
+                <span>Grooming</span>
+              </button>
+
+              <button
+                type="button"
+                (click)="toggleTipoServicio('MOVILIDAD')"
+                [ngClass]="isTipoSeleccionado('MOVILIDAD') ? 'bg-amber-50 border-amber-500 text-amber-800 ring-2 ring-amber-500/20' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'"
+                class="px-3 py-2.5 border rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full" [ngClass]="isTipoSeleccionado('MOVILIDAD') ? 'bg-amber-500' : 'bg-slate-300'"></span>
+                <span>Movilidad</span>
+              </button>
+            </div>
           </div>
         </div>
 
         <!-- Fila 2: Buscar y seleccionar cliente: | Mascota -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
           
           <!-- Buscar y seleccionar cliente: -->
           <div class="relative" (click)="$event.stopPropagation()">
-            <div class="flex items-center justify-between mb-1">
+            <div class="flex items-center justify-between mb-1.5">
               <label class="block font-bold text-slate-700">Buscar y seleccionar cliente:</label>
               <button
                 type="button"
@@ -458,16 +498,16 @@
               type="text" 
               [(ngModel)]="clienteSearchText"
               (ngModelChange)="onClienteInputChange()"
-              (focus)="showClientSuggestions = true; showServiciosDropdown = false"
-              placeholder="Buscar cliente..." 
-              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
+              (focus)="showClientSuggestions = true; showServiciosMedicoDropdown = false; showServiciosGroomingDropdown = false"
+              placeholder="Buscar cliente por nombre, apellido o DNI..." 
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0F9EDA]" />
 
             <!-- Sugerencias -->
             <div *ngIf="showClientSuggestions" 
-                 class="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-48 overflow-y-auto p-1 text-xs">
+                 class="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-40 max-h-52 overflow-y-auto p-1 text-xs">
               <div *ngFor="let cl of clientesSugeridos" 
                    (click)="seleccionarCliente(cl)"
-                   class="p-2 hover:bg-cyan-50 hover:text-[#0F9EDA] rounded-lg cursor-pointer transition flex items-center justify-between">
+                   class="p-2.5 hover:bg-cyan-50 hover:text-[#0F9EDA] rounded-lg cursor-pointer transition flex items-center justify-between">
                 <div>
                   <span class="font-bold text-slate-800">{{ cl.nombres }} {{ cl.apellidos }}</span>
                   <span class="text-[10px] text-slate-400 block">DNI: {{ cl.nroDoc }} • Telf: {{ cl.telefono }}</span>
@@ -486,7 +526,7 @@
 
           <!-- Mascota (habilitado solo tras seleccionar cliente) -->
           <div>
-            <div class="flex items-center justify-between mb-1">
+            <div class="flex items-center justify-between mb-1.5">
               <label class="block font-bold text-slate-700">Mascota</label>
               <button
                 *ngIf="clienteSeleccionado"
@@ -501,7 +541,7 @@
               (ngModelChange)="onMascotaSelectChange($event)"
               [disabled]="!clienteSeleccionado"
               [ngClass]="!clienteSeleccionado ? 'opacity-60 cursor-not-allowed bg-slate-100' : 'bg-slate-50 cursor-pointer'"
-              class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
+              class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#0F9EDA]">
               <option value="" disabled>{{ clienteSeleccionado ? (mascotasDelCliente.length > 0 ? 'Selecciona una mascota' : 'Sin mascotas registradas') : 'Primero selecciona un cliente' }}</option>
               <option *ngFor="let m of mascotasDelCliente" [value]="m.nombre">
                 {{ m.nombre }} ({{ m.especie }} - {{ m.raza }})
@@ -510,80 +550,154 @@
           </div>
         </div>
 
-        <!-- Fila 3: Servicio (multi-selección con buscador) | Sala asignada (automática) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="relative" (click)="$event.stopPropagation()">
-            <label class="block font-bold text-slate-700 mb-1">Servicio (puedes elegir varios)</label>
+        <!-- Fila 3: Bloques dinámicos según los Tipos de Servicio seleccionados (SIN Sala asignada ni Servicio genérico) -->
+        <div class="grid grid-cols-1 gap-4" [ngClass]="tiposSeleccionados.length >= 2 ? 'md:grid-cols-2' : ''">
+
+          <!-- BLOQUE MÉDICO -->
+          <div *ngIf="isTipoSeleccionado('MEDICO')"
+               class="relative p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 space-y-2.5"
+               (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-emerald-900 text-xs uppercase tracking-wider">Servicios Médicos</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                {{ serviciosMedicoSeleccionados.length }} seleccionado(s)
+              </span>
+            </div>
+
             <button
               type="button"
-              (click)="showServiciosDropdown = !showServiciosDropdown; showClientSuggestions = false"
-              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 flex items-center justify-between cursor-pointer hover:border-[#0F9EDA] transition">
+              (click)="showServiciosMedicoDropdown = !showServiciosMedicoDropdown; showServiciosGroomingDropdown = false; showClientSuggestions = false"
+              class="w-full px-3.5 py-2.5 bg-white border border-emerald-200 rounded-xl text-xs font-semibold text-slate-800 flex items-center justify-between cursor-pointer hover:border-emerald-400 transition">
               <span class="truncate">
-                {{ serviciosSeleccionados.length > 0 ? (serviciosSeleccionados.length + ' servicio(s) seleccionado(s)') : 'Seleccionar servicios...' }}
+                {{ serviciosMedicoSeleccionados.length > 0 ? (serviciosMedicoSeleccionados.length + ' servicio(s) médico(s)') : 'Seleccionar servicios médicos...' }}
               </span>
               <span class="text-[10px] text-slate-500 ml-2">▾</span>
             </button>
 
-            <!-- Chips de servicios seleccionados -->
-            <div *ngIf="serviciosSeleccionados.length > 0" class="flex flex-wrap gap-1.5 mt-1.5">
-              <span *ngFor="let srvName of serviciosSeleccionados"
-                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 text-[#0F9EDA] border border-cyan-200 text-[11px] font-bold">
-                <span class="truncate max-w-[160px]">{{ srvName }}</span>
-                <button type="button" (click)="quitarServicioSala(srvName)" class="hover:text-red-500 cursor-pointer font-extrabold">×</button>
+            <div *ngIf="serviciosMedicoSeleccionados.length > 0" class="flex flex-wrap gap-1.5">
+              <span *ngFor="let srvName of serviciosMedicoSeleccionados"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-emerald-800 border border-emerald-200 text-[11px] font-bold shadow-2xs">
+                <span class="truncate max-w-[220px]">{{ srvName }}</span>
+                <button type="button" (click)="quitarServicioPorTipo('MEDICO', srvName)" class="hover:text-rose-600 cursor-pointer font-extrabold ml-0.5">×</button>
               </span>
             </div>
 
-            <!-- Dropdown controlado con buscador (nunca se sale de la pantalla) -->
-            <div *ngIf="showServiciosDropdown"
-                 class="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50 p-2 space-y-2">
+            <div *ngIf="showServiciosMedicoDropdown"
+                 class="bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-2.5 space-y-2">
               <input
                 type="text"
-                [(ngModel)]="busquedaServicioSala"
-                placeholder="Buscar servicio..."
-                class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:border-[#0F9EDA]" />
+                [(ngModel)]="busquedaServicioMedico"
+                placeholder="Buscar servicio médico..."
+                class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:border-emerald-500" />
               <div class="max-h-44 overflow-y-auto space-y-0.5">
-                <label *ngFor="let srv of serviciosFiltradosSala"
-                       class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-cyan-50 cursor-pointer text-xs">
+                <label *ngFor="let srv of serviciosMedicoDisponibles"
+                       class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-emerald-50 cursor-pointer text-xs">
                   <div class="flex items-center gap-2 min-w-0">
                     <input
                       type="checkbox"
-                      [checked]="isServicioSeleccionado(srv.nombre)"
-                      (change)="toggleServicioSala(srv.nombre)"
-                      class="rounded border-slate-300 text-[#0F9EDA]" />
+                      [checked]="isServicioTipoSeleccionado('MEDICO', srv.nombre)"
+                      (change)="toggleServicioPorTipo('MEDICO', srv.nombre)"
+                      class="rounded border-slate-300 text-emerald-600" />
                     <span class="font-semibold text-slate-800 truncate">{{ srv.nombre }}</span>
                   </div>
                   <span *ngIf="srv.precio > 0" class="text-[11px] font-mono font-bold text-slate-500 shrink-0">S/ {{ srv.precio.toFixed(2) }}</span>
                 </label>
-                <div *ngIf="serviciosFiltradosSala.length === 0" class="py-3 text-center text-slate-400 text-[11px]">
-                  Sin servicios coincidentes
-                </div>
               </div>
               <div class="pt-1 border-t border-slate-100 flex justify-end">
-                <button type="button" (click)="showServiciosDropdown = false" class="px-3 py-1 rounded-lg bg-[#0F9EDA] text-white font-bold text-[11px] cursor-pointer">
+                <button type="button" (click)="showServiciosMedicoDropdown = false" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] cursor-pointer">
                   Listo
                 </button>
               </div>
             </div>
           </div>
 
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Sala asignada</label>
-            <input
-              type="text"
-              [value]="formSala.salaAsignada"
-              readonly
-              class="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-not-allowed outline-none" />
+          <!-- BLOQUE GROOMING -->
+          <div *ngIf="isTipoSeleccionado('GROOMING')"
+               class="relative p-4 rounded-2xl border border-cyan-200 bg-cyan-50/40 space-y-2.5"
+               (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-[#0D8CC1] text-xs uppercase tracking-wider">Servicios de Grooming</span>
+              <span class="px-2 py-0.5 rounded-full bg-cyan-100 text-[#0D8CC1] text-[10px] font-bold">
+                {{ serviciosGroomingSeleccionados.length }} seleccionado(s)
+              </span>
+            </div>
+
+            <button
+              type="button"
+              (click)="showServiciosGroomingDropdown = !showServiciosGroomingDropdown; showServiciosMedicoDropdown = false; showClientSuggestions = false"
+              class="w-full px-3.5 py-2.5 bg-white border border-cyan-200 rounded-xl text-xs font-semibold text-slate-800 flex items-center justify-between cursor-pointer hover:border-[#0F9EDA] transition">
+              <span class="truncate">
+                {{ serviciosGroomingSeleccionados.length > 0 ? (serviciosGroomingSeleccionados.length + ' servicio(s) de grooming') : 'Seleccionar servicios de grooming...' }}
+              </span>
+              <span class="text-[10px] text-slate-500 ml-2">▾</span>
+            </button>
+
+            <div *ngIf="serviciosGroomingSeleccionados.length > 0" class="flex flex-wrap gap-1.5">
+              <span *ngFor="let srvName of serviciosGroomingSeleccionados"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-[#0D8CC1] border border-cyan-200 text-[11px] font-bold shadow-2xs">
+                <span class="truncate max-w-[220px]">{{ srvName }}</span>
+                <button type="button" (click)="quitarServicioPorTipo('GROOMING', srvName)" class="hover:text-rose-600 cursor-pointer font-extrabold ml-0.5">×</button>
+              </span>
+            </div>
+
+            <div *ngIf="showServiciosGroomingDropdown"
+                 class="bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-2.5 space-y-2">
+              <input
+                type="text"
+                [(ngModel)]="busquedaServicioGrooming"
+                placeholder="Buscar servicio de grooming..."
+                class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:border-[#0F9EDA]" />
+              <div class="max-h-44 overflow-y-auto space-y-0.5">
+                <label *ngFor="let srv of serviciosGroomingDisponibles"
+                       class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-cyan-50 cursor-pointer text-xs">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <input
+                      type="checkbox"
+                      [checked]="isServicioTipoSeleccionado('GROOMING', srv.nombre)"
+                      (change)="toggleServicioPorTipo('GROOMING', srv.nombre)"
+                      class="rounded border-slate-300 text-[#0F9EDA]" />
+                    <span class="font-semibold text-slate-800 truncate">{{ srv.nombre }}</span>
+                  </div>
+                  <span *ngIf="srv.precio > 0" class="text-[11px] font-mono font-bold text-slate-500 shrink-0">S/ {{ srv.precio.toFixed(2) }}</span>
+                </label>
+              </div>
+              <div class="pt-1 border-t border-slate-100 flex justify-end">
+                <button type="button" (click)="showServiciosGroomingDropdown = false" class="px-3 py-1 rounded-lg bg-[#0F9EDA] text-white font-bold text-[11px] cursor-pointer">
+                  Listo
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- BLOQUE MOVILIDAD (SERVICIO ÚNICO: TRASLADO) -->
+          <div *ngIf="isTipoSeleccionado('MOVILIDAD')"
+               class="p-4 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-2.5"
+               [ngClass]="tiposSeleccionados.length === 3 ? 'md:col-span-2' : ''">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-amber-900 text-xs uppercase tracking-wider">Servicio de Movilidad</span>
+              <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Único servicio</span>
+            </div>
+            <div class="px-3.5 py-2.5 bg-white border border-amber-200 rounded-xl flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                <span class="font-extrabold text-slate-900 text-xs">Traslado</span>
+              </div>
+              <span class="text-xs font-mono font-bold text-amber-700">S/ {{ precioTrasladoMovilidad.toFixed(2) }}</span>
+            </div>
+            <p class="text-[11px] text-amber-800/80 font-medium">
+              Se sincronizará automáticamente en la Hoja de Ruta del área de Movilidad.
+            </p>
           </div>
         </div>
 
         <!-- Fila 4: Notas: (opcional) -->
         <div>
-          <label class="block font-bold text-slate-700 mb-1">Notas: (opcional)</label>
+          <label class="block font-bold text-slate-700 mb-1.5">Notas: (opcional)</label>
           <textarea 
             rows="3" 
             [(ngModel)]="formSala.notas" 
             placeholder="Motivo de consulta, síntomas o indicaciones para el especialista..."
-            class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#0F9EDA]"></textarea>
+            class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#0F9EDA]"></textarea>
         </div>
 
       </div>
@@ -1075,14 +1189,20 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
           <div>
-            <span class="block text-[11px] font-bold text-slate-400 uppercase">Personal asignado</span>
-            <span class="font-semibold text-slate-800">{{ pacienteDetalleSeleccionado.medicoAsignado }}</span>
+            <span class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Tipo(s) de servicio</span>
+            <div class="flex flex-wrap gap-1.5">
+              <span *ngFor="let ar of obtenerAreasSala(pacienteDetalleSeleccionado)"
+                    class="inline-block px-2.5 py-0.5 rounded-lg text-xs font-bold"
+                    [ngClass]="ar === 'Grooming' ? 'bg-cyan-50 text-[#0F9EDA] border border-cyan-200' : (ar === 'Movilidad' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200')">
+                {{ ar }}
+              </span>
+            </div>
           </div>
           <div>
-            <span class="block text-[11px] font-bold text-slate-400 uppercase">Sala asignada</span>
-            <span class="font-semibold text-slate-800">{{ pacienteDetalleSeleccionado.salaAsignada || 'Sin asignar' }}</span>
+            <span class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Servicio(s) solicitado(s)</span>
+            <span class="font-semibold text-slate-800 block">{{ pacienteDetalleSeleccionado.tipoAtencion || 'Sin especificar' }}</span>
           </div>
         </div>
 

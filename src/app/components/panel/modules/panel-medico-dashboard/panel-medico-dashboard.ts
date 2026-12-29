@@ -125,7 +125,8 @@ export class PanelMedicoDashboardComponent implements OnInit, OnDestroy {
     const extra: any[] = [];
     for (const s of this.counterState.salaEspera) {
       const area = (s.salaAsignada || '').toLowerCase();
-      if (area.includes('baño') || area.includes('movil') || s.estado === 'Cancelado') continue;
+      const esMedica = area.includes('médica') || area.includes('medica') || (!area.includes('baño') && !area.includes('grooming') && !area.includes('movil'));
+      if (!esMedica || s.estado === 'Cancelado') continue;
       if (!keys.has((s.paciente || '').trim().toLowerCase())) {
         extra.push({
           id: s.id,

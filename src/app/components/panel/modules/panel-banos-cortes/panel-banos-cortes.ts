@@ -400,11 +400,28 @@ export class PanelBanosCortesComponent implements OnDestroy {
     this.guardarEstadoGroomingOcultas();
     this.counterState.syncActualizarFichaGrooming(f.id_ficha, { estado: f.estado, estacion: f.estacion });
 
+    const pacKey = (f.paciente || '').trim().toLowerCase();
+    const citaGroomMatch = this.counterState.citas.find(
+      c => (c.paciente || '').trim().toLowerCase() === pacKey &&
+           c.tipo === 'GROOMING' &&
+           c.estado !== 'CANCELADA'
+    );
+    if (citaGroomMatch) {
+      citaGroomMatch.estado = 'FINALIZADA';
+      this.counterState.syncActualizarCita(citaGroomMatch.id, { estado: 'FINALIZADA' });
+    }
+
+    const otroMedicoPendiente = this.counterState.citas.some(
+      o => (o.paciente || '').trim().toLowerCase() === pacKey &&
+           o.tipo === 'MEDICA' &&
+           o.estado !== 'FINALIZADA' &&
+           o.estado !== 'CANCELADA'
+    );
     const salaMatch = this.counterState.salaEspera.find(
-      s => (s.paciente || '').trim().toLowerCase() === (f.paciente || '').trim().toLowerCase() &&
+      s => (s.paciente || '').trim().toLowerCase() === pacKey &&
            s.estado !== 'Cancelado'
     );
-    if (salaMatch) {
+    if (salaMatch && !otroMedicoPendiente) {
       salaMatch.estado = 'Atendido';
       this.counterState.syncActualizarSalaEspera(salaMatch.id, 'Atendido', salaMatch.notas);
     }

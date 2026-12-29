@@ -1203,7 +1203,12 @@ export class SupabaseInternalService implements OnDestroy {
     return data;
   }
 
-  async actualizarEstadoSalaEspera(id: number, estadoUi: PacienteSalaEspera['estado'], notas?: string): Promise<void> {
+  async actualizarEstadoSalaEspera(
+    id: number,
+    estadoUi: PacienteSalaEspera['estado'],
+    notas?: string,
+    extra?: { tipoAtencion?: string; salaAsignada?: string; medicoAsignado?: string }
+  ): Promise<void> {
     const map: Record<string, string> = {
       'En espera': 'EN_ESPERA',
       'En atención': 'EN_ATENCION',
@@ -1214,6 +1219,15 @@ export class SupabaseInternalService implements OnDestroy {
     if (estadoUi === 'En atención') patch.hora_llamado = new Date().toISOString();
     if (estadoUi === 'Atendido' || estadoUi === 'Cancelado') patch.hora_fin = new Date().toISOString();
     if (notas !== undefined) patch.notas = notas;
+    if (extra?.tipoAtencion !== undefined) patch.tipo_atencion = extra.tipoAtencion;
+    if (extra?.salaAsignada !== undefined) {
+      patch.sala_asignada = extra.salaAsignada;
+      const low = extra.salaAsignada.toLowerCase();
+      patch.area_destino = low.includes('baño') || low.includes('grooming')
+        ? 'GROOMING'
+        : (low.includes('movil') ? 'MOVILIDAD' : 'MEDICA');
+    }
+    if (extra?.medicoAsignado !== undefined) patch.medico_asignado = extra.medicoAsignado;
 
     const { error } = await supabase.from('sala_espera').update(patch).eq('id_espera', id);
     if (error) throw error;
